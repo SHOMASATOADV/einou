@@ -516,6 +516,45 @@
         });
       });
 
+      test('Sprint 1 E2E: Empty state (0 fields/logs) renders all 5 tabs, 6 reports & 5 modals without error', () => {
+        w.eval(`
+          fieldsData = [];
+          workLogs = [];
+          workOrders = [];
+          selectedFieldIds = [];
+          UiState.regressionUseDemoData = false;
+          UiState.portfolioUseDemoData = false;
+          UiState.paretoUseDemoData = false;
+        `);
+        w.refreshAllViews();
+        ['input', 'gis', 'resource', 'report', 'settings'].forEach(t => {
+          w.switchMainTab(t);
+          assert(!doc.getElementById('tab-' + t).classList.contains('hidden'), 'empty state tab visible: ' + t);
+        });
+        ['ja', 'daily', 'yield', 'regression', 'portfolio', 'pareto'].forEach(r => {
+          w.switchReportType(r);
+          assert(!doc.getElementById('reportSheet-' + r).classList.contains('hidden'), 'empty state report visible: ' + r);
+        });
+        assert(doc.getElementById('inputFieldGrid').textContent.includes('登録されていません'), 'empty field guide shown');
+
+        // デモ試算モードで3つのAI分析SVGが正常描画されること
+        w.toggleRegressionDemoMode();
+        assert(doc.getElementById('regressionDashboardBody').innerHTML.includes('<svg'), 'regression demo SVG rendered');
+        w.togglePortfolioDemoMode();
+        assert(doc.getElementById('portfolioDashboardBody').innerHTML.includes('<svg'), 'portfolio demo SVG rendered');
+        w.toggleParetoDemoMode();
+        assert(doc.getElementById('paretoDashboardBody').innerHTML.includes('<svg'), 'pareto demo SVG rendered');
+
+        // 全5モーダルの開閉テスト
+        ['tasteOcrModal', 'photoGpsModal', 'voiceInputModal', 'barcodeScanModal', 'userManualModal'].forEach(mid => {
+          const mm = w.eval('ModalManager');
+          mm.open(mid);
+          assert(!doc.getElementById(mid).classList.contains('hidden'), 'open ' + mid);
+          mm.close(mid);
+          assert(doc.getElementById(mid).classList.contains('hidden'), 'close ' + mid);
+        });
+      });
+
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
       document.getElementById('summary').className = failed === 0 ? 'pass' : 'fail';
       document.getElementById('results').textContent = results.join('\n');

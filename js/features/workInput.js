@@ -61,6 +61,17 @@ function getSelectedPesticideIdsFromUi_() {
 
 function renderInputFieldGrid() {
   const container = document.getElementById('inputFieldGrid');
+  if (!container) return;
+  if (!Array.isArray(fieldsData) || fieldsData.length === 0) {
+    container.innerHTML = `
+      <div class="col-span-2 sm:col-span-3 p-4 rounded-2xl border-2 border-dashed border-emerald-500/40 bg-emerald-500/5 text-center space-y-1.5">
+        <div class="text-xs font-bold text-emerald-700">🌱 まだ圃場（田んぼ）が登録されていません</div>
+        <div class="text-[11px] text-[var(--muted-foreground)]">上の「🗺️ 航空写真マップで選択」から田んぼを囲んで新規追加するか、タブ5「🔄 他社データ移行・設定」からCSV/GeoJSONを取り込んでください。</div>
+      </div>
+    `;
+    refreshInteractiveMaps_();
+    return;
+  }
   container.innerHTML = fieldsData.map(f => {
     const isSel = selectedFieldIds.includes(f.id);
     const activeCls = isSel

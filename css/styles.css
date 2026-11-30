@@ -25,15 +25,29 @@
   }
 }
 
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
 @media print {
   :root {
     --background: #ffffff;
     --foreground: #0f172a;
     --card: #ffffff;
-    --border: #e2e8f0;
+    --border: #cbd5e1;
     --secondary: #f1f5f9;
     --secondary-foreground: #1e293b;
-    --muted-foreground: #64748b;
+    --muted-foreground: #475569;
+  }
+  * {
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+  body {
+    padding: 0 !important;
+    background: #ffffff !important;
+    font-size: 11px !important;
   }
   .no-print {
     display: none !important;
@@ -41,6 +55,21 @@
   .print-sheet {
     box-shadow: none !important;
     border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  svg {
+    max-width: 100% !important;
+    max-height: 115mm !important;
+    height: auto !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  tr,
+  thead,
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }
 
@@ -109,6 +138,11 @@ body.outdoor-mode textarea {
   font-weight: 700 !important;
 }
 
+body.outdoor-mode :focus-visible {
+  outline: 3px solid #0284c7 !important;
+  outline-offset: 2px;
+}
+
 @keyframes voicePulseRing {
   0% {
     box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
@@ -132,8 +166,19 @@ button:active {
   transform: scale(0.98);
 }
 
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+}
+
 @media (max-width: 767px) {
   body {
-    padding-bottom: 5.2rem !important;
+    padding-bottom: 5.5rem !important;
+    overflow-x: hidden;
+  }
+  #toastBox {
+    bottom: 5.25rem !important;
+    left: 0.75rem !important;
+    right: 0.75rem !important;
+    max-width: none !important;
   }
 }
