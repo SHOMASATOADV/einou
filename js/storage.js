@@ -195,7 +195,7 @@ function applyParsedState_(parsed) {
   // 既存データに headingDate / alerts 等がない場合はデフォルト値から補完
   fieldsData.forEach(f => {
     const defField = def.fieldsData.find(df => df.id === f.id);
-    if (!f.headingDate) f.headingDate = defField?.headingDate || (f.group === 'yama' ? '2026/08/14' : '2026/08/08');
+    if (!f.headingDate) f.headingDate = defField?.headingDate || seasonDate_(f.group === 'yama' ? '08/14' : '08/08');
     if (!f.targetTempC) f.targetTempC = defField?.targetTempC || (String(f.crop || '').includes('つきあかり') ? 950 : 1000);
     if (!f.dailyMeanTempC) f.dailyMeanTempC = defField?.dailyMeanTempC || (f.group === 'yama' ? 23.2 : 25.5);
     if (!Array.isArray(f.alerts)) f.alerts = defField?.alerts ? JSON.parse(JSON.stringify(defField.alerts)) : [];

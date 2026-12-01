@@ -324,7 +324,7 @@ function computePesticidePreview_(selectedFields, totalArea, weatherInfo) {
     ? `各 ${Math.round(totalChemMl).toLocaleString('ja-JP')} mL (${selectedPests.length}剤混用)`
     : `${Math.round(totalChemMl).toLocaleString('ja-JP')} mL`;
 
-  const workDateStr = document.getElementById('workDateInput').value || '2026-08-05';
+  const workDateStr = document.getElementById('workDateInput').value || getTodayIsoDate();
   const safetyResult = evaluatePesticideSafety_(selectedFields, selectedPestIds, workDateStr);
   renderPesticideAlertBox_(selectedFields, selectedPests, safetyResult, weatherInfo);
   return { selectedPests, totalWaterL, totalChemMl };

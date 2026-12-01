@@ -372,6 +372,5 @@ registerActionHandlers({
   toggleParetoDemoMode: () => toggleParetoDemoMode(),
   changeParetoMetricMode: (el) => changeParetoMetricMode(el.value),
   changeParetoPeriodMode: (el) => changeParetoPeriodMode(el.value),
-  changeParetoReductionPct: (el) => changeParetoReductionPct(el.value),
-  renderParetoDashboard: () => renderParetoDashboard()
+  changeParetoReductionPct: (el) => changeParetoReductionPct(el.value)
 });

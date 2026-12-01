@@ -154,7 +154,7 @@ function cancelEditMode(silent) {
 function collectBaseWorkLog_(selectedFields, totalArea, editingBackup) {
   const machId = document.getElementById('machineSelect').value;
   const machineName = (machId !== 'NONE' && machines[machId]) ? machines[machId].name : 'なし（手作業）';
-  const workDateRaw = document.getElementById('workDateInput').value || '2026-08-05';
+  const workDateRaw = document.getElementById('workDateInput').value || getTodayIsoDate();
   const workerName = document.getElementById('workerNameInput').value || '佐藤 健一';
 
   return {
@@ -315,7 +315,7 @@ const SUBMIT_PAYLOAD_BUILDERS = {
 function submitUnifiedWorkLog() {
   const selectedFields = fieldsData.filter(f => selectedFieldIds.includes(f.id));
   const totalArea = selectedFields.reduce((sum, f) => sum + f.area, 0);
-  const workDateRaw = document.getElementById('workDateInput').value || '2026-08-05';
+  const workDateRaw = document.getElementById('workDateInput').value || getTodayIsoDate();
 
   if (selectedFields.length === 0 || totalArea <= 0) {
     showToast('⚠️ 入力確認', '面積のある圃場を1筆以上選択してください。');

@@ -148,6 +148,28 @@ function inspectField(fieldId) {
     if (document.getElementById('karteArea')) document.getElementById('karteArea').textContent = '-';
     if (document.getElementById('karteCrop')) document.getElementById('karteCrop').textContent = '-';
     if (document.getElementById('karteHarvest')) document.getElementById('karteHarvest').textContent = '-';
+    ['karteNText', 'kartePText', 'karteKText'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = '-';
+    });
+    ['karteNBar', 'kartePBar', 'karteKBar'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.width = '0%';
+    });
+    if (document.getElementById('karteHeadingDateInput')) document.getElementById('karteHeadingDateInput').value = '';
+    if (document.getElementById('karteTempBadge')) {
+      const b = document.getElementById('karteTempBadge');
+      b.textContent = '-';
+      b.style.backgroundColor = '';
+      b.style.color = '';
+    }
+    if (document.getElementById('karteTempText')) document.getElementById('karteTempText').textContent = '-';
+    if (document.getElementById('karteTempBar')) document.getElementById('karteTempBar').style.width = '0%';
+    if (document.getElementById('kartePredictedHarvestText')) {
+      document.getElementById('kartePredictedHarvestText').textContent = '圃場が登録されると出穂後積算温度と刈取適期予測を表示します。';
+    }
+    if (document.getElementById('karteAlertCountBadge')) document.getElementById('karteAlertCountBadge').textContent = '0件';
+    if (document.getElementById('karteAlertList')) document.getElementById('karteAlertList').innerHTML = '';
     if (document.getElementById('karteHistoryList')) {
       document.getElementById('karteHistoryList').innerHTML = `<div class="p-4 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]">圃場がまだ登録されていません。</div>`;
     }
@@ -162,7 +184,7 @@ function inspectField(fieldId) {
   const tStats = calcAccumulatedTempStats(f);
   const headingInput = document.getElementById('karteHeadingDateInput');
   if (headingInput) {
-    headingInput.value = String(tStats.headingDate || '2026/08/05').replace(/\//g, '-');
+    headingInput.value = String(tStats.headingDate || seasonDate_('08/08')).replace(/\//g, '-');
   }
   const tempBadge = document.getElementById('karteTempBadge');
   if (tempBadge) {

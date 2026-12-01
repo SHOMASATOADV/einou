@@ -29,7 +29,7 @@
           </span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
-          入力データはスマホ端末内（LocalStorage）に自動保存され、山間部の電波圏外でも消えません。GAS連携でスプレッドシートへ一括同期可能。
+          入力データはスマホ端末内（大容量IndexedDB）に自動保存され、山間部の電波圏外でも消えません。GAS双方向連携でスプレッドシートへ一括同期可能。
         </p>
       </div>
     </div>
@@ -103,7 +103,7 @@
           <h2 class="text-lg font-bold text-[var(--foreground)]">現場1アクション同時登録（日報 × 圃場履歴）</h2>
         </div>
         <div class="flex items-center gap-2">
-          <input type="date" id="workDateInput" value="2026-08-05" data-change="recalculatePreview" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+          <input type="date" id="workDateInput" value="" data-change="recalculatePreview" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
           <button type="button" data-action="setTodayWorkDate" class="px-2 py-1.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs font-bold text-[var(--secondary-foreground)] hover:opacity-80" title="本日の日付をセット">📅 今日</button>
           <input type="text" id="workerNameInput" value="佐藤 健一" data-input="recalculatePreview" placeholder="作業者名" class="w-28 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
         </div>
@@ -753,15 +753,15 @@
       <div class="grid grid-cols-3 gap-2.5 mb-4 text-center">
         <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
           <div class="text-xs text-[var(--muted-foreground)]">作付面積</div>
-          <div class="text-base font-bold text-[var(--foreground)]" id="karteArea">30 a</div>
+          <div class="text-base font-bold text-[var(--foreground)]" id="karteArea">-</div>
         </div>
         <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
           <div class="text-xs text-[var(--muted-foreground)]">作付品種</div>
-          <div class="text-sm font-bold text-[var(--foreground)]" id="karteCrop">コシヒカリ (BL)</div>
+          <div class="text-sm font-bold text-[var(--foreground)]" id="karteCrop">-</div>
         </div>
         <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
           <div class="text-xs text-[var(--muted-foreground)]">収穫予定日</div>
-          <div class="text-sm font-bold text-[var(--foreground)]" id="karteHarvest">2026/09/20</div>
+          <div class="text-sm font-bold text-[var(--foreground)]" id="karteHarvest">-</div>
         </div>
       </div>
 
@@ -777,7 +777,7 @@
               <span class="font-bold" id="karteNText"></span>
             </div>
             <div class="w-full h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden">
-              <div id="karteNBar" class="h-full bg-emerald-500 rounded-full" style="width: 46%"></div>
+              <div id="karteNBar" class="h-full bg-emerald-500 rounded-full" style="width: 0%"></div>
             </div>
           </div>
           <div>
@@ -786,7 +786,7 @@
               <span class="font-bold" id="kartePText"></span>
             </div>
             <div class="w-full h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden">
-              <div id="kartePBar" class="h-full bg-sky-500 rounded-full" style="width: 46%"></div>
+              <div id="kartePBar" class="h-full bg-sky-500 rounded-full" style="width: 0%"></div>
             </div>
           </div>
           <div>
@@ -795,7 +795,7 @@
               <span class="font-bold" id="karteKText"></span>
             </div>
             <div class="w-full h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden">
-              <div id="karteKBar" class="h-full bg-amber-500 rounded-full" style="width: 46%"></div>
+              <div id="karteKBar" class="h-full bg-amber-500 rounded-full" style="width: 0%"></div>
             </div>
           </div>
         </div>
@@ -805,20 +805,20 @@
       <div class="p-4 rounded-2xl bg-[var(--background)] border border-[var(--border)] mb-4">
         <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
           <span class="text-xs font-bold text-[var(--foreground)]">🌡️ 出穂後積算温度（1,000℃）＆ 刈取適期予測</span>
-          <span id="karteTempBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600">登熟順調</span>
+          <span id="karteTempBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600">-</span>
         </div>
         <div class="flex items-center justify-between gap-2 text-xs mb-2">
           <div class="flex items-center gap-1.5">
             <label for="karteHeadingDateInput" class="text-[var(--muted-foreground)] font-semibold">出穂日:</label>
             <input type="date" id="karteHeadingDateInput" data-change="updateFieldHeadingDate" class="px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
           </div>
-          <div class="text-right font-bold text-[var(--foreground)]" id="karteTempText">890℃ / 1,000℃</div>
+          <div class="text-right font-bold text-[var(--foreground)]" id="karteTempText">-</div>
         </div>
         <div class="w-full h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden mb-1.5">
-          <div id="karteTempBar" class="h-full bg-emerald-500 rounded-full transition-all" style="width: 89%"></div>
+          <div id="karteTempBar" class="h-full bg-emerald-500 rounded-full transition-all" style="width: 0%"></div>
         </div>
         <div class="text-xs text-[var(--muted-foreground)]" id="kartePredictedHarvestText">
-          刈取適期予測: 2026/09/16（残り約5日 ／ 日平均24.5℃換算）
+          圃場を選択すると出穂後積算温度と刈取適期予測を表示します。
         </div>
       </div>
 
@@ -1106,7 +1106,7 @@
           <div class="text-right text-xs text-slate-700 space-y-0.5">
             <div><span class="font-bold">生産者名：</span>株式会社セーブモデル農園（代表：佐藤 健一）</div>
             <div><span class="font-bold">対象品種：</span><span id="jaHeaderCropLabel">コシヒカリ (BL)</span> ／ <span class="font-bold">対象圃場・面積：</span><span id="jaHeaderAreaLabel">本場・上山田団地</span></div>
-            <div><span class="font-bold">出力日時：</span><span id="jaHeaderDateLabel">2026年8月5日</span>（現場スマホ入力データより自動按分・集計）</div>
+            <div><span class="font-bold">出力日時：</span><span id="jaHeaderDateLabel">-</span>（現場スマホ入力データより自動按分・集計）</div>
           </div>
         </div>
 

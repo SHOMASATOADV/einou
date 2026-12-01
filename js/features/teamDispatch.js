@@ -37,7 +37,7 @@ function createTeamWorkOrder() {
   const assigneeEl = document.getElementById('dispatchAssigneeInput');
   const noteEl = document.getElementById('dispatchNoteInput');
 
-  const targetDate = (dateEl && dateEl.value) ? dateEl.value.replace(/-/g, '/') : (typeof getTodayIsoDate === 'function' ? getTodayIsoDate().replace(/-/g, '/') : '2026/11/26');
+  const targetDate = (dateEl && dateEl.value) ? dateEl.value.replace(/-/g, '/') : getTodayIsoDate().replace(/-/g, '/');
   const cat = catEl ? catEl.value : '草刈り';
   const assignee = (assigneeEl && assigneeEl.value.trim()) ? assigneeEl.value.trim() : '全員';
   const note = noteEl ? noteEl.value.trim() : '';
@@ -237,7 +237,7 @@ function renderTeamDispatchPanel() {
     }).join('')
     : '<div class="text-xs text-[var(--muted-foreground)] p-3 text-center">表示する作業指示はありません。上から朝礼・作業指示を発行できます。</div>';
 
-  const todayIso = typeof getTodayIsoDate === 'function' ? getTodayIsoDate() : '2026-11-26';
+  const todayIso = getTodayIsoDate();
 
   host.innerHTML = safeHtml`
     <div class="flex items-center justify-between flex-wrap gap-2 px-4 py-3 bg-sky-600/10 border-b border-sky-500/20">

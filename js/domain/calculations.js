@@ -116,7 +116,7 @@ function calcPesticideUnitQty(pest, totalAreaA, totalChemMl) {
 // ① 水稲「出穂後積算温度（1,000℃）」＆ 刈取適期予測エンジン（M-3対応：当日・作業日＆日誌実測気温連動）
 // =========================================================================
 function calcAccumulatedTempStats(field, refDateStr) {
-  const headingStr = dateKey_(field.headingDate || '2026/08/08');
+  const headingStr = dateKey_(field.headingDate || seasonDate_('08/08'));
   const targetC = Number(field.targetTempC) || (String(field.crop || '').includes('つきあかり') ? 950 : 1000);
   const defaultDailyMean = Number(field.dailyMeanTempC) || (field.group === 'yama' ? 23.2 : 25.5);
 
@@ -125,7 +125,7 @@ function calcAccumulatedTempStats(field, refDateStr) {
   let baseStr = refDateStr || uiDateStr || getTodayIsoDate();
 
   // オフシーズン（収穫予定日を大幅に過ぎた10月以降など）に閲覧した場合は収穫予定日または直近作業日を基準にキャップ
-  const harvStr = dateKey_(field.harvest || '2026/09/20');
+  const harvStr = dateKey_(field.harvest || seasonDate_('09/20'));
   const harvMs = new Date(harvStr.replace(/\//g, '-')).setHours(0, 0, 0, 0);
   let baseMs = new Date(String(baseStr).replace(/\//g, '-')).setHours(0, 0, 0, 0);
   if (!refDateStr && !isNaN(harvMs) && !isNaN(baseMs) && baseMs > harvMs + 10 * 86400000) {
@@ -160,7 +160,7 @@ function calcAccumulatedTempStats(field, refDateStr) {
   const remainDays = Math.ceil(remainC / effectiveMean);
 
   const totalDaysNeeded = Math.ceil(targetC / effectiveMean);
-  let predictedDateStr = field.harvest || '2026/09/20';
+  let predictedDateStr = field.harvest || seasonDate_('09/20');
   if (!isNaN(headMs)) {
     const predDate = new Date(headMs + totalDaysNeeded * 24 * 60 * 60 * 1000);
     predictedDateStr = `${predDate.getFullYear()}/${String(predDate.getMonth() + 1).padStart(2, '0')}/${String(predDate.getDate()).padStart(2, '0')}`;

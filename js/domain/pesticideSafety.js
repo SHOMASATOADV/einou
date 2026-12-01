@@ -1,6 +1,6 @@
 // Domain Safety Check: Product & Active Ingredient Use Limits + PHI
 function evaluatePesticideSafety_(selectedFields, pestIds, workDateStr) {
-  const workDateMs = new Date(String(workDateStr || '2026-08-05').replace(/\//g, '-')).setHours(0, 0, 0, 0);
+  const workDateMs = new Date(String(workDateStr || getTodayIsoDate()).replace(/\//g, '-')).setHours(0, 0, 0, 0);
   const overUseMessages = [];
   const phiMessages = [];
 

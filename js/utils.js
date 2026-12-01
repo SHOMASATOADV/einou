@@ -86,6 +86,15 @@ function getTodayIsoDate() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+function getCurrentSeasonYear_() {
+  return new Date().getFullYear();
+}
+
+function seasonDate_(mmdd, sep = '/') {
+  const clean = String(mmdd || '08/08').replace(/^[-/]+/, '').replace(/[-/]/g, sep);
+  return `${getCurrentSeasonYear_()}${sep}${clean}`;
+}
+
 /**
  * Googleマップの共有URLや「37.9161, 139.0364」形式の文字列から緯度・経度を抽出する
  */
