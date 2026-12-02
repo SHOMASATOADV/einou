@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rakuraku-einou-pwa-v23';
+const CACHE_NAME = 'rakuraku-einou-pwa-v24';
 // 航空写真タイル専用キャッシュ（上限件数を超えたら古い順に削除して肥大化を防ぐ）
 const TILE_CACHE_NAME = 'rakuraku-einou-tiles-v1';
 const TILE_CACHE_MAX_ENTRIES = 600;
@@ -10,6 +10,7 @@ const LOCAL_ASSETS = [
   './index.html',
   './manifest.json',
   './icons/icon.svg',
+  './css/tailwind.compiled.css',
   './css/styles.css',
   './js/constants.js',
   './js/utils.js',
@@ -17,6 +18,9 @@ const LOCAL_ASSETS = [
   './js/ui/chartHelpers.js',
   './js/domain/calculations.js',
   './js/domain/pesticideSafety.js',
+  './js/domain/tasteParser.js',
+  './js/domain/voiceParser.js',
+  './js/domain/gisHelpers.js',
   './js/tasteOcr.js',
   './js/features/workInput.js',
   './js/features/diaryTimeline.js',
@@ -40,7 +44,6 @@ const LOCAL_ASSETS = [
 ];
 // 外部CDN（取得失敗してもインストール自体は継続する）
 const CDN_ASSETS = [
-  'https://cdn.tailwindcss.com',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
 ];

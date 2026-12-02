@@ -1,0 +1,52 @@
+name: CI (Audit & Headless Browser Tests)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  audit-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run handler & global scope audit
+        shell: pwsh
+        run: |
+          ./scripts/audit_handlers.ps1
+
+      - name: Verify Service Worker cache list matches JS/CSS assets
+        shell: pwsh
+        run: |
+          $sw = Get-Content -Raw "./sw.js"
+          $missing = @()
+          Get-ChildItem "./js" -Recurse -Filter "*.js" | ForEach-Object {
+            $rel = "./js/" + $_.FullName.Substring((Resolve-Path "./js").Path.Length + 1).Replace("\", "/")
+            if (-not $sw.Contains($rel)) { $missing += $rel }
+          }
+          Get-ChildItem "./css" -Recurse -Filter "*.css" | ForEach-Object {
+            $rel = "./css/" + $_.FullName.Substring((Resolve-Path "./css").Path.Length + 1).Replace("\", "/")
+            if (-not $sw.Contains($rel)) { $missing += $rel }
+          }
+          if ($missing.Count -gt 0) {
+            Write-Error "Missing assets in sw.js: $($missing -join ', ')"
+            exit 1
+          }
+          Write-Host "All JS and CSS assets are registered in sw.js."
+
+      - name: Run unit & integration tests in headless Chrome
+        run: |
+          python3 -m http.server 18765 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          sleep 1
+          google-chrome --headless=new --no-sandbox --disable-gpu --virtual-time-budget=6000 --dump-dom "http://127.0.0.1:18765/tests/unit_tests.html" > test_dom.html
+          SUMMARY=$(grep -oE 'TOTAL: [0-9]+ \| PASS: [0-9]+ \| FAIL: [0-9]+' test_dom.html || true)
+          echo "Test Summary: $SUMMARY"
+          if [ -z "$SUMMARY" ] || ! echo "$SUMMARY" | grep -q "FAIL: 0$"; then
+            cat test_dom.html
+            exit 1
+          fi

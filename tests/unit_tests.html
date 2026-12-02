@@ -48,7 +48,18 @@
       }
     }
 
-    function runTests(w) {
+    async function asyncTest(name, fn) {
+      try {
+        await fn();
+        passed++;
+        results.push(`PASS: ${name}`);
+      } catch (e) {
+        failed++;
+        results.push(`FAIL: ${name} -> ${e.message}`);
+      }
+    }
+
+    async function runTests(w) {
       const doc = w.document;
       // 1. ユーティリティテスト
       test('escapeHtml escapes XSS characters', () => {
@@ -553,6 +564,99 @@
           mm.close(mid);
           assert(doc.getElementById(mid).classList.contains('hidden'), 'close ' + mid);
         });
+      });
+
+      await asyncTest('TasteOCR: Gemini Vision API mock success & fallback on error', async () => {
+        w.localStorage.setItem('rakuraku_einou_taste_ocr_cfg_v1', JSON.stringify({ provider: 'gemini', apiKey: 'mock-key', model: 'gemini-2.5-flash' }));
+        w.eval(`
+          isOfflineMode = false;
+          tasteOcrState.imageBase64 = 'dGVzdA==';
+          tasteOcrState.imageMimeType = 'image/jpeg';
+          tasteOcrState.rawText = '';
+        `);
+        const origFetch = w.fetch;
+        w.fetch = async () => ({
+          ok: true,
+          json: async () => ({
+            candidates: [{
+              content: {
+                parts: [{
+                  text: JSON.stringify({
+                    sourceType: 'meter',
+                    tasteScore: 85,
+                    moisture: 14.5,
+                    protein: 6.1,
+                    wholeGrainRate: 86.0,
+                    grade: '1等',
+                    rawText: '食味値: 85 水分: 14.5%',
+                    confidenceNotes: 'mock-ok'
+                  })
+                }]
+              }
+            }]
+          })
+        });
+        try {
+          await w.runTasteOcrAnalysis();
+          assertEqual(doc.getElementById('ocrResTasteScore').value, '85', 'tasteScore populated from Gemini mock');
+          assertEqual(doc.getElementById('ocrResMoisture').value, '14.5', 'moisture populated from Gemini mock');
+          assertEqual(doc.getElementById('ocrResProtein').value, '6.1', 'protein populated from Gemini mock');
+          assertEqual(w.eval('tasteOcrState.sourceMode'), 'gemini-vision', 'sourceMode set to gemini-vision');
+
+          // Fallback to local regex parser when API returns error
+          doc.getElementById('ocrResRawText').value = '食味値: 79 水分: 15.2% タンパク: 6.8% 2等';
+          w.fetch = async () => ({ ok: false, status: 500, text: async () => 'server error' });
+          await w.runTasteOcrAnalysis();
+          assertEqual(doc.getElementById('ocrResTasteScore').value, '79', 'fallback extracted tasteScore=79');
+          assertEqual(doc.getElementById('ocrResGrade').value, '2等', 'fallback extracted grade=2等');
+          assertEqual(w.eval('tasteOcrState.sourceMode'), 'local-ocr', 'sourceMode fell back to local-ocr');
+        } finally {
+          w.fetch = origFetch;
+        }
+      });
+
+      test('Voice -> Submit Integration: parseVoiceCommand applies and registers workLog', () => {
+        w.eval(`
+          fieldsData = [
+            { id: 'F01', name: '本場1号', lot: '1-1', area: 30, group: 'gps', crop: 'コシヒカリ', harvest: '2026/09/20', alerts: [] },
+            { id: 'F02', name: '本場2号', lot: '1-2', area: 20, group: 'gps', crop: 'コシヒカリ', harvest: '2026/09/20', alerts: [] }
+          ];
+          machines = { M02: { id: 'M02', name: '草刈機', currentHour: 5, nextMaint: 50, hourlyCostYen: 1000 } };
+          workLogs = [];
+          editingLogId = null;
+        `);
+        w.ensureFieldBaselines();
+        w.renderSelectOptions();
+        const parsed = w.parseVoiceCommand('本場1号と本場2号を草刈り機で2時間草刈りした', w.eval('fieldsData'), w.eval('machines'));
+        w.applyVoiceCommandToForm(parsed);
+        w.submitUnifiedWorkLog();
+        const snap = w.eval('({ count: workLogs.length, cat: workLogs[0]?.cat, dur: workLogs[0]?.duration, hr: machines.M02.currentHour })');
+        assertEqual(snap.count, 1, '1 workLog registered from voice');
+        assertEqual(snap.cat, '草刈り', 'cat matched 草刈り');
+        assertEqual(snap.dur, 2, 'duration matched 2h');
+        assertEqual(snap.hr, 7, 'machine hours incremented');
+      });
+
+      test('Barcode -> Submit Integration: scan material, apply to form, and register workLog', () => {
+        w.eval(`
+          fieldsData = [{ id: 'F01', name: '1号田', lot: 'A-1', area: 30, group: 'gps', crop: 'コシヒカリ', harvest: '2026/09/20', alerts: [] }];
+          fertilizers = { FT1: { id: 'FT1', name: 'オール14', janCode: '4901234567890', unitKg: 20, n: 14, p: 14, k: 14, stock: 15, priceYen: 2400 } };
+          pesticides = {};
+          machines = {};
+          workLogs = [];
+          selectedFieldIds = ['F01'];
+          currentBags = 5;
+          editingLogId = null;
+        `);
+        w.ensureFieldBaselines();
+        w.renderSelectOptions();
+        w.handleDetectedBarcode_('4901234567890', false);
+        w.applyScannedMaterialToForm('primary');
+        w.submitUnifiedWorkLog();
+        const snap = w.eval('({ count: workLogs.length, matId: workLogs[0]?.materialId, stock: fertilizers.FT1.stock })');
+        assertEqual(snap.count, 1, '1 workLog registered after barcode scan');
+        assertEqual(snap.matId, 'FT1', 'fertilizer FT1 selected by barcode');
+        assertEqual(snap.stock, 10, '5 bags deducted from stock');
       });
 
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
