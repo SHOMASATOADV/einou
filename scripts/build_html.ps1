@@ -19,7 +19,8 @@ foreach ($k in $map.Keys) {
   $html = $html.Replace($k, $part)
 }
 
-if (-not $html.EndsWith("`n")) { $html += "`r`n" }
+$html = $html.Replace("`r`n", "`n")
+if (-not $html.EndsWith("`n")) { $html += "`n" }
 $outPath = Join-Path $root "index.html"
 [System.IO.File]::WriteAllText($outPath, $html, $utf8NoBom)
 Write-Output "Built index.html from partials/ ($($html.Length) chars)."
