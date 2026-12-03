@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rakuraku-einou-pwa-v24';
+const CACHE_NAME = 'rakuraku-einou-pwa-v25';
 // 航空写真タイル専用キャッシュ（上限件数を超えたら古い順に削除して肥大化を防ぐ）
 const TILE_CACHE_NAME = 'rakuraku-einou-tiles-v1';
 const TILE_CACHE_MAX_ENTRIES = 600;
@@ -10,6 +10,15 @@ const LOCAL_ASSETS = [
   './index.html',
   './manifest.json',
   './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './vendor/leaflet/leaflet.css',
+  './vendor/leaflet/leaflet.js',
+  './vendor/leaflet/images/marker-icon.png',
+  './vendor/leaflet/images/marker-icon-2x.png',
+  './vendor/leaflet/images/marker-shadow.png',
+  './vendor/leaflet/images/layers.png',
+  './vendor/leaflet/images/layers-2x.png',
   './css/tailwind.compiled.css',
   './css/styles.css',
   './js/constants.js',
@@ -42,11 +51,8 @@ const LOCAL_ASSETS = [
   './js/features/externalMigration.js',
   './js/app.js'
 ];
-// 外部CDN（取得失敗してもインストール自体は継続する）
-const CDN_ASSETS = [
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
-];
+// 外部CDN（すべてローカル同梱済みのため空）
+const CDN_ASSETS = [];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

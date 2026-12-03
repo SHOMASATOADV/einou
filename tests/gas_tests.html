@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>GAS (Code.gs) モック単体テスト</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 16px; background: #0f172a; color: #e2e8f0; }
+    .pass { color: #34d399; }
+    .fail { color: #f87171; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>GAS (Code.gs) モックテスト結果</h1>
+  <div id="summary">running...</div>
+  <pre id="results"></pre>
+
+  <script>
+    // Mock Google Apps Script runtime globals
+    function makeMockSheet(name, initialRows = []) {
+      let rows = initialRows.map(r => [...r]);
+      return {
+        _rows: rows,
+        getName: () => name,
+        clear: () => { rows.length = 0; },
+        getLastRow: () => rows.length,
+        getLastColumn: () => (rows[0] ? rows[0].length : 0),
+        getDataRange: () => ({
+          getValues: () => rows.map(r => [...r])
+        }),
+        getRange: (row, col = 1, numRows = 1, numCols = 1) => {
+          if (typeof row === 'string') {
+            return {
+              getValue: () => '', getValues: () => [['']], setValue: function() { return this; }, setValues: function() { return this; },
+              setFontWeight: function() { return this; }, setBackground: function() { return this; }, setFontColor: function() { return this; },
+              setBorder: function() { return this; }, setHorizontalAlignment: function() { return this; }, setVerticalAlignment: function() { return this; },
+              setNumberFormat: function() { return this; }, setFontSize: function() { return this; }, setFontStyle: function() { return this; },
+              setDataValidation: function() { return this; }, setWrap: function() { return this; }, merge: function() { return this; },
+              breakApart: function() { return this; }
+            };
+          }
+          return {
+          getValue: () => (rows[row - 1] ? rows[row - 1][col - 1] : ''),
+          getValues: () => {
+            const out = [];
+            for (let r = 0; r < numRows; r++) {
+              const src = rows[row - 1 + r] || [];
+              out.push(Array.from({ length: numCols }, (_, c) => src[col - 1 + c] ?? ''));
+            }
+            return out;
+          },
+          setValue: function(v) {
+            while (rows.length < row) rows.push([]);
+            while (rows[row - 1].length < col) rows[row - 1].push('');
+            rows[row - 1][col - 1] = v;
+            return this;
+          },
+          setValues: function(vals) {
+            for (let r = 0; r < vals.length; r++) {
+              while (rows.length < row + r) rows.push([]);
+              for (let c = 0; c < vals[r].length; c++) {
+                while (rows[row - 1 + r].length < col + c) rows[row - 1 + r].push('');
+                rows[row - 1 + r][col - 1 + c] = vals[r][c];
+              }
+            }
+            return this;
+          },
+          setFontWeight: function() { return this; }, setBackground: function() { return this; }, setFontColor: function() { return this; },
+          setBorder: function() { return this; }, setHorizontalAlignment: function() { return this; }, setVerticalAlignment: function() { return this; },
+          setNumberFormat: function() { return this; }, setFontSize: function() { return this; }, setFontStyle: function() { return this; },
+          setDataValidation: function() { return this; }, setWrap: function() { return this; }, merge: function() { return this; },
+          breakApart: function() { return this; }
+          };
+        },
+        setColumnWidth: () => ({}),
+        setRowHeight: () => ({}),
+        setFrozenRows: () => ({}),
+        autoResizeColumn: () => ({}),
+        autoResizeColumns: () => ({})
+      };
+    }
+
+    const mockSheets = {};
+    const mockProps = {};
+
+    var SpreadsheetApp = {
+      flush: () => {},
+      getActiveSpreadsheet: () => ({
+        getSheetByName: (name) => mockSheets[name] || null,
+        insertSheet: (name) => { mockSheets[name] = makeMockSheet(name); return mockSheets[name]; }
+      }),
+      getUi: () => ({ createMenu: () => ({ addItem: () => ({ addSeparator: () => ({ addToUi: () => {} }), addToUi: () => {} }), addToUi: () => {} }), alert: () => {} }),
+      newDataValidation: () => ({ requireValueInList: () => ({ setAllowInvalid: function() { return this; }, build: () => ({}) }) })
+    };
+    var PropertiesService = {
+      getScriptProperties: () => ({
+        getProperty: (k) => (k in mockProps ? mockProps[k] : null)
+      })
+    };
+    var LockService = {
+      getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} })
+    };
+    var ContentService = {
+      MimeType: { JSON: 'application/json' },
+      createTextOutput: (txt) => ({
+        _text: txt,
+        setMimeType: function() { return this; },
+        getContent: function() { return this._text; }
+      })
+    };
+    var Utilities = {
+      formatDate: (d) => `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`
+    };
+    var Session = { getScriptTimeZone: () => 'Asia/Tokyo' };
+
+    function resetMockDb(token = 'secret-token-123456') {
+      Object.keys(mockSheets).forEach(k => delete mockSheets[k]);
+      Object.keys(mockProps).forEach(k => delete mockProps[k]);
+      if (token !== null) mockProps.SYNC_TOKEN = token;
+
+      mockSheets['M_FIELDS'] = makeMockSheet('M_FIELDS', [
+        ['field_id', 'field_code', 'field_name', 'address_lot', 'area_group', 'area_a', 'crop_name', 'planned_harvest_date', 'current_stage', 'center_lat', 'center_lng', 'cum_n_per10a_kg', 'cum_p_per10a_kg', 'cum_k_per10a_kg'],
+        ['F01', 'F01', '1号田', '10-1', '本場', 30, 'コシヒカリ', '2026/09/20', '未着手', 37.91, 139.03, 0, 0, 0],
+        ['F02', 'F02', '2号田', '10-2', '本場', 20, 'コシヒカリ', '2026/09/20', '未着手', 37.92, 139.04, 0, 0, 0]
+      ]);
+      mockSheets['M_MATERIALS'] = makeMockSheet('M_MATERIALS', [
+        ['material_id', 'material_type', 'material_name', 'reg_number', 'active_ingredient', 'unit_size', 'base_unit', 'n_ratio_pct', 'p_ratio_pct', 'k_ratio_pct', 'std_dilution_rate', 'max_use_count', 'pre_harvest_days', 'current_stock_qty', 'reorder_point_qty'],
+        ['FT1', 'FERTILIZER', 'オール14', '-', '-', 20, 'kg', 14, 14, 14, 0, 0, 0, 20, 5]
+      ]);
+      mockSheets['M_MACHINES'] = makeMockSheet('M_MACHINES', [
+        ['machine_id', 'machine_name', 'category', 'initial_hour_meter', 'current_hour_meter', 'next_maint_hour', 'maint_interval_hr', 'status'],
+        ['M01', 'トラクター', 'トラクター', 0, 10, 50, 50, '稼働中']
+      ]);
+      mockSheets['T_WORK_LOGS'] = makeMockSheet('T_WORK_LOGS', [
+        ['work_log_id', 'work_date', 'work_category', 'worker_name', 'selected_field_ids', 'total_area_a', 'total_duration_hr', 'machine_id', 'material_id', 'input_qty_bags_or_bottles', 'total_weight_kg', 'dilution_rate', 'water_volume_l', 'calc_n_per10a_kg', 'calc_p_per10a_kg', 'calc_k_per10a_kg', 'notes', 'allocated_flag']
+      ]);
+      mockSheets['T_LOG_FIELDS'] = makeMockSheet('T_LOG_FIELDS', [
+        ['log_field_id', 'work_log_id', 'work_date', 'work_category', 'field_id', 'field_name', 'field_area_a', 'area_ratio', 'allocated_duration_hr', 'material_name', 'allocated_fert_kg', 'allocated_n_kg', 'allocated_p_kg', 'allocated_k_kg', 'allocated_water_l', 'allocated_chem_ml']
+      ]);
+      mockSheets['RPT_JA_PRODUCTION'] = makeMockSheet('RPT_JA_PRODUCTION', []);
+    }
+  </script>
+  <script src="../gas/Code.gs"></script>
+  <script>
+    const results = [];
+    let passed = 0;
+    let failed = 0;
+
+    function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion failed'); }
+    function assertEqual(a, b, msg) { if (a !== b) throw new Error(`${msg || 'assertEqual'}: expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`); }
+    function test(name, fn) {
+      try { fn(); passed++; results.push(`PASS: ${name}`); }
+      catch (e) { failed++; results.push(`FAIL: ${name} -> ${e.message}`); }
+    }
+
+    test('GAS: doPost fails closed when SYNC_TOKEN unset or mismatched', () => {
+      resetMockDb(null);
+      const r1 = JSON.parse(doPost({ postData: { contents: JSON.stringify({ token: 'any', logs: [] }) } }).getContent());
+      assertEqual(r1.status, 'error', 'should reject when SYNC_TOKEN unset');
+
+      resetMockDb('secret-token-123456');
+      const r2 = JSON.parse(doPost({ postData: { contents: JSON.stringify({ token: 'wrong', logs: [] }) } }).getContent());
+      assertEqual(r2.status, 'error', 'should reject mismatched token');
+    });
+
+    test('GAS: doPost inserts logs, deduplicates, appends taste fields & prorates by area', () => {
+      resetMockDb('secret-token-123456');
+      const payload = {
+        token: 'secret-token-123456',
+        logs: [{
+          id: 'WL-1001',
+          date: '2026/09/20',
+          cat: '収穫',
+          worker: '佐藤',
+          fieldIds: ['F01', 'F02'],
+          totalArea: 50,
+          duration: 4.0,
+          machineId: 'M01',
+          materialSummary: '玄米 100袋',
+          tasteScore: 85,
+          protein: 6.1,
+          wholeGrainRate: 84.5
+        }]
+      };
+      const res1 = JSON.parse(doPost({ postData: { contents: JSON.stringify(payload) } }).getContent());
+      assertEqual(res1.status, 'ok', 'doPost error: ' + res1.message);
+      assertEqual(res1.syncedCount, 1);
+
+      // Idempotent duplicate check
+      const res2 = JSON.parse(doPost({ postData: { contents: JSON.stringify(payload) } }).getContent());
+      assertEqual(res2.syncedCount, 0);
+      assertEqual(res2.skippedCount, 1);
+
+      // Check taste fields in notes and area proration (30/50 = 0.6, 20/50 = 0.4)
+      const logRow = mockSheets['T_WORK_LOGS']._rows[1];
+      assert(String(logRow[16]).includes('食味85点'), 'notes contains tasteScore');
+      assert(String(logRow[16]).includes('タンパク6.1%'), 'notes contains protein');
+      assertEqual(logRow[17], 'DONE', 'marked as allocated');
+
+      const lfRows = mockSheets['T_LOG_FIELDS']._rows;
+      assertEqual(lfRows.length, 3, 'header + 2 prorated field rows');
+      assertEqual(Number(lfRows[1][7]), 0.6, 'F01 area_ratio = 0.6');
+      assertEqual(Number(lfRows[2][7]), 0.4, 'F02 area_ratio = 0.4');
+    });
+
+    test('GAS: doGet returns fields, fertilizers, pesticides, and machines when authenticated', () => {
+      resetMockDb('secret-token-123456');
+      const bad = JSON.parse(doGet({ parameter: { token: 'bad' } }).getContent());
+      assertEqual(bad.status, 'error');
+
+      const ok = JSON.parse(doGet({ parameter: { token: 'secret-token-123456' } }).getContent());
+      assertEqual(ok.status, 'ok');
+      assertEqual(ok.fields.length, 2);
+      assertEqual(ok.fields[0].name, '1号田');
+      assert(ok.fertilizers.FT1, 'fertilizer FT1 returned');
+      assert(ok.machines.M01, 'machine M01 returned');
+    });
+
+    document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
+    document.getElementById('summary').className = failed === 0 ? 'pass' : 'fail';
+    document.getElementById('results').textContent = results.join('\n');
+  </script>
+</body>
+</html>

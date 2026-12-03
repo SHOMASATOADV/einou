@@ -1,0 +1,263 @@
+  <!-- ========================================================================= -->
+  <!-- TAB 4: JA・行政・GAP提出用 A4完成帳票ワンクリック出力プレビュー            -->
+  <!-- ========================================================================= -->
+  <section id="tab-report" class="hidden space-y-5">
+    <div class="no-print bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <button data-action="switchReportType" data-arg="ja" id="repBtn-ja" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">
+          📄 1. JA提出用：生産履歴記帳簿（施肥・防除）
+        </button>
+        <button data-action="switchReportType" data-arg="daily" id="repBtn-daily" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+          📋 2. 行政・法人用：作業日報・面積按分表
+        </button>
+        <button data-action="switchReportType" data-arg="yield" id="repBtn-yield" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+          📊 3. 経営・GAP用：圃場別「反収×NPK×労働時間」総括表
+        </button>
+        <button data-action="switchReportType" data-arg="regression" id="repBtn-regression" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+          📈 4. AI施肥分析：チッソ×反収 二次曲線回帰
+        </button>
+        <button data-action="switchReportType" data-arg="portfolio" id="repBtn-portfolio" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+          🎯 5. AI経営分析：4象限ポートフォリオ
+        </button>
+        <button data-action="switchReportType" data-arg="pareto" id="repBtn-pareto" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+          📉 6. AI労務分析：パレート(ABC)＆繁忙期
+        </button>
+      </div>
+      <div class="flex items-center gap-2">
+        <button data-action="exportCsvData" class="px-4 py-2 rounded-xl border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-bold hover:opacity-90">
+          📥 Excel/CSV出力
+        </button>
+        <button data-action="printPage" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shadow-sm">
+          🖨️ A4フォーマットで一発印刷 / PDF保存
+        </button>
+      </div>
+    </div>
+
+    <div class="print-sheet bg-white text-slate-900 border border-slate-300 rounded-xl p-6 md:p-8 shadow-lg max-w-5xl mx-auto">
+      <div id="reportSheet-ja">
+        <!-- JA帳票：品種別・圃場グループ別フィルタバー（印刷時は非表示） -->
+        <div class="no-print mb-4 p-3 rounded-xl bg-slate-100 border border-slate-300 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 text-xs font-bold text-slate-700">
+            <span>🔍 JA提出単位（品種・団地・圃場）で絞り込み・面積加重集計：</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="jaReportCropFilter" data-change="renderReportsTab" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-800">
+              <option value="ALL">すべての品種</option>
+            </select>
+            <select id="jaReportFieldFilter" data-change="renderReportsTab" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-800">
+              <option value="ALL">すべての団地・圃場</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex justify-between items-start border-b-2 border-slate-800 pb-3 mb-4">
+          <div>
+            <div class="text-xs font-bold text-slate-600">JA提出・GAP監査対応 標準A4様式（品種・圃場別 面積加重自動集計）</div>
+            <h2 class="text-xl font-bold text-slate-900 mt-0.5">令和8年度 水稲 生産履歴記帳簿（施肥台帳・防除履歴簿）</h2>
+          </div>
+          <div class="text-right text-xs text-slate-700 space-y-0.5">
+            <div><span class="font-bold">生産者名：</span>株式会社セーブモデル農園（代表：佐藤 健一）</div>
+            <div><span class="font-bold">対象品種：</span><span id="jaHeaderCropLabel">コシヒカリ (BL)</span> ／ <span class="font-bold">対象圃場・面積：</span><span id="jaHeaderAreaLabel">本場・上山田団地</span></div>
+            <div><span class="font-bold">出力日時：</span><span id="jaHeaderDateLabel">-</span>（現場スマホ入力データより自動按分・集計）</div>
+          </div>
+        </div>
+
+        <h3 class="text-sm font-bold bg-slate-100 border-l-4 border-emerald-600 px-3 py-1.5 mb-2 text-slate-900">
+          【1】施肥履歴台帳（10aあたり成分量・チッソ/リン酸/カリ自動積算）
+        </h3>
+        <div class="overflow-x-auto mb-6">
+          <table class="w-full border-collapse border border-slate-400 text-xs text-slate-900">
+            <thead>
+              <tr class="bg-slate-100">
+                <th class="border border-slate-400 p-2 text-left">施用年月日</th>
+                <th class="border border-slate-400 p-2 text-left">対象圃場（複数一括記録）</th>
+                <th class="border border-slate-400 p-2 text-right">対象面積(a)</th>
+                <th class="border border-slate-400 p-2 text-left">肥料名称</th>
+                <th class="border border-slate-400 p-2 text-center">成分比(N-P-K)</th>
+                <th class="border border-slate-400 p-2 text-right">総使用量</th>
+                <th class="border border-slate-400 p-2 text-right">10a施用量</th>
+                <th class="border border-slate-400 p-2 text-right">N成分(kg/10a)</th>
+                <th class="border border-slate-400 p-2 text-right">P成分(kg/10a)</th>
+                <th class="border border-slate-400 p-2 text-right">K成分(kg/10a)</th>
+              </tr>
+            </thead>
+            <tbody id="jaReportFertilizerBody"></tbody>
+          </table>
+        </div>
+
+        <h3 class="text-sm font-bold bg-slate-100 border-l-4 border-sky-600 px-3 py-1.5 mb-2 text-slate-900">
+          【2】防除履歴簿（農薬登録番号・希釈倍率・10a薬量・安全基準チェック済）
+        </h3>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse border border-slate-400 text-xs text-slate-900">
+            <thead>
+              <tr class="bg-slate-100">
+                <th class="border border-slate-400 p-2 text-left">散布年月日</th>
+                <th class="border border-slate-400 p-2 text-left">対象圃場</th>
+                <th class="border border-slate-400 p-2 text-right">面積(a)</th>
+                <th class="border border-slate-400 p-2 text-left">農薬名（登録番号）</th>
+                <th class="border border-slate-400 p-2 text-center">希釈倍率</th>
+                <th class="border border-slate-400 p-2 text-right">総散布液量(L)</th>
+                <th class="border border-slate-400 p-2 text-right">総使用薬量</th>
+                <th class="border border-slate-400 p-2 text-center">使用回数/上限</th>
+                <th class="border border-slate-400 p-2 text-center">安全基準判定</th>
+              </tr>
+            </thead>
+            <tbody id="jaReportPesticideBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="reportSheet-daily" class="hidden">
+        <div class="flex justify-between items-start border-b-2 border-slate-800 pb-3 mb-4">
+          <div>
+            <div class="text-xs font-bold text-slate-600">農業法人・行政提出・GAP労務機械管理対応 A4標準様式</div>
+            <h2 class="text-xl font-bold text-slate-900 mt-0.5">営農作業日報 兼 機械稼働・圃場別按分実績表</h2>
+          </div>
+          <div class="text-right text-xs text-slate-700">
+            <div><span class="font-bold">出力対象：</span>全作業履歴（日誌×圃場 同時記録トランザクション）</div>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse border border-slate-400 text-xs text-slate-900">
+            <thead>
+              <tr class="bg-slate-100">
+                <th class="border border-slate-400 p-2 text-left">作業日</th>
+                <th class="border border-slate-400 p-2 text-left">作業分類</th>
+                <th class="border border-slate-400 p-2 text-left">作業者</th>
+                <th class="border border-slate-400 p-2 text-left">対象圃場（一括登録）</th>
+                <th class="border border-slate-400 p-2 text-right">合計面積(a)</th>
+                <th class="border border-slate-400 p-2 text-right">作業時間(h)</th>
+                <th class="border border-slate-400 p-2 text-left">使用機械</th>
+                <th class="border border-slate-400 p-2 text-left">使用資材・備考</th>
+                <th class="no-print border border-slate-400 p-2 text-center">操作</th>
+              </tr>
+            </thead>
+            <tbody id="dailyReportBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 帳票3：圃場別「反収×NPK成分×労働時間×10a原価・粗利」経営分析総括表 -->
+      <div id="reportSheet-yield" class="hidden">
+        <!-- 機能④：米価・時給シミュレーションバー（印刷時は非表示） -->
+        <div class="no-print mb-4 p-3 rounded-xl bg-slate-100 border border-slate-300 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs font-bold text-slate-700">
+            💴 圃場別「10aあたり原価・粗利・採算性」自動試算パラメータ（変更すると即時再計算されます）：
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs">
+            <label class="flex items-center gap-1.5 font-bold text-slate-800">
+              <span>想定米価（1俵60kg）:</span>
+              <input type="number" id="simRicePriceInput" value="18500" step="500" data-change="updateCostSettingsFromUi" class="w-24 px-2 py-1 rounded bg-white border border-slate-300 text-right font-bold text-slate-900">
+              <span>円</span>
+            </label>
+            <label class="flex items-center gap-1.5 font-bold text-slate-800">
+              <span>屑米単価:</span>
+              <input type="number" id="simWastePriceInput" value="50" step="10" min="0" data-change="updateCostSettingsFromUi" class="w-20 px-2 py-1 rounded bg-white border border-slate-300 text-right font-bold text-slate-900">
+              <span>円/kg</span>
+            </label>
+            <label class="flex items-center gap-1.5 font-bold text-slate-800">
+              <span>労務時給単価:</span>
+              <input type="number" id="simHourlyWageInput" value="1500" step="100" data-change="updateCostSettingsFromUi" class="w-20 px-2 py-1 rounded bg-white border border-slate-300 text-right font-bold text-slate-900">
+              <span>円/h</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex justify-between items-start border-b-2 border-slate-800 pb-3 mb-4">
+          <div>
+            <div class="text-xs font-bold text-slate-600">経営改善・GAP審査・環境保全型農業交付金・採算分析対応 A4標準様式</div>
+            <h2 class="text-xl font-bold text-slate-900 mt-0.5">令和8年度 圃場別「反収 × 投入NPK × 労働時間 × 10a原価・粗利」総括分析表</h2>
+          </div>
+          <div class="text-right text-xs text-slate-700">
+            <div><span class="font-bold">自動集計：</span>面積按分された施肥・防除・作業時間・機械費・収穫データより算出</div>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse border border-slate-400 text-xs text-slate-900">
+            <thead>
+              <tr class="bg-slate-100">
+                <th class="border border-slate-400 p-2 text-left">圃場名（地番）</th>
+                <th class="border border-slate-400 p-2 text-left">品種・面積</th>
+                <th class="border border-slate-400 p-2 text-right">労働時間</th>
+                <th class="border border-slate-400 p-2 text-right">累計NPK(10a)</th>
+                <th class="border border-slate-400 p-2 text-right">収穫量(反収)</th>
+                <th class="border border-slate-400 p-2 text-right">資材費(肥料+農薬)</th>
+                <th class="border border-slate-400 p-2 text-right">労務・機械費</th>
+                <th class="border border-slate-400 p-2 text-right">見込売上</th>
+                <th class="border border-slate-400 p-2 text-right">粗利益(10a粗利)</th>
+                <th class="border border-slate-400 p-2 text-center">採算判定</th>
+              </tr>
+            </thead>
+            <tbody id="yieldReportBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 帳票④：TSK-036 チッソ(N)施肥量 × 反収 二次曲線回帰分析ダッシュボード -->
+      <div id="reportSheet-regression" class="hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-800 pb-3 mb-4">
+          <div>
+            <h2 class="text-xl font-bold tracking-wide text-slate-900">チッソ(N)施肥量 × 反収 二次曲線回帰分析（収穫逓減カーブ）</h2>
+            <p class="text-xs text-slate-600 mt-0.5">最小二乗法（y = ax² + bx + c）により、最も反収が高くなる最適チッソ施肥量（ピーク値）を自動算出し、過剰・不足圃場を診断します。</p>
+          </div>
+          <div class="no-print flex flex-wrap items-center gap-2">
+            <select id="regressionCropFilter" data-change="renderNitrogenRegressionDashboard" class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-xs font-bold text-slate-800">
+              <option value="ALL">すべての品種（全圃場）</option>
+            </select>
+            <button type="button" id="regressionDemoToggleBtn" data-action="toggleRegressionDemoMode" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-800 border border-slate-300 hover:opacity-80 transition">
+              📊 サンプル7筆で回帰曲線を試算
+            </button>
+          </div>
+        </div>
+        <div id="regressionDashboardBody"></div>
+      </div>
+
+      <!-- 帳票⑤：TSK-037 全圃場4象限ポートフォリオ解析（バブルチャート＆4グループ分類） -->
+      <div id="reportSheet-portfolio" class="hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-800 pb-3 mb-4">
+          <div>
+            <h2 class="text-xl font-bold tracking-wide text-slate-900">全圃場 4象限ポートフォリオ解析（10a粗利 × 10a作業時間）</h2>
+            <p class="text-xs text-slate-600 mt-0.5">横軸に10aあたり作業時間、縦軸に10aあたり粗利益、円サイズに圃場面積をとったバブルチャートで全圃場を4グループへ自動分類します。</p>
+          </div>
+          <div class="no-print flex flex-wrap items-center gap-2">
+            <select id="portfolioCropFilter" data-change="renderPortfolioDashboard" class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-xs font-bold text-slate-800">
+              <option value="ALL">すべての品種（全圃場）</option>
+            </select>
+            <select id="portfolioAxisSelect" data-change="changePortfolioAxisMode" class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-xs font-bold text-slate-800">
+              <option value="median">基準軸: 中央値（メディアン）</option>
+              <option value="mean">基準軸: 平均値</option>
+            </select>
+            <button type="button" id="portfolioDemoToggleBtn" data-action="togglePortfolioDemoMode" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-800 border border-slate-300 hover:opacity-80 transition">
+              📊 サンプル7筆で4象限を試算
+            </button>
+          </div>
+        </div>
+        <div id="portfolioDashboardBody"></div>
+      </div>
+
+      <!-- 帳票⑥：TSK-040 時系列・労務パレート分析（ABC分析＆削減シミュレータ） -->
+      <div id="reportSheet-pareto" class="hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-800 pb-3 mb-4">
+          <div>
+            <h2 class="text-xl font-bold tracking-wide text-slate-900">時系列・労務＆コスト パレート分析（ABC分析・ボトルネック特定）</h2>
+            <p class="text-xs text-slate-600 mt-0.5">月別・旬別の稼働ピークと、全体の80%を占めるボトルネック作業（Aランク）を自動特定し、省力化時の削減効果を試算します。</p>
+          </div>
+          <div class="no-print flex flex-wrap items-center gap-2">
+            <select id="paretoMetricSelect" data-change="changeParetoMetricMode" class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-xs font-bold text-slate-800">
+              <option value="hours">指標: 労働時間 (h)</option>
+              <option value="cost">指標: 労務＋機械コスト (円)</option>
+            </select>
+            <select id="paretoPeriodSelect" data-change="changeParetoPeriodMode" class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-xs font-bold text-slate-800">
+              <option value="month">時系列: 月別</option>
+              <option value="jun">時系列: 旬別（上/中/下旬）</option>
+            </select>
+            <button type="button" id="paretoDemoToggleBtn" data-action="toggleParetoDemoMode" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-800 border border-slate-300 hover:opacity-80 transition">
+              📊 年間サンプルデータで試算
+            </button>
+          </div>
+        </div>
+        <div id="paretoDashboardBody"></div>
+      </div>
+    </div>
+  </section>

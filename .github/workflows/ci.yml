@@ -37,16 +37,30 @@ jobs:
           }
           Write-Host "All JS and CSS assets are registered in sw.js."
 
-      - name: Run unit & integration tests in headless Chrome
+      - name: Verify index.html is in sync with partials/
+        shell: pwsh
+        run: |
+          $before = Get-FileHash "./index.html" -Algorithm SHA256
+          ./scripts/build_html.ps1
+          $after = Get-FileHash "./index.html" -Algorithm SHA256
+          if ($before.Hash -ne $after.Hash) {
+            Write-Error "index.html is out of sync with partials/. Run scripts/build_html.ps1 and commit."
+            exit 1
+          }
+          Write-Host "index.html matches partials/."
+
+      - name: Run unit, integration & GAS mock tests in headless Chrome
         run: |
           python3 -m http.server 18765 &
           SERVER_PID=$!
           trap "kill $SERVER_PID 2>/dev/null || true" EXIT
           sleep 1
-          google-chrome --headless=new --no-sandbox --disable-gpu --virtual-time-budget=6000 --dump-dom "http://127.0.0.1:18765/tests/unit_tests.html" > test_dom.html
-          SUMMARY=$(grep -oE 'TOTAL: [0-9]+ \| PASS: [0-9]+ \| FAIL: [0-9]+' test_dom.html || true)
-          echo "Test Summary: $SUMMARY"
-          if [ -z "$SUMMARY" ] || ! echo "$SUMMARY" | grep -q "FAIL: 0$"; then
-            cat test_dom.html
-            exit 1
-          fi
+          for page in "tests/unit_tests.html" "tests/gas_tests.html"; do
+            google-chrome --headless=new --no-sandbox --disable-gpu --virtual-time-budget=6000 --dump-dom "http://127.0.0.1:18765/$page" > test_dom.html
+            SUMMARY=$(grep -oE 'TOTAL: [0-9]+ \| PASS: [0-9]+ \| FAIL: [0-9]+' test_dom.html || true)
+            echo "$page -> $SUMMARY"
+            if [ -z "$SUMMARY" ] || ! echo "$SUMMARY" | grep -q "FAIL: 0$"; then
+              cat test_dom.html
+              exit 1
+            fi
+          done
