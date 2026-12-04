@@ -49,6 +49,19 @@ jobs:
           }
           Write-Host "index.html matches partials/."
 
+      - name: Verify standalone HTML bundle generation
+        shell: pwsh
+        run: |
+          $tmpOut = Join-Path ([System.IO.Path]::GetTempPath()) "einou_bundle_test.html"
+          ./scripts/bundle_prototype.ps1 -OutPath $tmpOut
+          $bundled = Get-Content -Raw $tmpOut
+          if ($bundled -match 'href="\./(css|vendor)/' -or $bundled -match 'src="\./(js|vendor)/') {
+            Write-Error "Unresolved local stylesheet or script tags remain in standalone bundle."
+            exit 1
+          }
+          Remove-Item $tmpOut -Force -ErrorAction SilentlyContinue
+          Write-Host "Standalone bundle verified."
+
       - name: Run unit, integration & GAS mock tests in headless Chrome
         run: |
           python3 -m http.server 18765 &
