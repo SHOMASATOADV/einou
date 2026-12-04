@@ -14,6 +14,14 @@ const DEFAULT_STATE = {
   },
   workLogs: [],
   workOrders: [],
+  deletedLogIds: [],
+  farmProfile: {
+    farmName: '',
+    defaultWorker: '佐藤 健一',
+    defaultCrop: 'コシヒカリ (BL)',
+    defaultLat: 37.9161,
+    defaultLng: 139.0364
+  },
   gasWebhookUrl: ''
 };
 

@@ -111,6 +111,44 @@ async function callGeminiTasteVision_(base64, mimeType, cfg) {
     '}'
   ].join('\n');
 
+  if (cfg.provider === 'gas-proxy') {
+    if (!gasWebhookUrl) throw new Error('GASウェブアプリURLが未設定です');
+    const proxyRes = await fetch(gasWebhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'tasteOcr',
+        token: gasSyncToken || '',
+        model: cfg.model,
+        mimeType,
+        imageBase64: base64,
+        prompt
+      })
+    });
+    if (!proxyRes.ok) throw new Error(`GAS Proxy HTTP ${proxyRes.status}`);
+    const proxyJson = await proxyRes.json();
+    if (!proxyJson || proxyJson.status !== 'ok') {
+      throw new Error((proxyJson && proxyJson.message) || 'GASプロキシ解析エラー');
+    }
+    const rawJsonText = proxyJson.data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const cleaned = rawJsonText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+    const obj = JSON.parse(cleaned);
+    return {
+      tasteScore: clampNumberOrNull_(obj.tasteScore, 40, 100, 1),
+      moisture: clampNumberOrNull_(obj.moisture, 10.0, 25.0, 1),
+      protein: clampNumberOrNull_(obj.protein, 3.5, 13.0, 1),
+      amylose: clampNumberOrNull_(obj.amylose, 5.0, 30.0, 1),
+      wholeGrainRate: clampNumberOrNull_(obj.wholeGrainRate, 30.0, 100.0, 1),
+      fattyAcid: clampNumberOrNull_(obj.fattyAcid, 3.0, 50.0, 1),
+      grade: normalizeGradeValue_(obj.grade),
+      harvestBags: clampNumberOrNull_(obj.harvestBags, 1, 9999, 0),
+      lotNo: String(obj.lotNo || '').trim(),
+      variety: String(obj.variety || '').trim(),
+      rawText: String(obj.rawText || '').trim(),
+      confidenceNotes: String(obj.confidenceNotes || 'GASプロキシ経由 Gemini Vision API で構造化抽出しました。').trim()
+    };
+  }
+
   const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -254,7 +292,10 @@ function updateTasteOcrModeBadge_() {
   const badge = document.getElementById('tasteOcrModeBadge');
   if (!badge) return;
   const cfg = getTasteOcrConfig();
-  if (cfg.provider === 'gemini' && cfg.apiKey && navigator.onLine && !isOfflineMode) {
+  if (cfg.provider === 'gas-proxy' && gasWebhookUrl && navigator.onLine && !isOfflineMode) {
+    badge.className = 'px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 text-xs font-bold';
+    badge.textContent = `🔒 GASプロキシ経由 Vision API (${cfg.model}) 接続可`;
+  } else if (cfg.provider === 'gemini' && cfg.apiKey && navigator.onLine && !isOfflineMode) {
     badge.className = 'px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 text-xs font-bold';
     badge.textContent = `🤖 Gemini Vision API (${cfg.model}) 接続可`;
   } else if (cfg.provider === 'gemini' && !cfg.apiKey) {
@@ -325,7 +366,11 @@ async function runTasteOcrAnalysis() {
   const statusEl = document.getElementById('tasteOcrStatusText');
   const setStatus = (msg) => { if (statusEl) statusEl.textContent = msg; };
 
-  if (tasteOcrState.imageBase64 && cfg.provider === 'gemini' && cfg.apiKey && navigator.onLine && !isOfflineMode) {
+  const canUseVision = tasteOcrState.imageBase64 && navigator.onLine && !isOfflineMode && (
+    (cfg.provider === 'gemini' && cfg.apiKey) ||
+    (cfg.provider === 'gas-proxy' && gasWebhookUrl)
+  );
+  if (canUseVision) {
     try {
       setStatus('⏳ Gemini Vision API で画像を解析中...');
       const result = await callGeminiTasteVision_(tasteOcrState.imageBase64, tasteOcrState.imageMimeType, cfg);

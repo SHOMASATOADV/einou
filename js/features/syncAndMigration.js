@@ -25,9 +25,10 @@ async function syncWithGasBackend() {
     return;
   }
 
-  // TSK-019: 未同期0件かつ新規圃場変更なしの時は重複POST送信をスキップ
+  // TSK-019: 未同期0件かつ削除予約0件・新規圃場変更なしの時は重複POST送信をスキップ
+  const pendingDeletes = Array.isArray(AppState.deletedLogIds) ? [...AppState.deletedLogIds] : [];
   const currentFieldSig = fieldsData.map(f => f.id).sort().join(',');
-  if (unsynced.length === 0 && UiState.lastSyncedFieldSig === currentFieldSig) {
+  if (unsynced.length === 0 && pendingDeletes.length === 0 && UiState.lastSyncedFieldSig === currentFieldSig) {
     showToast(
       '✅ 未送信の作業日誌は0件です（重複送信をスキップしました）',
       'クラウド側の最新マスタを取り込む場合は、設定タブの「☁️ スプレッドシートから最新マスタを取得」をご利用ください。'
@@ -40,7 +41,12 @@ async function syncWithGasBackend() {
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ token: gasSyncToken, fields: fieldsData, logs: unsynced })
+      body: JSON.stringify({
+        token: gasSyncToken,
+        fields: fieldsData,
+        logs: unsynced,
+        deletedLogIds: pendingDeletes
+      })
     });
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
@@ -75,9 +81,14 @@ async function syncWithGasBackend() {
   workLogs.forEach(l => {
     if (!l.synced && acceptedSet.has(l.id)) {
       l.synced = true;
+      l.updated = false;
       markedCount++;
     }
   });
+  if (pendingDeletes.length > 0 && Array.isArray(AppState.deletedLogIds)) {
+    const deletedDone = new Set(pendingDeletes);
+    AppState.deletedLogIds = AppState.deletedLogIds.filter(id => !deletedDone.has(id));
+  }
   saveStateToStorage();
   refreshAllViews();
 
@@ -109,12 +120,14 @@ async function syncFromGasBackend() {
     return;
   }
 
-  const sep = url.includes('?') ? '&' : '?';
-  const reqUrl = `${url}${sep}action=masters&token=${encodeURIComponent(gasSyncToken || '')}`;
-
+  // トークンをURLクエリへ露出させないよう POST ボディでマスタ取得を要求
   let resJson = null;
   try {
-    const response = await fetch(reqUrl, { method: 'GET' });
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'masters', token: gasSyncToken || '' })
+    });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     try {
       resJson = await response.json();

@@ -39,6 +39,14 @@ function generateNextId(prefix, existingIds) {
   return prefix + String(maxNum + 1).padStart(2, '0');
 }
 
+function generateUniqueId_(prefix = 'ID') {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}-${crypto.randomUUID().slice(0, 12)}`;
+  }
+  const rand = Math.random().toString(36).slice(2, 8);
+  return `${prefix}-${Date.now()}-${rand}`;
+}
+
 function parseDelimitedText(text, delimiter) {
   const rows = [];
   let row = [];

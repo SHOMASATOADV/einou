@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rakuraku-einou-pwa-v25';
+const CACHE_NAME = 'rakuraku-einou-pwa-v26';
 // 航空写真タイル専用キャッシュ（上限件数を超えたら古い順に削除して肥大化を防ぐ）
 const TILE_CACHE_NAME = 'rakuraku-einou-tiles-v1';
 const TILE_CACHE_MAX_ENTRIES = 600;
@@ -118,10 +118,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 同一オリジン（HTML/CSS/JS）は Network-First（オンライン時は最新版を取得してキャッシュ更新、圏外時はキャッシュ返却）
+// 弱電波（パケ詰まり）時のタイムアウト付き fetch（指定ms超過で即座にキャッシュへフォールバック）
+function fetchWithTimeout_(request, timeoutMs = 2500) {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  return fetch(request, controller ? { signal: controller.signal } : undefined)
+    .finally(() => { if (timer) clearTimeout(timer); });
+}
+
+  // 同一オリジン（HTML/CSS/JS）は 2.5秒タイムアウト付き Network-First（弱電波ハング防止）
   if (url.origin === self.location.origin) {
     event.respondWith(
-      fetch(event.request)
+      fetchWithTimeout_(event.request, 2500)
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
             const clone = networkResponse.clone();

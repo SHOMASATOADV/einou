@@ -706,21 +706,30 @@ function doPost(e) {
     const authErr = verifySyncToken_(payload && payload.token);
     if (authErr) return jsonResponse_({ status: 'error', message: authErr });
 
+    if (payload.action === 'masters') {
+      return doGet({ parameter: { token: payload.token, action: 'masters' } });
+    }
+    if (payload.action === 'tasteOcr') {
+      return jsonResponse_(handleTasteOcrProxy_(payload));
+    }
+
     lock.waitLock(30000);
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const deletedCount = deleteLogsByIds_(ss, payload.deletedLogIds);
     const insertedFieldsCount = upsertFieldsFromPayload_(ss, payload.fields);
     const { insertedIds, skippedIds } = appendLogsFromPayload_(ss, payload.logs);
     const syncedOrdersCount = upsertWorkOrdersFromPayload_(ss, payload.workOrders);
 
     lock.releaseLock();
 
-    if (insertedIds.length > 0 || insertedFieldsCount > 0) refreshA4ReportSheet();
+    if (insertedIds.length > 0 || insertedFieldsCount > 0 || deletedCount > 0) refreshA4ReportSheet();
 
     return jsonResponse_({
       status: 'ok',
       syncedCount: insertedIds.length,
       skippedCount: skippedIds.length,
+      deletedCount: deletedCount,
       insertedFieldsCount: insertedFieldsCount,
       syncedOrdersCount: syncedOrdersCount,
       acceptedIds: insertedIds.concat(skippedIds)
@@ -729,6 +738,65 @@ function doPost(e) {
     try { lock.releaseLock(); } catch (e2) {}
     return jsonResponse_({ status: 'error', message: err.toString() });
   }
+}
+
+function handleTasteOcrProxy_(payload) {
+  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  if (!apiKey) {
+    return { status: 'error', message: 'GAS側スクリプトプロパティ GEMINI_API_KEY が未設定です。' };
+  }
+  const model = String(payload.model || 'gemini-2.5-flash').replace(/[^a-zA-Z0-9._-]/g, '');
+  const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
+  const res = UrlFetchApp.fetch(endpoint, {
+    method: 'post',
+    contentType: 'application/json',
+    muteHttpExceptions: true,
+    payload: JSON.stringify({
+      contents: [{
+        parts: [
+          { text: String(payload.prompt || '') },
+          { inlineData: { mimeType: String(payload.mimeType || 'image/jpeg'), data: String(payload.imageBase64 || '') } }
+        ]
+      }],
+      generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
+    })
+  });
+  const code = res.getResponseCode();
+  const bodyText = res.getContentText();
+  if (code < 200 || code >= 300) {
+    return { status: 'error', message: 'Gemini API Error (' + code + '): ' + bodyText.slice(0, 160) };
+  }
+  return { status: 'ok', data: JSON.parse(bodyText) };
+}
+
+function deleteLogsByIds_(ss, ids) {
+  if (!Array.isArray(ids) || ids.length === 0) return 0;
+  const targetSet = {};
+  ids.forEach(id => { const s = String(id || '').trim(); if (s) targetSet[s] = true; });
+  if (Object.keys(targetSet).length === 0) return 0;
+
+  let removed = 0;
+  const filterSheet_ = (sheetName, idColIdx) => {
+    const sh = ss.getSheetByName(sheetName);
+    if (!sh || sh.getLastRow() <= 1) return 0;
+    const allRows = sh.getDataRange().getValues();
+    const header = allRows[0];
+    const kept = [header];
+    let delCnt = 0;
+    for (let i = 1; i < allRows.length; i++) {
+      const cellId = String(allRows[i][idColIdx] || '').trim();
+      if (targetSet[cellId]) delCnt++;
+      else kept.push(allRows[i]);
+    }
+    if (delCnt > 0) {
+      sh.clear();
+      sh.getRange(1, 1, kept.length, header.length).setValues(kept);
+    }
+    return delCnt;
+  };
+  removed = filterSheet_(SHEET_NAMES.WORK_LOGS, 0);
+  filterSheet_(SHEET_NAMES.LOG_FIELDS, 1);
+  return removed;
 }
 
 function upsertFieldsFromPayload_(ss, fields) {
@@ -785,6 +853,10 @@ function appendLogsFromPayload_(ss, logs) {
   const logSheet = ss.getSheetByName(SHEET_NAMES.WORK_LOGS);
   if (!logs || !Array.isArray(logs) || logs.length === 0 || !logSheet) {
     return { insertedIds, skippedIds };
+  }
+  const updatedIds = logs.filter(item => item && item.updated && item.id).map(item => String(item.id).trim());
+  if (updatedIds.length > 0) {
+    deleteLogsByIds_(ss, updatedIds);
   }
   const existingLogIdSet = {};
   logSheet.getDataRange().getValues().slice(1).forEach(r => { existingLogIdSet[String(r[0]).trim()] = true; });

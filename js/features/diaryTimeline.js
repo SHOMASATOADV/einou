@@ -55,12 +55,17 @@ function restoreWorkLog_(backup) {
 function deleteWorkLog(logId) {
   const log = workLogs.find(l => l.id === logId);
   if (!log) return;
-  const syncedNote = log.synced
-    ? '\n\n※この履歴はスプレッドシートへ同期済みです。スプレッドシート側の行は自動では削除されないため、必要に応じて手動で削除してください。'
+  const wasSynced = Boolean(log.synced);
+  const syncedNote = wasSynced
+    ? '\n\n※この履歴はスプレッドシートへ同期済みです。次回の「スプレッドシート同期」実行時にクラウド側の該当行も自動で削除されます。'
     : '';
   if (!confirm(`${log.date} 「${log.cat}」の作業履歴を取り消しますか？\n機械アワー・資材在庫・圃場の累計値も元に戻ります。${syncedNote}`)) return;
 
   removeWorkLog_(logId);
+  if (wasSynced) {
+    if (!Array.isArray(AppState.deletedLogIds)) AppState.deletedLogIds = [];
+    if (!AppState.deletedLogIds.includes(logId)) AppState.deletedLogIds.push(logId);
+  }
   if (editingLogId === logId) cancelEditMode(true);
   saveStateToStorage();
   refreshAllViews();
@@ -155,10 +160,11 @@ function collectBaseWorkLog_(selectedFields, totalArea, editingBackup) {
   const machId = document.getElementById('machineSelect').value;
   const machineName = (machId !== 'NONE' && machines[machId]) ? machines[machId].name : 'なし（手作業）';
   const workDateRaw = document.getElementById('workDateInput').value || getTodayIsoDate();
-  const workerName = document.getElementById('workerNameInput').value || '佐藤 健一';
+  const workerName = document.getElementById('workerNameInput').value || getFarmProfile_().defaultWorker;
+  const wasSyncedEdit = Boolean(editingBackup && editingBackup.log && editingBackup.log.synced);
 
   return {
-    id: (editingBackup && editingBackup.log && editingBackup.log.id) ? editingBackup.log.id : ('WL-' + Date.now()),
+    id: (editingBackup && editingBackup.log && editingBackup.log.id) ? editingBackup.log.id : generateUniqueId_('WL'),
     date: dateKey_(workDateRaw.replace(/-/g, '/')),
     cat: currentWorkCat,
     worker: workerName,
@@ -176,7 +182,8 @@ function collectBaseWorkLog_(selectedFields, totalArea, editingBackup) {
     machineHourlyCostYen: (machId !== 'NONE' && machines[machId]) ? (Number(machines[machId].hourlyCostYen) || 0) : 0,
     materialSummary: `${currentWorkCat}作業完了`,
     type: 'general',
-    synced: false
+    synced: false,
+    updated: wasSyncedEdit
   };
 }
 

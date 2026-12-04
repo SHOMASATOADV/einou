@@ -304,7 +304,8 @@
           <div>
             <label class="block text-xs font-bold mb-1">解析方式</label>
             <select id="tasteOcrProviderSelect" data-change="saveTasteOcrSettings" class="w-full px-3 py-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-semibold">
-              <option value="gemini">Gemini Vision API（推奨・高精度JSON抽出）</option>
+              <option value="gemini">Gemini Vision API（直接接続・個人利用向け）</option>
+              <option value="gas-proxy">GASプロキシ経由（法人・チーム推奨／キー非保持）</option>
               <option value="local">ローカル正規表現パーサー・手動補正のみ</option>
             </select>
           </div>

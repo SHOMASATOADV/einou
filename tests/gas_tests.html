@@ -215,6 +215,31 @@
       assert(ok.machines.M01, 'machine M01 returned');
     });
 
+    test('GAS: doPost action=masters (token in body) & delete/upsert sync work', () => {
+      resetMockDb('secret-token-123456');
+      // 1. POST masters
+      const mRes = JSON.parse(doPost({ postData: { contents: JSON.stringify({ action: 'masters', token: 'secret-token-123456' }) } }).getContent());
+      assertEqual(mRes.status, 'ok');
+      assertEqual(mRes.fields.length, 2, 'masters returned via POST');
+
+      // 2. Insert, then upsert (updated: true), then delete via deletedLogIds
+      const log1 = { id: 'WL-UPD-1', date: '2026/09/20', cat: '草刈り', worker: '佐藤', fieldIds: ['F01'], totalArea: 30, duration: 1.0, materialSummary: '初回' };
+      doPost({ postData: { contents: JSON.stringify({ token: 'secret-token-123456', logs: [log1] }) } });
+      assertEqual(mockSheets['T_WORK_LOGS']._rows.length, 2);
+
+      const log1Updated = { ...log1, duration: 2.5, materialSummary: '修正後', updated: true };
+      const uRes = JSON.parse(doPost({ postData: { contents: JSON.stringify({ token: 'secret-token-123456', logs: [log1Updated] }) } }).getContent());
+      assertEqual(uRes.status, 'ok');
+      assertEqual(mockSheets['T_WORK_LOGS']._rows.length, 2, 'no duplicate row after upsert');
+      assertEqual(Number(mockSheets['T_WORK_LOGS']._rows[1][6]), 2.5, 'duration updated to 2.5');
+
+      const dRes = JSON.parse(doPost({ postData: { contents: JSON.stringify({ token: 'secret-token-123456', deletedLogIds: ['WL-UPD-1'] }) } }).getContent());
+      assertEqual(dRes.status, 'ok');
+      assertEqual(dRes.deletedCount, 1);
+      assertEqual(mockSheets['T_WORK_LOGS']._rows.length, 1, 'deleted row removed from T_WORK_LOGS');
+      assertEqual(mockSheets['T_LOG_FIELDS']._rows.length, 1, 'deleted rows removed from T_LOG_FIELDS');
+    });
+
     document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
     document.getElementById('summary').className = failed === 0 ? 'pass' : 'fail';
     document.getElementById('results').textContent = results.join('\n');

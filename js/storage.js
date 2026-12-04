@@ -7,9 +7,24 @@ const AppState = {
   costSettings: { hourlyWageYen: 1500, ricePricePerTawaraYen: 18500, wasteRicePricePerKgYen: 50 },
   workLogs: [],
   workOrders: [],
+  deletedLogIds: [],
+  farmProfile: {
+    farmName: '',
+    defaultWorker: '佐藤 健一',
+    defaultCrop: 'コシヒカリ (BL)',
+    defaultLat: 37.9161,
+    defaultLng: 139.0364
+  },
   gasWebhookUrl: '',
   gasSyncToken: ''
 };
+
+function getFarmProfile_() {
+  const def = (typeof DEFAULT_STATE !== 'undefined' && DEFAULT_STATE.farmProfile)
+    ? DEFAULT_STATE.farmProfile
+    : { farmName: '', defaultWorker: '佐藤 健一', defaultCrop: 'コシヒカリ (BL)', defaultLat: 37.9161, defaultLng: 139.0364 };
+  return { ...def, ...(AppState.farmProfile || {}) };
+}
 
 const UiState = {
   selectedFieldIds: [],
@@ -39,7 +54,9 @@ const UiState = {
   toastTimer: null,
   uploadedGeoPhotos: [],
   weatherDataState: null,
-  weatherDrawerOpen: false
+  weatherDrawerOpen: false,
+  idbHydrated: false,
+  dirtyBeforeHydrate: false
 };
 
 Object.keys(AppState).forEach((k) => {
@@ -183,6 +200,8 @@ function getPersistPayload_() {
     costSettings,
     workLogs,
     workOrders,
+    deletedLogIds,
+    farmProfile,
     gasWebhookUrl,
     gasSyncToken,
     _savedAt: new Date().toISOString()
@@ -234,6 +253,8 @@ function applyParsedState_(parsed) {
   costSettings = { ...def.costSettings, ...(parsed.costSettings || {}) };
   workLogs = Array.isArray(parsed.workLogs) ? parsed.workLogs : def.workLogs;
   workOrders = Array.isArray(parsed.workOrders) ? parsed.workOrders : (def.workOrders || []);
+  deletedLogIds = Array.isArray(parsed.deletedLogIds) ? parsed.deletedLogIds : [];
+  farmProfile = { ...(def.farmProfile || {}), ...(parsed.farmProfile || {}) };
   workLogs.forEach(l => {
     const defLog = def.workLogs.find(dl => dl.id === l.id);
     if (!l.weather) l.weather = defLog?.weather || '☀️ 晴れ';
@@ -262,31 +283,44 @@ function loadStateFromStorage() {
  * @return {Promise<boolean>} IndexedDB からの復元が行われた場合 true
  */
 async function loadStateFromStorageAsync() {
-  const idbData = await idbGetState_(IDB_STATE_KEY);
-  if (idbData && (Array.isArray(idbData.fieldsData) || Array.isArray(idbData.workLogs))) {
-    applyParsedState_(idbData);
-    _lastStorageBackend = 'IndexedDB';
-    return true;
-  }
-
-  // IndexedDB が空の場合、既存の localStorage データを IndexedDB へ自動移行
-  let migratedSource = null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) migratedSource = JSON.parse(raw);
-  } catch (e) {}
+    const idbData = await idbGetState_(IDB_STATE_KEY);
+    if (UiState.dirtyBeforeHydrate) {
+      // 起動直後にユーザー操作が行われた場合は上書きしない
+      UiState.idbHydrated = true;
+      return false;
+    }
+    if (idbData && (Array.isArray(idbData.fieldsData) || Array.isArray(idbData.workLogs))) {
+      applyParsedState_(idbData);
+      _lastStorageBackend = 'IndexedDB';
+      UiState.idbHydrated = true;
+      return true;
+    }
 
-  if (migratedSource) {
-    applyParsedState_(migratedSource);
-    await idbSetState_(getPersistPayload_(), IDB_STATE_KEY);
-    return true;
-  }
+    // IndexedDB が空の場合、既存の localStorage データを IndexedDB へ自動移行
+    let migratedSource = null;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) migratedSource = JSON.parse(raw);
+    } catch (e) {}
 
-  // 新規状態も IndexedDB に保存しておく
-  if (_idbAvailable !== false) {
-    await idbSetState_(getPersistPayload_(), IDB_STATE_KEY);
+    if (migratedSource) {
+      applyParsedState_(migratedSource);
+      await idbSetState_(getPersistPayload_(), IDB_STATE_KEY);
+      UiState.idbHydrated = true;
+      return true;
+    }
+
+    // 新規状態も IndexedDB に保存しておく
+    if (_idbAvailable !== false) {
+      await idbSetState_(getPersistPayload_(), IDB_STATE_KEY);
+    }
+    UiState.idbHydrated = true;
+    return false;
+  } catch (_) {
+    UiState.idbHydrated = true;
+    return false;
   }
-  return false;
 }
 
 function enqueueIdbSave_(payload) {
@@ -303,6 +337,7 @@ function enqueueIdbSave_(payload) {
 }
 
 function saveStateToStorage() {
+  if (!UiState.idbHydrated) UiState.dirtyBeforeHydrate = true;
   const payload = getPersistPayload_();
   let lsSaved = false;
   try {

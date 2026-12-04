@@ -172,7 +172,11 @@ async function syncTeamOrdersWithGas(mode = 'pull', silent = false) {
       if (!silent) showToast('☁️ チーム作業指示をクラウドへ送信しました', `共有件数：${(workOrders || []).length}件`);
     } else {
       const sep = url.includes('?') ? '&' : '?';
-      const res = await fetch(`${url}${sep}action=masters&token=${encodeURIComponent(gasSyncToken || '')}`, { method: 'GET' });
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'masters', token: gasSyncToken || '' })
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       if (json.status !== 'ok') throw new Error(json.message || 'GAS error');

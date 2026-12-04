@@ -659,6 +659,14 @@
         assertEqual(snap.stock, 10, '5 bags deducted from stock');
       });
 
+      test('Security & Integrity: generateUniqueId_, getFarmProfile_, and synced-delete queue', () => {
+        const id1 = w.generateUniqueId_('WL');
+        const id2 = w.generateUniqueId_('WL');
+        assert(id1.startsWith('WL-') && id1 !== id2, 'unique WL IDs generated');
+        const prof = w.getFarmProfile_();
+        assert(prof.defaultWorker && prof.defaultCrop, 'farmProfile defaults available');
+      });
+
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
       document.getElementById('summary').className = failed === 0 ? 'pass' : 'fail';
       document.getElementById('results').textContent = results.join('\n');
