@@ -1,6 +1,6 @@
 // Domain Safety Check: Product & Active Ingredient Use Limits + PHI
 function evaluatePesticideSafety_(selectedFields, pestIds, workDateStr) {
-  const workDateMs = new Date(String(workDateStr || getTodayIsoDate()).replace(/\//g, '-')).setHours(0, 0, 0, 0);
+  const workDateMs = parseLocalDateMs_(workDateStr || getTodayIsoDate());
   const overUseMessages = [];
   const phiMessages = [];
 
@@ -49,7 +49,7 @@ function evaluatePesticideSafety_(selectedFields, pestIds, workDateStr) {
     const phiViolations = [];
     selectedFields.forEach(f => {
       if (!f.harvest) return;
-      const harvMs = new Date(String(f.harvest).replace(/\//g, '-')).setHours(0, 0, 0, 0);
+      const harvMs = parseLocalDateMs_(f.harvest);
       if (!isNaN(workDateMs) && !isNaN(harvMs)) {
         const diffDays = Math.floor((harvMs - workDateMs) / (1000 * 60 * 60 * 24));
         if (diffDays < pest.phiDays) {

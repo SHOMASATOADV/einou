@@ -699,6 +699,27 @@ function importExternalAppData() {
 /**
  * 6. スマホPWAアプリ（オフライン対応Webアプリ）からのPOST同期受信エンドポイント（RF-22 分割整理）
  */
+const MAX_LOGS_PER_SYNC = 500;
+const MAX_FIELDS_PER_SYNC = 500;
+const MAX_ORDERS_PER_SYNC = 500;
+const MAX_CELL_TEXT_LEN = 2000;
+
+function sanitizeSheetCell_(value) {
+  if (typeof value === 'number' || typeof value === 'boolean' || value === null || value === undefined) {
+    return value ?? '';
+  }
+  let s = String(value);
+  if (s.length > MAX_CELL_TEXT_LEN) s = s.slice(0, MAX_CELL_TEXT_LEN);
+  if (!/^-?\d+(?:\.\d+)?$/.test(s) && /^[=+\-@\t\r]/.test(s)) {
+    return "'" + s;
+  }
+  return s;
+}
+
+function sanitizeSheetRow_(row) {
+  return row.map(sanitizeSheetCell_);
+}
+
 function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
@@ -711,6 +732,16 @@ function doPost(e) {
     }
     if (payload.action === 'tasteOcr') {
       return jsonResponse_(handleTasteOcrProxy_(payload));
+    }
+
+    if (Array.isArray(payload.logs) && payload.logs.length > MAX_LOGS_PER_SYNC) {
+      return jsonResponse_({ status: 'error', message: `1回の同期ログ件数が上限（${MAX_LOGS_PER_SYNC}件）を超えています。` });
+    }
+    if (Array.isArray(payload.fields) && payload.fields.length > MAX_FIELDS_PER_SYNC) {
+      return jsonResponse_({ status: 'error', message: `1回の同期圃場件数が上限（${MAX_FIELDS_PER_SYNC}件）を超えています。` });
+    }
+    if (Array.isArray(payload.workOrders) && payload.workOrders.length > MAX_ORDERS_PER_SYNC) {
+      return jsonResponse_({ status: 'error', message: `1回の同期作業指示件数が上限（${MAX_ORDERS_PER_SYNC}件）を超えています。` });
     }
 
     lock.waitLock(30000);
@@ -809,11 +840,11 @@ function upsertFieldsFromPayload_(ss, fields) {
     const fid = String(f.id || '').trim();
     if (!fid || existingIdSet[fid]) return;
     existingIdSet[fid] = true;
-    newFieldRows.push([
+    newFieldRows.push(sanitizeSheetRow_([
       fid, fid, f.name, f.lot || '-', f.group || '移行団地', f.area || 20,
       f.crop || 'コシヒカリ(BL)', f.harvest || '2026-09-20', f.stage || '未着手',
       f.lat || 37.9165, f.lng || 139.0370, f.nPer10a || 0, f.pPer10a || 0, f.kPer10a || 0
-    ]);
+    ]));
   });
   if (newFieldRows.length > 0) {
     fieldsSheet.getRange(fieldsSheet.getLastRow() + 1, 1, newFieldRows.length, newFieldRows[0].length).setValues(newFieldRows);
@@ -871,12 +902,12 @@ function appendLogsFromPayload_(ss, logs) {
     }
     existingLogIdSet[logId] = true;
     insertedIds.push(logId);
-    newLogRows.push([
+    newLogRows.push(sanitizeSheetRow_([
       logId, item.date, item.cat, item.worker || '佐藤 健一', (item.fieldIds || []).join(','),
       item.totalArea || 0, item.duration || 0, item.machineId || '', item.materialId || '',
       item.inputQty || 0, item.totalKg || 0, item.dilutionRate || 0, item.waterL || 0,
       item.n10a || 0, item.p10a || 0, item.k10a || 0, buildCombinedLogNotes_(item), ''
-    ]);
+    ]));
   });
   if (newLogRows.length > 0) {
     logSheet.getRange(logSheet.getLastRow() + 1, 1, newLogRows.length, newLogRows[0].length).setValues(newLogRows);
@@ -905,11 +936,11 @@ function upsertWorkOrdersFromPayload_(ss, workOrders) {
   workOrders.forEach(o => {
     if (!o || !o.id) return;
     const oid = String(o.id).trim();
-    const rowArr = [
+    const rowArr = sanitizeSheetRow_([
       oid, o.targetDate || '', o.cat || '', o.assignee || '全員',
       Array.isArray(o.fieldIds) ? o.fieldIds.join(',') : String(o.fieldIds || ''),
       o.note || '', o.status || 'PENDING', o.createdBy || '', o.createdAt || '', o.completedBy || '', o.completedAt || ''
-    ];
+    ]);
     if (rowIdxById[oid] !== undefined) {
       existingOrderRows[rowIdxById[oid]] = rowArr;
       updatedExisting = true;

@@ -11,20 +11,55 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
 }
 
-function refreshAllViews() {
-  renderSelectOptions();
-  renderInputFieldGrid();
-  recalculatePreview();
-  renderDiaryTimeline();
-  renderGisHeatmap();
-  inspectField(currentInspectedFieldId);
-  renderResourcesTab();
-  renderReportsTab();
-  updateSyncBadge();
+const ALL_MAIN_TABS_ = ['input', 'gis', 'resource', 'report', 'settings'];
+
+function renderTabView_(tabName) {
+  if (tabName === 'input') {
+    renderSelectOptions();
+    renderInputFieldGrid();
+    recalculatePreview();
+    renderDiaryTimeline();
+    if (typeof renderAiAdvisorPanel === 'function') renderAiAdvisorPanel();
+    if (typeof renderTeamDispatchPanel === 'function') renderTeamDispatchPanel();
+  } else if (tabName === 'gis') {
+    renderGisHeatmap();
+    inspectField(currentInspectedFieldId);
+  } else if (tabName === 'resource') {
+    renderResourcesTab();
+    if (typeof renderFamicSyncStatus === 'function') renderFamicSyncStatus();
+  } else if (tabName === 'report') {
+    renderReportsTab();
+  } else if (tabName === 'settings') {
+    if (typeof renderFamicSyncStatus === 'function') renderFamicSyncStatus();
+  }
   refreshInteractiveMaps_();
-  if (typeof renderAiAdvisorPanel === 'function') renderAiAdvisorPanel();
-  if (typeof renderTeamDispatchPanel === 'function') renderTeamDispatchPanel();
-  if (typeof renderFamicSyncStatus === 'function') renderFamicSyncStatus();
+}
+
+function refreshAllViews(forceAll = false) {
+  updateSyncBadge();
+  const activeTab = UiState.activeMainTab || 'input';
+  if (forceAll) {
+    UiState.dirtyTabs.clear();
+    ALL_MAIN_TABS_.forEach(renderTabView_);
+    return;
+  }
+  ALL_MAIN_TABS_.forEach((t) => {
+    if (t === activeTab) {
+      UiState.dirtyTabs.delete(t);
+      renderTabView_(t);
+    } else {
+      UiState.dirtyTabs.add(t);
+    }
+  });
+}
+
+/**
+ * 状態変更の永続化と画面更新を一元管理する単一窓口
+ */
+function commitStateChange_(options = {}) {
+  if (options.recalc) recalculateFieldStats();
+  saveStateToStorage();
+  refreshAllViews(Boolean(options.forceAll));
 }
 
 function initApp() {
@@ -209,11 +244,22 @@ function setupDelegatedEvents_() {
     if (fn) fn(el, ev);
   });
 
+  const debouncedInputMap = {};
+  const DEBOUNCED_INPUT_ACTIONS = new Set(['renderDiaryTimeline', 'parseAndPreviewMigrationText', 'recalculatePreview']);
   document.addEventListener('input', (ev) => {
     const el = ev.target.closest('[data-input]');
     if (!el) return;
-    const fn = ACTION_HANDLERS[el.dataset.input];
-    if (fn) fn(el, ev);
+    const actionKey = el.dataset.input;
+    const fn = ACTION_HANDLERS[actionKey];
+    if (!fn) return;
+    if (DEBOUNCED_INPUT_ACTIONS.has(actionKey) && typeof debounce_ === 'function') {
+      if (!debouncedInputMap[actionKey]) {
+        debouncedInputMap[actionKey] = debounce_((targetEl, eventObj) => fn(targetEl, eventObj), 120);
+      }
+      debouncedInputMap[actionKey](el, ev);
+    } else {
+      fn(el, ev);
+    }
   });
 
   document.addEventListener('keydown', (ev) => {
@@ -222,7 +268,8 @@ function setupDelegatedEvents_() {
 }
 
 function switchMainTab(tabName) {
-  ['input', 'gis', 'resource', 'report', 'settings'].forEach(t => {
+  UiState.activeMainTab = tabName;
+  ALL_MAIN_TABS_.forEach(t => {
     const sec = document.getElementById('tab-' + t);
     const btn = document.getElementById('tabBtn-' + t);
     if (t === tabName) {
@@ -237,6 +284,10 @@ function switchMainTab(tabName) {
         'flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl font-bold text-xs md:text-sm border transition bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]';
     }
   });
+  if (UiState.dirtyTabs && UiState.dirtyTabs.has(tabName)) {
+    UiState.dirtyTabs.delete(tabName);
+    renderTabView_(tabName);
+  }
 }
 
 // オフライン・クラウド同期ステータス管理

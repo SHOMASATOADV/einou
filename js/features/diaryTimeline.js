@@ -67,8 +67,7 @@ function deleteWorkLog(logId) {
     if (!AppState.deletedLogIds.includes(logId)) AppState.deletedLogIds.push(logId);
   }
   if (editingLogId === logId) cancelEditMode(true);
-  saveStateToStorage();
-  refreshAllViews();
+  commitStateChange_();
   showToast('🗑️ 作業履歴を取り消しました', '機械アワー・資材在庫・圃場の累計NPK／農薬使用回数を再計算しました。');
 }
 
@@ -388,13 +387,14 @@ function renderDiaryTimeline() {
   const countBadge = document.getElementById('diaryTotalCountBadge');
   if (!listEl) return;
 
+  const fieldMap = buildFieldMap_();
   const q = (document.getElementById('diarySearchInput')?.value || '').trim().toLowerCase();
   const catFilter = document.getElementById('diaryCatFilter')?.value || 'ALL';
 
   const filtered = workLogs.filter(l => {
     if (catFilter !== 'ALL' && l.cat !== catFilter) return false;
     if (!q) return true;
-    const fNames = (l.fieldIds || []).map(id => fieldsData.find(f => f.id === id)?.name || id).join(' ');
+    const fNames = (l.fieldIds || []).map(id => fieldMap.get(id)?.name || id).join(' ');
     const hay = `${l.date} ${l.cat} ${l.worker} ${l.weather || ''} ${l.memo || ''} ${l.materialSummary || ''} ${l.machineName || ''} ${fNames}`.toLowerCase();
     return hay.includes(q);
   });
@@ -409,7 +409,7 @@ function renderDiaryTimeline() {
   }
 
   listEl.innerHTML = filtered.map(l => {
-    const matchedFields = (l.fieldIds || []).map(id => fieldsData.find(f => f.id === id)).filter(Boolean);
+    const matchedFields = (l.fieldIds || []).map(id => fieldMap.get(id)).filter(Boolean);
     const fBadges = rawHtml(matchedFields.map(f =>
       safeHtml`<button type="button" data-action="openFieldInGoogleMaps" data-arg="${f.id}" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 font-semibold text-[11px] hover:bg-emerald-500/25" title="Googleマップでこの圃場を表示">📍${f.name}(${f.area}a)</button>`
     ).join(' '));

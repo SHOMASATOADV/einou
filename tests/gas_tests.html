@@ -240,6 +240,22 @@
       assertEqual(mockSheets['T_LOG_FIELDS']._rows.length, 1, 'deleted rows removed from T_LOG_FIELDS');
     });
 
+    test('GAS: formula injection neutralization & payload size limit defense', () => {
+      resetMockDb('secret-token-123456');
+      const evilLog = {
+        id: 'WL-EVIL', date: '2026/09/20', cat: '観察', worker: '=IMPORTDATA("http://x")',
+        fieldIds: ['F01'], totalArea: 30, duration: 1, materialSummary: '+1+1', memo: '@SUM(A1)'
+      };
+      const okRes = JSON.parse(doPost({ postData: { contents: JSON.stringify({ token: 'secret-token-123456', logs: [evilLog] }) } }).getContent());
+      assertEqual(okRes.status, 'ok');
+      const savedRow = mockSheets['T_WORK_LOGS']._rows[1];
+      assertEqual(savedRow[3], '\'=IMPORTDATA("http://x")', 'worker formula neutralized');
+
+      const tooMany = Array.from({ length: 501 }, (_, i) => ({ id: 'WL-' + i }));
+      const limRes = JSON.parse(doPost({ postData: { contents: JSON.stringify({ token: 'secret-token-123456', logs: tooMany }) } }).getContent());
+      assertEqual(limRes.status, 'error', 'rejects > 500 logs per sync');
+    });
+
     document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
     document.getElementById('summary').className = failed === 0 ? 'pass' : 'fail';
     document.getElementById('results').textContent = results.join('\n');

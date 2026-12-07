@@ -85,8 +85,51 @@ function parseDelimitedText(text, delimiter) {
 }
 
 function toCsvCell(value) {
-  const s = String(value ?? '');
+  let s = String(value ?? '');
+  // CSV数式インジェクション対策（純粋な負の数値リテラル以外は先頭に ' を付与して無害化）
+  const isPureNumber = typeof value === 'number' || /^-?\d+(?:\.\d+)?$/.test(s);
+  if (!isPureNumber && /^[=+\-@\t\r]/.test(s)) {
+    s = "'" + s;
+  }
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/**
+ * YYYY/MM/DD または YYYY-MM-DD をタイムゾーン非依存のローカル0時ミリ秒に変換する
+ */
+function parseLocalDateMs_(dateStr) {
+  const m = String(dateStr || '').trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (m) {
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+  }
+  const d = new Date(String(dateStr || ''));
+  return isNaN(d.getTime()) ? NaN : new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+/**
+ * 圃場配列から O(1) 参照用の Map<id, field> を構築する
+ */
+function buildFieldMap_(list) {
+  const src = Array.isArray(list) ? list : (typeof fieldsData !== 'undefined' ? fieldsData : []);
+  const map = new Map();
+  for (let i = 0; i < src.length; i++) {
+    if (src[i] && src[i].id) map.set(src[i].id, src[i]);
+  }
+  return map;
+}
+
+/**
+ * 連続呼び出しを間引くデバウンスヘルパー
+ */
+function debounce_(fn, waitMs = 150) {
+  let timer = null;
+  return function (...args) {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = null;
+      fn.apply(this, args);
+    }, waitMs);
+  };
 }
 
 function getTodayIsoDate() {

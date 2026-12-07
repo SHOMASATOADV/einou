@@ -659,12 +659,39 @@
         assertEqual(snap.stock, 10, '5 bags deducted from stock');
       });
 
-      test('Security & Integrity: generateUniqueId_, getFarmProfile_, and synced-delete queue', () => {
+      test('Security & Integrity: generateUniqueId_, getFarmProfile_, CSV formula neutralization & parseLocalDateMs_', () => {
         const id1 = w.generateUniqueId_('WL');
         const id2 = w.generateUniqueId_('WL');
         assert(id1.startsWith('WL-') && id1 !== id2, 'unique WL IDs generated');
         const prof = w.getFarmProfile_();
         assert(prof.defaultWorker && prof.defaultCrop, 'farmProfile defaults available');
+
+        assertEqual(w.toCsvCell('=HYPERLINK("http://evil")'), '"\'=HYPERLINK(""http://evil"")"', 'neutralizes leading = formula');
+        assertEqual(w.toCsvCell('+cmd|a'), "'+cmd|a", 'neutralizes leading + formula');
+        assertEqual(w.toCsvCell(-12.5), '-12.5', 'preserves negative numbers');
+
+        const d1 = w.parseLocalDateMs_('2026-09-10');
+        const d2 = w.parseLocalDateMs_('2026/08/27');
+        assertEqual(Math.round((d1 - d2) / 86400000), 14, 'exact 14-day local diff regardless of / vs -');
+      });
+
+      await asyncTest('Perf & Maintainability: buildFieldMap_, debounce_, Dirty-Flag lazy rendering & commitStateChange_', async () => {
+        const fmap = w.buildFieldMap_([{ id: 'X1', name: 'テストX' }]);
+        assertEqual(fmap.get('X1').name, 'テストX', 'buildFieldMap_ O(1) lookup');
+
+        let calls = 0;
+        const deb = w.debounce_(() => { calls++; }, 30);
+        deb(); deb(); deb();
+        await new Promise(r => setTimeout(r, 60));
+        assertEqual(calls, 1, 'debounce_ collapsed 3 rapid calls into 1');
+
+        w.switchMainTab('input');
+        w.commitStateChange_();
+        assert(w.eval("UiState.dirtyTabs.has('report')"), 'inactive report tab marked dirty');
+        assert(!w.eval("UiState.dirtyTabs.has('input')"), 'active input tab rendered and cleared');
+        w.switchMainTab('report');
+        assert(!w.eval("UiState.dirtyTabs.has('report')"), 'switching to report flushed dirty flag');
+        w.switchMainTab('input');
       });
 
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;

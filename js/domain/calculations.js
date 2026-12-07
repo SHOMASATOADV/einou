@@ -120,14 +120,14 @@ function calcAccumulatedTempStats(field, refDateStr) {
   const targetC = Number(field.targetTempC) || (String(field.crop || '').includes('つきあかり') ? 950 : 1000);
   const defaultDailyMean = Number(field.dailyMeanTempC) || (field.group === 'yama' ? 23.2 : 25.5);
 
-  const headMs = new Date(headingStr.replace(/\//g, '-')).setHours(0, 0, 0, 0);
+  const headMs = parseLocalDateMs_(headingStr);
   const uiDateStr = (typeof document !== 'undefined' && document.getElementById('workDateInput')?.value) || '';
   let baseStr = refDateStr || uiDateStr || getTodayIsoDate();
 
   // オフシーズン（収穫予定日を大幅に過ぎた10月以降など）に閲覧した場合は収穫予定日または直近作業日を基準にキャップ
   const harvStr = dateKey_(field.harvest || seasonDate_('09/20'));
-  const harvMs = new Date(harvStr.replace(/\//g, '-')).setHours(0, 0, 0, 0);
-  let baseMs = new Date(String(baseStr).replace(/\//g, '-')).setHours(0, 0, 0, 0);
+  const harvMs = parseLocalDateMs_(harvStr);
+  let baseMs = parseLocalDateMs_(baseStr);
   if (!refDateStr && !isNaN(harvMs) && !isNaN(baseMs) && baseMs > harvMs + 10 * 86400000) {
     baseMs = harvMs;
   }
@@ -143,7 +143,7 @@ function calcAccumulatedTempStats(field, refDateStr) {
     if (!l || l.tempC === undefined || l.tempC === '') return;
     if (Array.isArray(l.fieldIds) && l.fieldIds.includes(field.id)) {
       const dk = dateKey_(l.date);
-      const lMs = new Date(dk.replace(/\//g, '-')).setHours(0, 0, 0, 0);
+      const lMs = parseLocalDateMs_(dk);
       if (!isNaN(lMs) && lMs >= headMs && lMs <= baseMs) {
         recordedTempByDate[dk] = Number(l.tempC);
       }

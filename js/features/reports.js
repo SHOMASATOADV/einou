@@ -94,6 +94,7 @@ function getJaReportTargetFields_() {
 }
 
 function renderJaFertilizerTable_(targetFields, targetFieldIds, targetTotalArea) {
+  const fieldMap = buildFieldMap_();
   const fertLogs = workLogs.filter(l => l.type === 'fertilizer' && l.fieldIds.some(id => targetFieldIds.includes(id)));
   let weightedNTotalKg = 0;
   let weightedPTotalKg = 0;
@@ -101,7 +102,7 @@ function renderJaFertilizerTable_(targetFields, targetFieldIds, targetTotalArea)
 
   const fertRowsHtml = fertLogs.map(l => {
     const matchedFieldsInLog = l.fieldIds
-      .map(id => fieldsData.find(f => f.id === id))
+      .map(id => fieldMap.get(id))
       .filter(f => f && targetFieldIds.includes(f.id));
     const matchedArea = matchedFieldsInLog.reduce((s, f) => s + f.area, 0);
     const areaRatio = matchedArea / (l.totalArea || matchedArea || 1);
@@ -147,6 +148,7 @@ function renderJaFertilizerTable_(targetFields, targetFieldIds, targetTotalArea)
 }
 
 function buildPestSafetySnapshotMap_() {
+  const fieldMap = buildFieldMap_();
   const chronologicalPestLogs = workLogs
     .map((l, idx) => ({ l, idx }))
     .filter(x => x.l.type === 'pesticide')
@@ -173,7 +175,7 @@ function buildPestSafetySnapshotMap_() {
     const pids = getLogPesticideIds(l);
     const fids = l.fieldIds || [];
     const perPidSnapshot = {};
-    const logDateMs = new Date(String(l.date || '').replace(/\//g, '-')).setHours(0, 0, 0, 0);
+    const logDateMs = parseLocalDateMs_(l.date);
 
     pids.forEach(pid => {
       const pObj = pesticides[pid];
@@ -190,9 +192,9 @@ function buildPestSafetySnapshotMap_() {
         maxProdAtLog = Math.max(maxProdAtLog, fieldRunningProdCnt[fid][pid]);
         maxIngAtLog = Math.max(maxIngAtLog, fieldRunningIngCnt[fid][ing]);
 
-        const fieldObj = fieldsData.find(item => item.id === fid);
+        const fieldObj = fieldMap.get(fid);
         if (pObj && fieldObj && fieldObj.harvest) {
-          const harvMs = new Date(String(fieldObj.harvest).replace(/\//g, '-')).setHours(0, 0, 0, 0);
+          const harvMs = parseLocalDateMs_(fieldObj.harvest);
           if (!isNaN(logDateMs) && !isNaN(harvMs)) {
             if (Math.floor((harvMs - logDateMs) / 86400000) < pObj.phiDays) phiViolated = true;
           }
@@ -211,6 +213,7 @@ function buildPestSafetySnapshotMap_() {
 }
 
 function renderJaPesticideTable_(targetFieldIds) {
+  const fieldMap = buildFieldMap_();
   const pestLogs = workLogs.filter(l => l.type === 'pesticide' && l.fieldIds.some(id => targetFieldIds.includes(id)));
   const logSafetySnapshotMap = buildPestSafetySnapshotMap_();
 
@@ -223,7 +226,7 @@ function renderJaPesticideTable_(targetFieldIds) {
   const pestRows = [];
   pestLogs.forEach(l => {
     const matchedFieldsInLog = l.fieldIds
-      .map(id => fieldsData.find(f => f.id === id))
+      .map(id => fieldMap.get(id))
       .filter(f => f && targetFieldIds.includes(f.id));
     const matchedArea = matchedFieldsInLog.reduce((s, f) => s + f.area, 0);
     const areaRatio = matchedArea / (l.totalArea || matchedArea || 1);
@@ -282,8 +285,9 @@ function renderJaPesticideTable_(targetFieldIds) {
 }
 
 function renderDailyWorkReport_() {
+  const fieldMap = buildFieldMap_();
   document.getElementById('dailyReportBody').innerHTML = workLogs.map(l => {
-    const fNames = (l.fieldIds || []).map(id => fieldsData.find(f => f.id === id)?.name || id).join('、');
+    const fNames = (l.fieldIds || []).map(id => fieldMap.get(id)?.name || id).join('、');
     const weatherNote = l.weather ? rawHtml(safeHtml`<div class="text-[11px] text-slate-600">${formatWeatherSummary_(l)}</div>`) : '';
     const memoNote = l.memo ? rawHtml(safeHtml`<div class="text-[11px] text-amber-800 mt-0.5">📔 ${l.memo}</div>`) : '';
     return safeHtml`
@@ -426,9 +430,10 @@ function updateCostSettingsFromUi() {
 }
 
 function exportCsvData() {
+  const fieldMap = buildFieldMap_();
   const header = ['作業日', '天候', '気温(℃)', '作業分類', '作業者', '対象圃場', '合計面積(a)', '作業時間(h)', '使用機械', '使用資材摘要', '日誌メモ'];
   const rows = workLogs.map(l => {
-    const fNames = (l.fieldIds || []).map(id => fieldsData.find(f => f.id === id)?.name || id).join('・');
+    const fNames = (l.fieldIds || []).map(id => fieldMap.get(id)?.name || id).join('・');
     return [l.date, l.weather || '☀️ 晴れ', l.tempC ?? '', l.cat, l.worker, fNames, l.totalArea, l.duration, l.machineName, l.materialSummary, l.memo || ''].map(toCsvCell).join(',');
   });
   const csvContent = '\uFEFF' + [header.join(','), ...rows].join('\n');

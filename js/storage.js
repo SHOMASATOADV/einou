@@ -56,7 +56,9 @@ const UiState = {
   weatherDataState: null,
   weatherDrawerOpen: false,
   idbHydrated: false,
-  dirtyBeforeHydrate: false
+  dirtyBeforeHydrate: false,
+  activeMainTab: 'input',
+  dirtyTabs: new Set()
 };
 
 Object.keys(AppState).forEach((k) => {
