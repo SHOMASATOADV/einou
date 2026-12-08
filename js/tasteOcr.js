@@ -4,12 +4,14 @@
 // =========================================================================
 
 const TASTE_OCR_CFG_KEY = 'rakuraku_einou_taste_ocr_cfg_v1';
+const TESSERACT_CDN_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+let _tesseractLoadPromise = null;
 
 let tasteOcrState = {
   imageBase64: '',
   imageMimeType: 'image/jpeg',
   imageDataUrl: '',
-  sourceMode: 'manual', // 'gemini-vision' | 'local-ocr' | 'sample' | 'manual'
+  sourceMode: 'manual', // 'tesseract-ocr' | 'gemini-vision' | 'local-ocr' | 'sample' | 'manual'
   rawText: '',
   lastParsed: null
 };
@@ -19,12 +21,12 @@ function getTasteOcrConfig() {
     const raw = localStorage.getItem(TASTE_OCR_CFG_KEY);
     const parsed = raw ? JSON.parse(raw) : {};
     return {
-      provider: parsed.provider || 'gemini',
+      provider: parsed.provider || 'tesseract',
       apiKey: parsed.apiKey || '',
       model: parsed.model || 'gemini-2.5-flash'
     };
   } catch (_) {
-    return { provider: 'gemini', apiKey: '', model: 'gemini-2.5-flash' };
+    return { provider: 'tesseract', apiKey: '', model: 'gemini-2.5-flash' };
   }
 }
 
@@ -39,12 +41,21 @@ function loadTasteOcrSettings() {
 }
 
 function saveTasteOcrSettings() {
-  const provider = document.getElementById('tasteOcrProviderSelect')?.value || 'gemini';
+  const provider = document.getElementById('tasteOcrProviderSelect')?.value || 'tesseract';
   const apiKey = (document.getElementById('tasteOcrApiKeyInput')?.value || '').trim();
   const model = document.getElementById('tasteOcrModelSelect')?.value || 'gemini-2.5-flash';
   try {
     localStorage.setItem(TASTE_OCR_CFG_KEY, JSON.stringify({ provider, apiKey, model }));
-    showToast('🤖 食味OCR設定を保存しました', provider === 'gemini' && apiKey ? `Vision API (${model}) が利用可能です` : 'ローカル解析・手動補正モードで動作します');
+    let msg = 'ローカル解析・手動補正モードで動作します';
+    if (provider === 'tesseract') {
+      msg = 'ブラウザ内ローカルOCR（Tesseract.js・無料・API不要）で動作します';
+    } else if (provider === 'gas-proxy') {
+      msg = `GASプロキシ経由 Vision API (${model}) で動作します`;
+    } else if (provider === 'gemini' && apiKey) {
+      msg = `Gemini Vision API (${model}) が利用可能です`;
+    }
+    showToast('🤖 食味OCR設定を保存しました', msg);
+    updateTasteOcrModeBadge_();
   } catch (_) {
     showToast('⚠️ 設定の保存に失敗しました', 'ブラウザのストレージ容量を確認してください。');
   }
@@ -193,6 +204,99 @@ async function callGeminiTasteVision_(base64, mimeType, cfg) {
 }
 
 // =========================================================================
+// ブラウザ内ローカルOCR（Tesseract.js・無料・APIキー不要・キャッシュ後オフライン対応）
+// =========================================================================
+function loadTesseractLib_() {
+  if (typeof window !== 'undefined' && window.Tesseract) {
+    return Promise.resolve(window.Tesseract);
+  }
+  if (_tesseractLoadPromise) return _tesseractLoadPromise;
+  _tesseractLoadPromise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = TESSERACT_CDN_URL;
+    script.async = true;
+    script.onload = () => {
+      if (window.Tesseract) {
+        resolve(window.Tesseract);
+      } else {
+        _tesseractLoadPromise = null;
+        reject(new Error('Tesseract.js の初期化に失敗しました'));
+      }
+    };
+    script.onerror = () => {
+      _tesseractLoadPromise = null;
+      reject(new Error('OCRエンジンの読込に失敗しました（初回のみオンライン接続が必要です）'));
+    };
+    document.head.appendChild(script);
+  });
+  return _tesseractLoadPromise;
+}
+
+function preprocessImageForOcr_(imageDataUrl) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const d = imgData.data;
+        const contrast = 1.35;
+        const intercept = 128 * (1 - contrast);
+        for (let i = 0; i < d.length; i += 4) {
+          const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          const v = Math.max(0, Math.min(255, gray * contrast + intercept));
+          d[i] = d[i + 1] = d[i + 2] = v;
+        }
+        ctx.putImageData(imgData, 0, 0);
+        resolve(canvas.toDataURL('image/png'));
+      } catch (_) {
+        resolve(imageDataUrl);
+      }
+    };
+    img.onerror = () => resolve(imageDataUrl);
+    img.src = imageDataUrl;
+  });
+}
+
+async function runTesseractLocalOcr_(imageDataUrl, onProgress) {
+  const report = (msg) => { if (typeof onProgress === 'function') onProgress(msg); };
+  report('⏳ ブラウザ内OCRエンジン（Tesseract.js）を準備中...');
+  const TesseractLib = await loadTesseractLib_();
+
+  report('⏳ 画像のコントラストを補正して文字認識を開始します...');
+  const processedUrl = await preprocessImageForOcr_(imageDataUrl);
+
+  const stageMap = {
+    'loading tesseract core': 'OCRコア読込中',
+    'initializing tesseract': 'OCR初期化中',
+    'loading language traineddata': '日本語辞書データ読込中（初回のみ数秒かかります）',
+    'initializing api': '認識エンジン起動中',
+    'recognizing text': '写真から文字を読み取り中'
+  };
+
+  const res = await TesseractLib.recognize(processedUrl, 'jpn+eng', {
+    logger: (m) => {
+      if (!m || !m.status) return;
+      const label = stageMap[m.status] || m.status;
+      const pct = typeof m.progress === 'number' ? ` ${Math.round(m.progress * 100)}%` : '';
+      report(`⏳ ${label}${pct}`);
+    }
+  });
+
+  const extractedText = String(res?.data?.text || '').trim();
+  const parsed = parseTasteOcrText(extractedText);
+  const conf = typeof res?.data?.confidence === 'number' ? Math.round(res.data.confidence) : null;
+  parsed.confidenceNotes = conf !== null
+    ? `ブラウザ内ローカルOCR（Tesseract.js / 信頼度目安 ${conf}%）で読み取りました。数値を確認し、必要に応じて微調整してください。`
+    : 'ブラウザ内ローカルOCR（Tesseract.js）で読み取りました。数値を確認し、必要に応じて微調整してください。';
+  return parsed;
+}
+
+// =========================================================================
 // 実物サンプル生成（食味計画面 / JA検査伝票の模擬画像＋テキスト）
 // =========================================================================
 function renderSampleImageDataUrl_(kind) {
@@ -292,18 +396,21 @@ function updateTasteOcrModeBadge_() {
   const badge = document.getElementById('tasteOcrModeBadge');
   if (!badge) return;
   const cfg = getTasteOcrConfig();
-  if (cfg.provider === 'gas-proxy' && gasWebhookUrl && navigator.onLine && !isOfflineMode) {
+  if (cfg.provider === 'tesseract') {
+    badge.className = 'px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 text-xs font-bold';
+    badge.textContent = '🔎 ブラウザ内ローカルOCR（Tesseract.js・無料・API不要）';
+  } else if (cfg.provider === 'gas-proxy' && gasWebhookUrl && navigator.onLine && !isOfflineMode) {
     badge.className = 'px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 text-xs font-bold';
     badge.textContent = `🔒 GASプロキシ経由 Vision API (${cfg.model}) 接続可`;
   } else if (cfg.provider === 'gemini' && cfg.apiKey && navigator.onLine && !isOfflineMode) {
     badge.className = 'px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 text-xs font-bold';
     badge.textContent = `🤖 Gemini Vision API (${cfg.model}) 接続可`;
   } else if (cfg.provider === 'gemini' && !cfg.apiKey) {
-    badge.className = 'px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-700 text-xs font-bold';
-    badge.textContent = '📝 ローカル解析モード（APIキー未設定・タブ5で設定可）';
+    badge.className = 'px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-700 text-xs font-bold';
+    badge.textContent = '🔎 ブラウザ内ローカルOCR（APIキー未設定のため自動切替）';
   } else {
     badge.className = 'px-2.5 py-1 rounded-lg bg-slate-500/15 text-slate-700 text-xs font-bold';
-    badge.textContent = '📡 オフライン / ローカル解析モード';
+    badge.textContent = '📝 テキスト貼付・手動補正モード';
   }
 }
 
@@ -361,37 +468,68 @@ async function handleTasteImageSelect(event) {
   }
 }
 
+let _tasteOcrRunning = false;
+
 async function runTasteOcrAnalysis() {
+  if (_tasteOcrRunning) return;
+  _tasteOcrRunning = true;
   const cfg = getTasteOcrConfig();
   const statusEl = document.getElementById('tasteOcrStatusText');
   const setStatus = (msg) => { if (statusEl) statusEl.textContent = msg; };
 
-  const canUseVision = tasteOcrState.imageBase64 && navigator.onLine && !isOfflineMode && (
-    (cfg.provider === 'gemini' && cfg.apiKey) ||
-    (cfg.provider === 'gas-proxy' && gasWebhookUrl)
-  );
-  if (canUseVision) {
-    try {
-      setStatus('⏳ Gemini Vision API で画像を解析中...');
-      const result = await callGeminiTasteVision_(tasteOcrState.imageBase64, tasteOcrState.imageMimeType, cfg);
-      tasteOcrState.sourceMode = 'gemini-vision';
-      tasteOcrState.rawText = result.rawText || '';
-      populateTasteOcrResultForm_(result);
-      setStatus('✅ AI読み取り完了！数値を確認して「収穫フォームへ反映」を押してください。');
-      return;
-    } catch (err) {
-      setStatus(`⚠️ Vision API解析に失敗したためローカル解析へ切替: ${err?.message || err}`);
+  try {
+    const canUseVision = tasteOcrState.imageBase64 && navigator.onLine && !isOfflineMode && (
+      (cfg.provider === 'gemini' && cfg.apiKey) ||
+      (cfg.provider === 'gas-proxy' && gasWebhookUrl)
+    );
+    if (canUseVision) {
+      try {
+        setStatus('⏳ Gemini Vision API で画像を解析中...');
+        const result = await callGeminiTasteVision_(tasteOcrState.imageBase64, tasteOcrState.imageMimeType, cfg);
+        tasteOcrState.sourceMode = 'gemini-vision';
+        tasteOcrState.rawText = result.rawText || '';
+        populateTasteOcrResultForm_(result);
+        setStatus('✅ AI読み取り完了！数値を確認して「収穫フォームへ反映」を押してください。');
+        return;
+      } catch (err) {
+        setStatus(`⚠️ Vision API解析に失敗したためブラウザ内OCRへ切替中... (${err?.message || err})`);
+      }
     }
-  }
 
-  const rawText = document.getElementById('ocrResRawText')?.value || tasteOcrState.rawText || '';
-  if (rawText.trim()) {
-    tasteOcrState.sourceMode = tasteOcrState.sourceMode === 'sample' ? 'sample' : 'local-ocr';
-    const parsed = parseTasteOcrText(rawText);
-    populateTasteOcrResultForm_(parsed);
-    setStatus('✅ テキストから数値を抽出しました。確認して反映してください。');
-  } else {
-    setStatus('ℹ️ オフライン／APIキー未設定のため、下の抽出テキスト欄へ貼付するか数値を直接入力してください。');
+    // ブラウザ内ローカルOCR（Tesseract.js・無料・APIキー不要）
+    if (tasteOcrState.imageDataUrl && cfg.provider !== 'local') {
+      try {
+        const result = await runTesseractLocalOcr_(tasteOcrState.imageDataUrl, setStatus);
+        tasteOcrState.sourceMode = 'tesseract-ocr';
+        tasteOcrState.rawText = result.rawText || '';
+        populateTasteOcrResultForm_(result);
+        const foundAny = [
+          result.tasteScore, result.moisture, result.protein,
+          result.wholeGrainRate, result.amylose, result.fattyAcid,
+          result.grade, result.harvestBags, result.lotNo
+        ].some(v => v !== null && v !== '' && v !== undefined);
+        setStatus(
+          foundAny
+            ? '✅ ローカルOCR読み取り完了！数値を確認・微調整して「収穫フォームへ反映」を押してください。'
+            : '⚠️ 文字は読み取りましたが項目を自動特定できませんでした。右下の抽出テキストを確認するか、数値を直接入力してください。'
+        );
+        return;
+      } catch (err) {
+        setStatus(`⚠️ ブラウザ内OCRの実行に失敗しました: ${err?.message || err}`);
+      }
+    }
+
+    const rawText = document.getElementById('ocrResRawText')?.value || tasteOcrState.rawText || '';
+    if (rawText.trim()) {
+      tasteOcrState.sourceMode = tasteOcrState.sourceMode === 'sample' ? 'sample' : 'local-ocr';
+      const parsed = parseTasteOcrText(rawText);
+      populateTasteOcrResultForm_(parsed);
+      setStatus('✅ テキストから数値を抽出しました。確認して反映してください。');
+    } else {
+      setStatus('ℹ️ 写真を選択するか、下の抽出テキスト欄へ文字を貼り付けて「テキストから再抽出」を押してください。');
+    }
+  } finally {
+    _tasteOcrRunning = false;
   }
 }
 

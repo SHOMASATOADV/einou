@@ -4,7 +4,9 @@ function normalizeOcrDigits_(str) {
     .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
     .replace(/[．。]/g, '.')
     .replace(/％/g, '%')
-    .replace(/：/g, ':');
+    .replace(/：/g, ':')
+    // Tesseract等の日本語OCRで頻出する和字間の余分な半角スペースを詰める（例: "食 味 値" -> "食味値"）
+    .replace(/([\u3040-\u30ff\u3400-\u9fff])[ \t]+(?=[\u3040-\u30ff\u3400-\u9fff])/g, '$1');
 }
 
 function clampNumberOrNull_(val, min, max, decimals = 1) {

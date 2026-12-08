@@ -1607,19 +1607,20 @@
 
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
         <div class="flex items-center justify-between mb-2">
-          <h2 class="text-base font-bold text-[var(--foreground)]">🤖 食味計・検査伝票 OCR / Vision API 連携設定</h2>
-          <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 text-xs font-bold">Gemini Vision対応</span>
+          <h2 class="text-base font-bold text-[var(--foreground)]">📸 食味計・検査伝票 OCR読み取り設定</h2>
+          <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 text-xs font-bold">無料ローカルOCR対応</span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)] mb-3">
-          収穫画面の写真読取で利用するAI解析方式を設定します。APIキーはブラウザ内（<code class="px-1 py-0.5 rounded bg-[var(--secondary)]">localStorage</code>）にのみ保存され、JSONバックアップには含まれません。
+          収穫画面の写真読取方式を設定します。初期設定の「ブラウザ内ローカルOCR（Tesseract.js）」は<strong>無料・APIキー不要</strong>で動作し、初回読込後はオフラインでも利用できます。
         </p>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
           <div>
             <label class="block text-xs font-bold mb-1">解析方式</label>
             <select id="tasteOcrProviderSelect" data-change="saveTasteOcrSettings" class="w-full px-3 py-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-semibold">
-              <option value="gemini">Gemini Vision API（直接接続・個人利用向け）</option>
-              <option value="gas-proxy">GASプロキシ経由（法人・チーム推奨／キー非保持）</option>
-              <option value="local">ローカル正規表現パーサー・手動補正のみ</option>
+              <option value="tesseract">ブラウザ内ローカルOCR（Tesseract.js・無料・API不要・推奨）</option>
+              <option value="gemini">Gemini Vision API（直接接続・高精度AI）</option>
+              <option value="gas-proxy">GASプロキシ経由（法人・チーム向け／キー非保持）</option>
+              <option value="local">テキスト貼付・手動補正のみ</option>
             </select>
           </div>
           <div>
