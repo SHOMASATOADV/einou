@@ -210,9 +210,67 @@ function getPersistPayload_() {
   };
 }
 
+/**
+ * 外部JSON（バックアップ・移行データ）の型・数値範囲・重複IDを検証＆サニタイズする
+ */
+function validateAndSanitizeBackupPayload_(parsed) {
+  if (!parsed || typeof parsed !== 'object') return {};
+  const out = { ...parsed };
+  const profile = getFarmProfile_();
+
+  if (Array.isArray(parsed.fieldsData)) {
+    const seen = new Set();
+    out.fieldsData = parsed.fieldsData
+      .filter(f => f && typeof f === 'object' && String(f.id || '').trim() !== '')
+      .filter(f => {
+        const id = String(f.id).trim();
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      })
+      .map(f => {
+        const lat = Number(f.lat);
+        const lng = Number(f.lng);
+        const validPoly = Array.isArray(f.polygonCoords)
+          ? f.polygonCoords.filter(pt => Array.isArray(pt) && pt.length >= 2 && Number.isFinite(Number(pt[0])) && Number.isFinite(Number(pt[1])))
+          : null;
+        return {
+          ...f,
+          id: String(f.id).trim(),
+          name: String(f.name || f.id).trim(),
+          area: Math.max(1, Number.isFinite(Number(f.area)) && Number(f.area) > 0 ? Number(f.area) : 20),
+          lat: (Number.isFinite(lat) && lat >= -90 && lat <= 90) ? lat : profile.defaultLat,
+          lng: (Number.isFinite(lng) && lng >= -180 && lng <= 180) ? lng : profile.defaultLng,
+          polygonCoords: (validPoly && validPoly.length >= 3) ? validPoly : null
+        };
+      });
+  }
+
+  if (Array.isArray(parsed.workLogs)) {
+    const seenLogs = new Set();
+    out.workLogs = parsed.workLogs
+      .filter(l => l && typeof l === 'object' && String(l.id || '').trim() !== '')
+      .filter(l => {
+        const id = String(l.id).trim();
+        if (seenLogs.has(id)) return false;
+        seenLogs.add(id);
+        return true;
+      })
+      .map(l => ({
+        ...l,
+        id: String(l.id).trim(),
+        fieldIds: Array.isArray(l.fieldIds) ? l.fieldIds.map(x => String(x).trim()).filter(Boolean) : [],
+        totalArea: Math.max(0, Number.isFinite(Number(l.totalArea)) ? Number(l.totalArea) : 0),
+        duration: Math.max(0, Number.isFinite(Number(l.duration)) ? Number(l.duration) : 0)
+      }));
+  }
+  return out;
+}
+
 function applyParsedState_(parsed) {
+  const safeParsed = validateAndSanitizeBackupPayload_(parsed);
   const def = JSON.parse(JSON.stringify(DEFAULT_STATE));
-  fieldsData = Array.isArray(parsed.fieldsData) ? parsed.fieldsData : def.fieldsData;
+  fieldsData = Array.isArray(safeParsed.fieldsData) ? safeParsed.fieldsData : def.fieldsData;
   // 既存データに headingDate / alerts 等がない場合はデフォルト値から補完
   fieldsData.forEach(f => {
     const defField = def.fieldsData.find(df => df.id === f.id);
@@ -253,7 +311,7 @@ function applyParsedState_(parsed) {
   });
 
   costSettings = { ...def.costSettings, ...(parsed.costSettings || {}) };
-  workLogs = Array.isArray(parsed.workLogs) ? parsed.workLogs : def.workLogs;
+  workLogs = Array.isArray(safeParsed.workLogs) ? safeParsed.workLogs : def.workLogs;
   workOrders = Array.isArray(parsed.workOrders) ? parsed.workOrders : (def.workOrders || []);
   deletedLogIds = Array.isArray(parsed.deletedLogIds) ? parsed.deletedLogIds : [];
   farmProfile = { ...(def.farmProfile || {}), ...(parsed.farmProfile || {}) };

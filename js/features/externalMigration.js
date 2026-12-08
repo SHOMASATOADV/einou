@@ -64,12 +64,12 @@ function parseAndPreviewMigrationText() {
         });
 
         tHead.innerHTML = `<tr><th class="p-2">変換後の圃場名</th><th class="p-2">地番</th><th class="p-2">面積・ポリゴン頂点</th><th class="p-2">作付品種</th><th class="p-2">重心GPS座標</th></tr>`;
-        tBody.innerHTML = pendingMigrationItems.map(item => `
+        tBody.innerHTML = pendingMigrationItems.map(item => safeHtml`
           <tr>
-            <td class="p-2 font-bold">${escapeHtml(item.name)}</td>
-            <td class="p-2">${escapeHtml(item.lot)}</td>
-            <td class="p-2 text-emerald-600 font-bold">${escapeHtml(item.rawAreaNote)}</td>
-            <td class="p-2">${escapeHtml(item.crop)}</td>
+            <td class="p-2 font-bold">${item.name}</td>
+            <td class="p-2">${item.lot}</td>
+            <td class="p-2 text-emerald-600 font-bold">${item.rawAreaNote}</td>
+            <td class="p-2">${item.crop}</td>
             <td class="p-2 font-mono">${Number(item.lat).toFixed(4)}, ${Number(item.lng).toFixed(4)}</td>
           </tr>
         `).join('');
@@ -157,16 +157,16 @@ function parseAndPreviewMigrationText() {
     tHead.innerHTML = `<tr><th class="p-2">作業日</th><th class="p-2">分類</th><th class="p-2">対象圃場（マッチング結果）</th><th class="p-2">換算面積</th><th class="p-2">時間</th><th class="p-2">資材・NPK自動計算</th></tr>`;
     tBody.innerHTML = pendingMigrationItems.map(item => {
       const unmatchedBadge = (item.unmatchedFieldNames && item.unmatchedFieldNames.length > 0)
-        ? `<span class="ml-1 inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">🆕 未登録圃場「${escapeHtml(item.unmatchedFieldNames.join('・'))}」を自動追加して紐付け</span>`
-        : `<span class="ml-1 inline-block px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">✓ 既存圃場(${escapeHtml(item.fieldIds.join(','))})に一致</span>`;
-      return `
+        ? safeHtml`<span class="ml-1 inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">🆕 未登録圃場「${item.unmatchedFieldNames.join('・')}」を自動追加して紐付け</span>`
+        : safeHtml`<span class="ml-1 inline-block px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">✓ 既存圃場(${item.fieldIds.join(',')})に一致</span>`;
+      return safeHtml`
       <tr>
-        <td class="p-2">${escapeHtml(item.date)}</td>
-        <td class="p-2 font-bold text-emerald-600">${escapeHtml(item.cat)}</td>
-        <td class="p-2">${escapeHtml(item.fieldNamesLabel)} ${unmatchedBadge}</td>
-        <td class="p-2 font-bold">${escapeHtml(item.totalArea)} a</td>
-        <td class="p-2">${escapeHtml(item.duration)} h</td>
-        <td class="p-2">${escapeHtml(item.materialSummary)}</td>
+        <td class="p-2">${item.date}</td>
+        <td class="p-2 font-bold text-emerald-600">${item.cat}</td>
+        <td class="p-2">${item.fieldNamesLabel} ${rawHtml(unmatchedBadge)}</td>
+        <td class="p-2 font-bold">${item.totalArea} a</td>
+        <td class="p-2">${item.duration} h</td>
+        <td class="p-2">${item.materialSummary}</td>
       </tr>
     `;
     }).join('');
@@ -215,13 +215,13 @@ function parseAndPreviewMigrationText() {
     });
 
     tHead.innerHTML = `<tr><th class="p-2">変換後の圃場名</th><th class="p-2">地番</th><th class="p-2">面積自動換算</th><th class="p-2">品種</th><th class="p-2">収穫予定日</th></tr>`;
-    tBody.innerHTML = pendingMigrationItems.map(item => `
+    tBody.innerHTML = pendingMigrationItems.map(item => safeHtml`
       <tr>
-        <td class="p-2 font-bold">${escapeHtml(item.name)}</td>
-        <td class="p-2">${escapeHtml(item.lot)}</td>
-        <td class="p-2 font-bold text-emerald-600">${escapeHtml(item.rawAreaNote)}</td>
-        <td class="p-2">${escapeHtml(item.crop)}</td>
-        <td class="p-2">${escapeHtml(item.harvest)}</td>
+        <td class="p-2 font-bold">${item.name}</td>
+        <td class="p-2">${item.lot}</td>
+        <td class="p-2 font-bold text-emerald-600">${item.rawAreaNote}</td>
+        <td class="p-2">${item.crop}</td>
+        <td class="p-2">${item.harvest}</td>
       </tr>
     `).join('');
   }
@@ -260,8 +260,7 @@ function executeMigrationImport() {
         baseline: makeEmptyBaseline()
       });
     });
-    saveStateToStorage();
-    refreshAllViews();
+    commitStateChange_();
     showToast(
       `🎉 他社データから ${pendingMigrationItems.length} 筆の圃場を一括インポートしました！`,
       '面積単位（㎡/ha → a）やGeoJSONポリゴン形状も自動変換され、GISマップ・現場入力に即時追加されました。'
@@ -313,8 +312,7 @@ function executeMigrationImport() {
       workLogs.unshift(cleanLog);
     });
     recalculateFieldStats();
-    saveStateToStorage();
-    refreshAllViews();
+    commitStateChange_();
     showToast(
       `🎉 他社アプリから ${pendingMigrationItems.length} 件の作業・施肥履歴を一括インポートしました！`,
       autoCreatedFields > 0

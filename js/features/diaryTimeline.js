@@ -354,8 +354,7 @@ function submitUnifiedWorkLog() {
 
     if (isEditing) cancelEditMode(true);
     if (document.getElementById('workDiaryMemoInput')) document.getElementById('workDiaryMemoInput').value = '';
-    saveStateToStorage();
-    refreshAllViews();
+    commitStateChange_();
 
     showToast(
       isEditing
@@ -365,8 +364,7 @@ function submitUnifiedWorkLog() {
     );
   } catch (err) {
     abort();
-    saveStateToStorage();
-    refreshAllViews();
+    commitStateChange_();
     showToast('⚠️ 登録処理中にエラーが発生したため、元の履歴を復元しました', String(err && err.message ? err.message : err));
   }
 }

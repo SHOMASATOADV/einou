@@ -76,7 +76,8 @@ function createTeamWorkOrder() {
   renderTeamDispatchPanel();
   syncTeamOrdersWithGas('push', true);
 
-  const fNames = targetIds.map(id => fieldsData.find(f => f.id === id)?.name || id).join('・');
+  const fieldMap = buildFieldMap_();
+  const fNames = targetIds.map(id => fieldMap.get(id)?.name || id).join('・');
   showToast(`📢 作業指示を発行しました（担当：${assignee}）`, `${cat} ／ 対象：${fNames}`);
 }
 
@@ -205,14 +206,15 @@ function renderTeamDispatchPanel() {
     return true;
   });
 
+  const fieldMap = buildFieldMap_();
   const targetPreviewNames = (selectedFieldIds && selectedFieldIds.length > 0 ? selectedFieldIds : (currentInspectedFieldId ? [currentInspectedFieldId] : []))
-    .map(id => fieldsData.find(f => f.id === id)?.name)
+    .map(id => fieldMap.get(id)?.name)
     .filter(Boolean);
 
   const cardsHtml = filtered.length > 0
     ? filtered.map(o => {
       const isDone = o.status === 'DONE';
-      const fNames = (o.fieldIds || []).map(id => fieldsData.find(f => f.id === id)?.name || id).join('・');
+      const fNames = (o.fieldIds || []).map(id => fieldMap.get(id)?.name || id).join('・');
       const cardCls = isDone
         ? 'border-emerald-500/30 bg-emerald-500/5 opacity-80'
         : 'border-amber-500/40 bg-amber-500/10';

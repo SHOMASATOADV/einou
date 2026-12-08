@@ -119,6 +119,25 @@ function buildFieldMap_(list) {
 }
 
 /**
+ * 作業ログ配列を 1 回の走査で Map<fieldId, log[]> にインデックス化する（O(L)）
+ */
+function buildLogsByFieldMap_(logs) {
+  const src = Array.isArray(logs) ? logs : (typeof workLogs !== 'undefined' ? workLogs : []);
+  const map = new Map();
+  for (let i = 0; i < src.length; i++) {
+    const l = src[i];
+    if (!l || !Array.isArray(l.fieldIds)) continue;
+    for (let j = 0; j < l.fieldIds.length; j++) {
+      const fid = l.fieldIds[j];
+      let arr = map.get(fid);
+      if (!arr) { arr = []; map.set(fid, arr); }
+      arr.push(l);
+    }
+  }
+  return map;
+}
+
+/**
  * 連続呼び出しを間引くデバウンスヘルパー
  */
 function debounce_(fn, waitMs = 150) {

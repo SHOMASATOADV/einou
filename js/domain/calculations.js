@@ -201,10 +201,12 @@ function calcAccumulatedTempStats(field, refDateStr) {
 // =========================================================================
 // ④ 圃場別「原価（資材・労務・機械）・売上・粗利益」自動試算エンジン
 // =========================================================================
-function calcFieldProfitability(field) {
+function calcFieldProfitability(field, fieldLogsOverride) {
   const wage = Number(costSettings.hourlyWageYen) || 1500;
   const ricePrice = Number(costSettings.ricePricePerTawaraYen) || 18500;
-  const fLogs = workLogs.filter(l => (l.fieldIds || []).includes(field.id));
+  const fLogs = Array.isArray(fieldLogsOverride)
+    ? fieldLogsOverride
+    : workLogs.filter(l => (l.fieldIds || []).includes(field.id));
 
   let cumHr = 0;
   let fertCostYen = 0;
@@ -375,6 +377,12 @@ function ensureFieldBaselines() {
 }
 
 function recalculateFieldStats() {
+  const sortedAllLogs = workLogs
+    .map((l, idx) => ({ l, idx }))
+    .sort((a, b2) => dateKey_(a.l.date).localeCompare(dateKey_(b2.l.date)) || (b2.idx - a.idx))
+    .map(x => x.l);
+  const logsByField = typeof buildLogsByFieldMap_ === 'function' ? buildLogsByFieldMap_(sortedAllLogs) : null;
+
   fieldsData.forEach(f => {
     const b = f.baseline || makeEmptyBaseline();
     let n = b.nPer10a, p = b.pPer10a, k = b.kPer10a;
@@ -392,11 +400,9 @@ function recalculateFieldStats() {
     let wholeGrainRate = b.wholeGrainRate ?? null;
     let fattyAcid = b.fattyAcid ?? null;
 
-    const logs = workLogs
-      .map((l, idx) => ({ l, idx }))
-      .filter(x => (x.l.fieldIds || []).includes(f.id))
-      .sort((a, b2) => dateKey_(a.l.date).localeCompare(dateKey_(b2.l.date)) || (b2.idx - a.idx))
-      .map(x => x.l);
+    const logs = logsByField
+      ? (logsByField.get(f.id) || [])
+      : sortedAllLogs.filter(l => (l.fieldIds || []).includes(f.id));
 
     const logIngredientFallback = {};
     logs.forEach(l => {

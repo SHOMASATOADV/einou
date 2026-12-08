@@ -313,11 +313,12 @@ function renderProfitabilityReport_() {
   const yieldBody = document.getElementById('yieldReportBody');
   if (!yieldBody) return;
 
+  const logsByField = buildLogsByFieldMap_();
   let sumArea = 0, sumHours = 0, sumHarvKg = 0, sumWasteKg = 0;
   let sumMatCost = 0, sumLabMachCost = 0, sumRevenue = 0, sumGrossProfit = 0;
 
   const rowsHtml = fieldsData.map(f => {
-    const p = calcFieldProfitability(f);
+    const p = calcFieldProfitability(f, logsByField.get(f.id) || []);
     const gradeStr = f.grade || (p.harvKg > 0 ? '1等(見込)' : '収穫前');
     const matCost = p.fertCostYen + p.pestCostYen;
     const labMachCost = p.laborCostYen + p.machineCostYen;

@@ -70,11 +70,12 @@ function collectFieldPortfolioMetrics(cropFilter = 'ALL', useDemo = false) {
     return PORTFOLIO_DEMO_ITEMS.filter(item => cropFilter === 'ALL' || item.crop === cropFilter);
   }
   const list = [];
+  const logsByField = typeof buildLogsByFieldMap_ === 'function' ? buildLogsByFieldMap_() : null;
   (fieldsData || []).forEach(f => {
     if (!f || !f.area || f.area <= 0) return;
     if (cropFilter !== 'ALL' && f.crop !== cropFilter) return;
     const prof = typeof calcFieldProfitability === 'function'
-      ? calcFieldProfitability(f)
+      ? calcFieldProfitability(f, logsByField ? (logsByField.get(f.id) || []) : undefined)
       : { cumHr: 0, profitPer10aYen: 0 };
     const area10a = f.area / 10;
     const hoursPer10a = Math.round(((Number(prof.cumHr) || 0) / area10a) * 100) / 100;

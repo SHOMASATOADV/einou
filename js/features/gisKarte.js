@@ -299,8 +299,7 @@ function updateFieldHeadingDate(newDateVal) {
   f.headingDate = newDateVal.replace(/-/g, '/');
   const tStats = calcAccumulatedTempStats(f);
   f.harvest = tStats.predictedHarvestDate;
-  saveStateToStorage();
-  refreshAllViews();
+  commitStateChange_();
   showToast(`🌡️ ${f.name} の出穂日を ${f.headingDate} に更新しました`, `1,000℃到達（刈取適期）予測日が ${tStats.predictedHarvestDate} に自動再計算されました。`);
 }
 
@@ -320,8 +319,7 @@ function addFieldAlert() {
   if (document.getElementById('karteAlertCustomInput')) {
     document.getElementById('karteAlertCustomInput').value = '';
   }
-  saveStateToStorage();
-  refreshAllViews();
+  commitStateChange_();
   showToast(`📸 ${f.name} に見回りアラートをピン留めしました`, `${fullText}（GISマップと圃場タイルに⚠️マークを表示）`);
 }
 
@@ -330,8 +328,7 @@ function resolveFieldAlert(fieldId, alertId) {
   if (!f || !Array.isArray(f.alerts)) return;
   const target = f.alerts.find(a => a.id === alertId);
   f.alerts = f.alerts.filter(a => a.id !== alertId);
-  saveStateToStorage();
-  refreshAllViews();
+  commitStateChange_();
   showToast(`✅ ${f.name} のアラートを解決済にしました`, target ? target.text : '');
 }
 

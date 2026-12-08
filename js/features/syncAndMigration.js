@@ -89,8 +89,7 @@ async function syncWithGasBackend() {
     const deletedDone = new Set(pendingDeletes);
     AppState.deletedLogIds = AppState.deletedLogIds.filter(id => !deletedDone.has(id));
   }
-  saveStateToStorage();
-  refreshAllViews();
+  commitStateChange_();
 
   const remain = unsynced.length - markedCount;
   showToast(
@@ -236,8 +235,7 @@ async function syncFromGasBackend() {
 
   ensureFieldBaselines();
   recalculateFieldStats();
-  saveStateToStorage();
-  refreshAllViews();
+  commitStateChange_();
 
   const fCnt = (resJson.fields || []).length;
   showToast(

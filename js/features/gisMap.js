@@ -361,8 +361,7 @@ function finishMapDrawField() {
     document.getElementById('drawNewFieldName').value = '';
   }
   toggleMapDrawMode(false);
-  saveStateToStorage();
-  refreshAllViews();
+  commitStateChange_();
   showToast(
     `🎉 Googleマップ上の区画から「${name} (${stats.areaA}a)」を登録・選択しました！`,
     `自動測量面積: ${stats.areaM2.toLocaleString()}㎡ → ${stats.areaA}a（${inputDrawVertices.length || 3}頂点ポリゴン保存済）`

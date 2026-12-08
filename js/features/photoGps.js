@@ -363,7 +363,8 @@ function applyPhotoGpsFieldsToInput() {
   selectedFieldIds = matchedIds;
   const banner = document.getElementById('gpsStatusBanner');
   if (banner) {
-    const names = matchedIds.map(id => fieldsData.find(f => f.id === id)?.name || id).join('・');
+    const fieldMap = buildFieldMap_();
+    const names = matchedIds.map(id => fieldMap.get(id)?.name || id).join('・');
     banner.classList.remove('hidden');
     banner.textContent = `📷 写真GPS自動判別：${matchedIds.length} 筆［${names}］を作業対象にセットしました`;
   }
@@ -436,8 +437,7 @@ function createNewFieldFromPhotoCluster(itemIndex) {
     UiState.uploadedGeoPhotos = _photoGpsItems.filter(it => it.hasGps);
   }
 
-  saveStateToStorage();
-  refreshAllViews();
+  commitStateChange_();
   renderPhotoGpsResults_();
   showToast(`🆕 「${defaultName}」を登録しました`, '圃場面積・名称はタブ3（資源・マスタ）またはカルテからいつでも変更できます。');
 }

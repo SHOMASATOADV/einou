@@ -40,25 +40,25 @@ function renderResourcesTab() {
   const mList = document.getElementById('machineCardList');
   mList.innerHTML = Object.values(machines).map(m => {
     const remain = Math.round((m.nextMaint - m.currentHour) * 10) / 10;
-    const pct = Math.min(100, Math.round((m.currentHour / m.nextMaint) * 100));
+    const pct = Math.min(100, Math.max(0, Math.round((m.currentHour / (m.nextMaint || 1)) * 100)));
     const isWarn = remain <= 10;
     const badge = isWarn
-      ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-600 border border-amber-500/40">⚠️ 要点検（残り ${remain}h）</span>`
-      : `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600">正常（次回まで ${remain}h）</span>`;
+      ? safeHtml`<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-600 border border-amber-500/40">⚠️ 要点検（残り ${remain}h）</span>`
+      : safeHtml`<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600">正常（次回まで ${remain}h）</span>`;
 
-    return `
+    return safeHtml`
       <div class="p-4 rounded-2xl bg-[var(--background)] border border-[var(--border)]">
         <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
           <div>
-            <span class="text-[11px] font-bold text-emerald-600">[${escapeHtml(m.cat || '農機具')}] 稼働単価: ${(Number(m.hourlyCostYen) || 2500).toLocaleString()}円/h</span>
-            <div class="font-bold text-sm text-[var(--foreground)]">${escapeHtml(m.name)}</div>
+            <span class="text-[11px] font-bold text-emerald-600">[${m.cat || '農機具'}] 稼働単価: ${(Number(m.hourlyCostYen) || 2500).toLocaleString()}円/h</span>
+            <div class="font-bold text-sm text-[var(--foreground)]">${m.name}</div>
           </div>
           <div class="flex items-center gap-1.5">
-            ${badge}
-            <button data-action="completeMachineMaintenance" data-arg="${escapeHtml(m.id)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">
+            ${rawHtml(badge)}
+            <button data-action="completeMachineMaintenance" data-arg="${m.id}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">
               🔧 点検完了
             </button>
-            <button data-action="deleteMachineMaster" data-arg="${escapeHtml(m.id)}" class="px-2 py-1 rounded-lg border border-red-500/40 bg-red-500/10 text-red-600 text-xs font-bold hover:bg-red-500/20" title="機材を削除">
+            <button data-action="deleteMachineMaster" data-arg="${m.id}" class="px-2 py-1 rounded-lg border border-red-500/40 bg-red-500/10 text-red-600 text-xs font-bold hover:bg-red-500/20" title="機材を削除">
               🗑️
             </button>
           </div>
@@ -77,21 +77,21 @@ function renderResourcesTab() {
   const sList = document.getElementById('materialStockList');
   const fertCards = Object.values(fertilizers).map(f => {
     const isLow = f.stock <= f.minStock;
-    return `
+    return safeHtml`
       <div class="p-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-2">
         <div>
           <span class="text-xs font-bold text-emerald-600">[肥料] N${f.n}-P${f.p}-K${f.k} (${f.unitKg || 20}kg/袋・${(Number(f.priceYen) || 2500).toLocaleString()}円)</span>
-          <div class="font-bold text-sm text-[var(--foreground)]">${escapeHtml(f.name)}</div>
+          <div class="font-bold text-sm text-[var(--foreground)]">${f.name}</div>
           <div class="text-xs text-[var(--muted-foreground)]">${isLow ? '⚠️ 発注点割れ（要補充）' : '在庫十分'}</div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <div class="text-right mr-1">
             <div class="text-base font-bold ${isLow ? 'text-amber-600' : 'text-[var(--foreground)]'}">残 ${f.stock} 袋</div>
           </div>
-          <button data-action="restockMaterial" data-arg="fert" data-arg2="${escapeHtml(f.id)}" data-arg3="10" class="px-2.5 py-1.5 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-bold border border-[var(--border)] hover:opacity-80">
+          <button data-action="restockMaterial" data-arg="fert" data-arg2="${f.id}" data-arg3="10" class="px-2.5 py-1.5 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-bold border border-[var(--border)] hover:opacity-80">
             ＋10袋入庫
           </button>
-          <button data-action="deleteMaterialMaster" data-arg="fert" data-arg2="${escapeHtml(f.id)}" class="px-2 py-1.5 rounded-xl border border-red-500/40 bg-red-500/10 text-red-600 text-xs font-bold hover:bg-red-500/20" title="肥料を削除">
+          <button data-action="deleteMaterialMaster" data-arg="fert" data-arg2="${f.id}" class="px-2 py-1.5 rounded-xl border border-red-500/40 bg-red-500/10 text-red-600 text-xs font-bold hover:bg-red-500/20" title="肥料を削除">
             🗑️
           </button>
         </div>
@@ -101,29 +101,29 @@ function renderResourcesTab() {
 
   const pestCards = Object.values(pesticides).map(p => {
     const st = formatPesticideStock_(p);
-    const ingLabel = p.activeIngredient ? ` ／ 有効成分: ${escapeHtml(p.activeIngredient)}` : '';
+    const ingLabel = p.activeIngredient ? ` ／ 有効成分: ${p.activeIngredient}` : '';
     const specLabel = p.formulation === 'granule' ? `粒剤・粉剤 (${p.unitSizeKg}kg/袋)` : `液剤 (${p.unitSizeMl}mL/本)`;
     const unitBtn = p.formulation === 'granule' ? '袋' : '本';
-    const lowText = st.isLow ? '<span class="text-amber-600 font-bold">⚠️ 在庫少（2本・袋未満）</span>' : '在庫十分';
-    return `
+    const lowHtml = st.isLow ? rawHtml('<span class="text-amber-600 font-bold">⚠️ 在庫少（2本・袋未満）</span>') : '在庫十分';
+    return safeHtml`
       <div class="p-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between flex-wrap gap-2">
         <div>
-          <span class="text-xs font-bold text-sky-600">[農薬・${specLabel}] ${escapeHtml(p.regNo)} (上限${p.maxUse}回)${ingLabel}</span>
-          <div class="font-bold text-sm text-[var(--foreground)]">${escapeHtml(p.name)}</div>
-          <div class="text-xs text-[var(--muted-foreground)]">収穫前 ${p.phiDays} 日まで ／ 単価 ${(Number(p.priceYen) || 3000).toLocaleString()}円 ／ ${lowText}</div>
+          <span class="text-xs font-bold text-sky-600">[農薬・${specLabel}] ${p.regNo} (上限${p.maxUse}回)${ingLabel}</span>
+          <div class="font-bold text-sm text-[var(--foreground)]">${p.name}</div>
+          <div class="text-xs text-[var(--muted-foreground)]">収穫前 ${p.phiDays} 日まで ／ 単価 ${(Number(p.priceYen) || 3000).toLocaleString()}円 ／ ${lowHtml}</div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <div class="text-right mr-1">
             <div class="text-base font-bold ${st.isLow ? 'text-amber-600' : 'text-[var(--foreground)]'}">残 ${st.totalLabel}</div>
             <div class="text-[11px] text-[var(--muted-foreground)]">(${st.detailLabel})</div>
           </div>
-          <button data-action="restockMaterial" data-arg="pest" data-arg2="${escapeHtml(p.id)}" data-arg3="1" class="px-2 py-1.5 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-bold border border-[var(--border)] hover:opacity-80">
+          <button data-action="restockMaterial" data-arg="pest" data-arg2="${p.id}" data-arg3="1" class="px-2 py-1.5 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-bold border border-[var(--border)] hover:opacity-80">
             ＋1${unitBtn}
           </button>
-          <button data-action="restockMaterial" data-arg="pest" data-arg2="${escapeHtml(p.id)}" data-arg3="5" class="px-2 py-1.5 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-bold border border-[var(--border)] hover:opacity-80">
+          <button data-action="restockMaterial" data-arg="pest" data-arg2="${p.id}" data-arg3="5" class="px-2 py-1.5 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-bold border border-[var(--border)] hover:opacity-80">
             ＋5${unitBtn}
           </button>
-          <button data-action="deleteMaterialMaster" data-arg="pest" data-arg2="${escapeHtml(p.id)}" class="px-2 py-1.5 rounded-xl border border-red-500/40 bg-red-500/10 text-red-600 text-xs font-bold hover:bg-red-500/20" title="農薬を削除">
+          <button data-action="deleteMaterialMaster" data-arg="pest" data-arg2="${p.id}" class="px-2 py-1.5 rounded-xl border border-red-500/40 bg-red-500/10 text-red-600 text-xs font-bold hover:bg-red-500/20" title="農薬を削除">
             🗑️
           </button>
         </div>
@@ -186,8 +186,7 @@ function addNewFieldMaster() {
   document.getElementById('newFieldLot').value = '';
   if (document.getElementById('newFieldGmapUrl')) document.getElementById('newFieldGmapUrl').value = '';
   pickerDrawVertices = [];
-  saveStateToStorage();
-  refreshAllViews();
+  commitStateChange_();
   showToast(`✅ 新規圃場「${name} (${area}a)」を追加しました`, `GPS座標 (${lat.toFixed(4)}, ${lng.toFixed(4)}) でGoogleマップ航空写真＆GISカルテに即時反映されました。`);
 }
 
@@ -204,8 +203,7 @@ function deleteFieldMaster(fieldId) {
   selectedFieldIds = selectedFieldIds.filter(id => id !== fieldId);
   if (selectedFieldIds.length === 0 && fieldsData[0]) selectedFieldIds = [fieldsData[0].id];
   if (currentInspectedFieldId === fieldId && fieldsData[0]) currentInspectedFieldId = fieldsData[0].id;
-  saveStateToStorage();
-  refreshAllViews();
+  commitStateChange_();
   showToast(`🗑️ 圃場「${f.name}」を削除しました`, '');
 }
 
@@ -230,8 +228,7 @@ function addNewFertilizerMaster(source) {
   fertilizers[newId] = { id: newId, name, unitKg, n, p, k, stock, minStock: 10, priceYen };
   if (nameEl) nameEl.value = '';
   if (isQuick) toggleQuickAddPanel('quickFertForm', false);
-  saveStateToStorage();
-  refreshAllViews();
+  commitStateChange_();
   showToast(`✅ 新規肥料「${name} (N${n}-P${p}-K${k})」を追加しました`, '施肥入力リストおよび在庫・原価計算へ即時反映されました。');
 }
 
@@ -301,8 +298,7 @@ function addNewPesticideMaster(source) {
   if (regEl) regEl.value = '';
   if (ingEl) ingEl.value = '';
   if (isQuick) toggleQuickAddPanel('quickPestForm', false);
-  saveStateToStorage();
-  refreshAllViews();
+  commitStateChange_();
   showToast(`✅ 新規農薬「${name}（有効成分: ${activeIngredient}）」を追加しました`, `使用上限${maxUse}回・収穫前${phiDays}日(PHI)の安全基準チェックへ連動しました。`);
 }
 
@@ -332,8 +328,7 @@ function addNewMachineMaster(source) {
   };
   if (nameEl) nameEl.value = '';
   if (isQuick) toggleQuickAddPanel('quickMachineForm', false);
-  saveStateToStorage();
-  refreshAllViews();
+  commitStateChange_();
   showToast(`✅ 新規機材「${name} (${cat})」を追加しました`, `現在 ${currentHour}h ／ 次回点検 ${machines[newId].nextMaint}h でアワーメーター管理へ追加されました。`);
 }
 
@@ -346,8 +341,7 @@ function deleteMachineMaster(machId) {
   if (!m) return;
   if (!confirm(`機材「${m.name}」をマスタから削除しますか？`)) return;
   delete machines[machId];
-  saveStateToStorage();
-  refreshAllViews();
+  commitStateChange_();
   showToast(`🗑️ 機材「${m.name}」を削除しました`, '');
 }
 
@@ -362,8 +356,7 @@ function deleteMaterialMaster(type, id) {
   if (!item) return;
   if (!confirm(`${label}「${item.name}」をマスタから削除しますか？`)) return;
   delete dict[id];
-  saveStateToStorage();
-  refreshAllViews();
+  commitStateChange_();
   showToast(`🗑️ ${label}「${item.name}」を削除しました`, '');
 }
 

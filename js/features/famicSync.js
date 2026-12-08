@@ -160,8 +160,7 @@ function runFamicBuiltInSync() {
   const nowStr = new Date().toLocaleString('ja-JP');
   try { localStorage.setItem(FAMIC_LAST_SYNC_KEY, nowStr); } catch (e) {}
 
-  saveStateToStorage();
-  refreshAllViews();
+  commitStateChange_();
 
   const detail = res.changes.length > 0
     ? res.changes.map(c => `${c.name}(${c.diffs.join(' / ')})`).join('、')
@@ -188,8 +187,7 @@ function handleFamicCsvUpload(ev) {
       const res = applyFamicUpdatesToPesticides(records, pesticides);
       const nowStr = new Date().toLocaleString('ja-JP');
       try { localStorage.setItem(FAMIC_LAST_SYNC_KEY, `${nowStr} (CSV取込)`); } catch (err) {}
-      saveStateToStorage();
-      refreshAllViews();
+      commitStateChange_();
 
       renderFamicSyncStatus(`✅ FAMIC CSV反映完了 (${nowStr})：読込 ${records.length}件 ／ 照合 ${res.matchedCount}剤 ／ 更新 ${res.updatedCount}剤`);
       showToast(

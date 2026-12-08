@@ -694,6 +694,47 @@
         w.switchMainTab('input');
       });
 
+      test('Refactoring: buildLogsByFieldMap_, calcFieldProfitability(override) & validateAndSanitizeBackupPayload_', () => {
+        const sampleLogs = [
+          { id: 'L1', date: '2026/05/01', cat: '施肥', fieldIds: ['F01', 'F02'], totalArea: 50, duration: 2, type: 'fertilizer', totalCostYen: 10000, machineCostYen: 4000 },
+          { id: 'L2', date: '2026/06/01', cat: '収穫', fieldIds: ['F01'], totalArea: 30, duration: 1.5, type: 'harvest', yieldKg: 1650, salesYen: 600000, machineCostYen: 3000 }
+        ];
+        const byField = w.buildLogsByFieldMap_(sampleLogs);
+        assertEqual(byField.get('F01').length, 2, 'F01 indexed with 2 logs');
+        assertEqual(byField.get('F02').length, 1, 'F02 indexed with 1 log');
+
+        w.eval(`
+          fieldsData = [{ id: 'F01', name: '検証田', lot: '1-1', area: 30, group: 'gps', crop: 'コシヒカリ', harvest: '2026/09/20', alerts: [] }];
+          workLogs = ${JSON.stringify(sampleLogs)};
+        `);
+        const f01 = w.eval('fieldsData[0]');
+        const pDefault = w.calcFieldProfitability(f01);
+        const pIndexed = w.calcFieldProfitability(f01, byField.get('F01'));
+        assertEqual(pIndexed.totalCost, pDefault.totalCost, 'override totalCost matches default scan');
+        assertEqual(pIndexed.salesYen, pDefault.salesYen, 'override salesYen matches default scan');
+        assertEqual(pIndexed.profitYen, pDefault.profitYen, 'override profitYen matches default scan');
+
+        const dirtyBackup = {
+          fieldsData: [
+            { id: 'F01', name: '正常田', area: -50, lat: 999, lng: -999, polygonCoords: [[139.0, 37.9], [NaN, 37.9], [139.1, 38.0], [139.0, 38.0]] },
+            { id: 'F01', name: '重複ID田', area: 20, lat: 37.9, lng: 139.0 },
+            { id: '', name: 'ID欠損' }
+          ],
+          workLogs: [
+            { id: 'W1', date: '2026/05/01', fieldIds: ['F01'], totalArea: -10, duration: 'bad' },
+            { id: 'W1', date: '2026/05/02', fieldIds: ['F01'], totalArea: 20, duration: 1 }
+          ]
+        };
+        const clean = w.validateAndSanitizeBackupPayload_(dirtyBackup);
+        assertEqual(clean.fieldsData.length, 1, 'duplicate/missing field IDs removed');
+        assertEqual(clean.fieldsData[0].area, 20, 'invalid negative area falls back to default 20a');
+        assert(clean.fieldsData[0].lat >= -90 && clean.fieldsData[0].lat <= 90, 'out-of-range lat replaced with fallback');
+        assertEqual(clean.fieldsData[0].polygonCoords.length, 3, 'NaN vertex stripped from polygonCoords');
+        assertEqual(clean.workLogs.length, 1, 'duplicate workLog IDs removed');
+        assertEqual(clean.workLogs[0].totalArea, 0, 'negative totalArea clamped to 0');
+        assertEqual(clean.workLogs[0].duration, 0, 'non-numeric duration clamped to 0');
+      });
+
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
       document.getElementById('summary').className = failed === 0 ? 'pass' : 'fail';
       document.getElementById('results').textContent = results.join('\n');
