@@ -908,6 +908,16 @@
             <label class="block font-bold mb-1">稼働単価 (円/h)</label>
             <input type="number" step="100" id="quickMachCost" value="2500" class="w-full px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)]">
           </div>
+          <div>
+            <label class="block font-bold mb-1">使用燃料</label>
+            <select id="quickMachFuelType" class="w-full px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] font-semibold">
+              <option value="軽油">軽油</option>
+              <option value="ガソリン">ガソリン</option>
+              <option value="混合油">混合油（2スト）</option>
+              <option value="灯油">灯油</option>
+              <option value="充電(kWh)">充電(kWh)</option>
+            </select>
+          </div>
         </div>
         <button type="button" data-action="addNewMachineMaster" data-arg="quick" class="w-full py-2 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700 transition">
           ✅ 機材マスタに追加する
@@ -915,6 +925,12 @@
       </div>
 
       <div id="machineCardList" class="space-y-3"></div>
+
+      <!-- ⛽ 燃料使用量・給油記録パネル -->
+      <div id="fuelManagementPanel" class="mt-5 pt-5 border-t border-[var(--border)]"></div>
+
+      <!-- 🛠️ 修理・部品交換履歴 ＆ 修理スパン分析パネル -->
+      <div id="repairHistoryPanel" class="mt-5 pt-5 border-t border-[var(--border)]"></div>
     </div>
 
     <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">

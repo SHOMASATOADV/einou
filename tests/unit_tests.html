@@ -735,6 +735,40 @@
         assertEqual(clean.workLogs[0].duration, 0, 'non-numeric duration clamped to 0');
       });
 
+      test('Machine Fuel, Mower Belt/Pulley Wear & Repair Span Analytics', () => {
+        const mower = w.ensureMachineMaintenanceFields_({
+          id: 'M99',
+          name: 'オーレック スパイダーモア SP852',
+          cat: '乗用モア・草刈機',
+          currentHour: 120,
+          nextMaint: 150,
+          interval: 50
+        });
+        assertEqual(mower.fuelType, 'ガソリン', 'mower defaults to gasoline');
+        assert(mower.parts.some(p => p.name.includes('ベルト')), 'mower includes V-belt wear cycle');
+        assert(mower.parts.some(p => p.name.includes('プーリー')), 'mower includes pulley wear cycle');
+
+        const fLogs = [
+          { id: 'FL1', date: '2026/05/01', machineId: 'M99', fuelType: 'ガソリン', liters: 10, costYen: 1700, hourAtFuel: 100 },
+          { id: 'FL2', date: '2026/05/20', machineId: 'M99', fuelType: 'ガソリン', liters: 15, costYen: 2550, hourAtFuel: 110 }
+        ];
+        const fStats = w.calcMachineFuelStats_('M99', fLogs);
+        assertEqual(fStats.totalLiters, 25, 'total fuel liters summed');
+        assertEqual(fStats.totalCostYen, 4250, 'total fuel cost summed');
+        assertEqual(fStats.avgLitersPerHour, 1.5, 'avg fuel consumption L/h calculated');
+
+        const rLogs = [
+          { id: 'RP1', date: '2026/04/01', machineId: 'M99', partName: 'Vベルト', hourAtRepair: 50, costYen: 3500 },
+          { id: 'RP2', date: '2026/06/01', machineId: 'M99', partName: 'Vベルト', hourAtRepair: 98, costYen: 3800 },
+          { id: 'RP3', date: '2026/08/01', machineId: 'M99', partName: 'Vベルト', hourAtRepair: 148, costYen: 3800 }
+        ];
+        const rStats = w.calcRepairSpanStats_('M99', rLogs, 'Vベルト');
+        assertEqual(rStats.count, 3, 'repair count is 3');
+        assertEqual(rStats.totalCostYen, 11100, 'repair cost summed');
+        assertEqual(rStats.avgDaysSpan, 61, 'average days span is 61 days');
+        assertEqual(rStats.avgHoursSpan, 49, 'average hours span is 49h');
+      });
+
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
       document.getElementById('summary').className = failed === 0 ? 'pass' : 'fail';
       document.getElementById('results').textContent = results.join('\n');

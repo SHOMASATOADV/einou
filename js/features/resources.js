@@ -1,12 +1,337 @@
-// Feature: Machine Hours, Material Inventory & Master CRUD
+// Feature: Machine Hours, Parts Wear, Fuel Tracking, Repair Span Analytics & Material Inventory
+function getDefaultFuelTypeForMachine_(m) {
+  const cat = String(m?.cat || '');
+  const name = String(m?.name || '');
+  if (/ドローン|バッテリー|電動/.test(cat + name)) return '充電(kWh)';
+  if (/刈払|2スト|チェーンソー/.test(cat + name)) return '混合油';
+  if (/モア|草刈|田植|管理機|運搬/.test(cat + name)) return 'ガソリン';
+  if (/乾燥/.test(cat + name)) return '灯油';
+  return '軽油';
+}
+
+function getDefaultPartsForMachine_(m) {
+  const cat = String(m?.cat || '');
+  const name = String(m?.name || '');
+  const curH = Number(m?.currentHour) || 0;
+  if (/モア|草刈|刈払|スパイダー|ハンマー/.test(cat + name)) {
+    return [
+      { id: 'PT-BELT', name: 'Vベルト', intervalH: 50, lastChangedH: curH, lastChangedDate: '' },
+      { id: 'PT-PULLEY', name: 'プーリー（テンション・駆動）', intervalH: 150, lastChangedH: curH, lastChangedDate: '' },
+      { id: 'PT-BLADE', name: '刈刃・ナイフ', intervalH: 30, lastChangedH: curH, lastChangedDate: '' }
+    ];
+  }
+  if (/トラクター|コンバイン|田植/.test(cat + name)) {
+    return [
+      { id: 'PT-BELT', name: 'ファン・駆動ベルト', intervalH: 200, lastChangedH: curH, lastChangedDate: '' }
+    ];
+  }
+  return [];
+}
+
+function ensureMachineMaintenanceFields_(m) {
+  if (!m || typeof m !== 'object') return m;
+  if (!m.fuelType) m.fuelType = getDefaultFuelTypeForMachine_(m);
+  if (!Array.isArray(m.parts)) {
+    m.parts = getDefaultPartsForMachine_(m);
+  }
+  return m;
+}
+
+function calcMachineFuelStats_(machId, logs) {
+  const list = (logs || []).filter(l => l && l.machineId === machId);
+  const totalLiters = Math.round(list.reduce((s, l) => s + (Number(l.liters) || 0), 0) * 10) / 10;
+  const totalCostYen = Math.round(list.reduce((s, l) => s + (Number(l.costYen) || 0), 0));
+  const sorted = [...list].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+  const lastDate = sorted.length > 0 ? sorted[sorted.length - 1].date : '';
+  let avgLitersPerHour = null;
+  const withHours = sorted.filter(l => Number.isFinite(Number(l.hourAtFuel)) && Number(l.hourAtFuel) >= 0);
+  if (withHours.length >= 2) {
+    const hDiff = Number(withHours[withHours.length - 1].hourAtFuel) - Number(withHours[0].hourAtFuel);
+    if (hDiff > 0) {
+      const litersAfterFirst = withHours.slice(1).reduce((s, l) => s + (Number(l.liters) || 0), 0);
+      avgLitersPerHour = Math.round((litersAfterFirst / hDiff) * 100) / 100;
+    }
+  }
+  return { count: list.length, totalLiters, totalCostYen, lastDate, avgLitersPerHour };
+}
+
+function calcTotalFuelSummary_(logs) {
+  const byType = {};
+  let totalCostYen = 0;
+  let totalLiters = 0;
+  (logs || []).forEach(l => {
+    if (!l) return;
+    const t = l.fuelType || '軽油';
+    const v = Number(l.liters) || 0;
+    const c = Number(l.costYen) || 0;
+    byType[t] = Math.round(((byType[t] || 0) + v) * 10) / 10;
+    totalLiters += v;
+    totalCostYen += c;
+  });
+  return {
+    byType,
+    totalLiters: Math.round(totalLiters * 10) / 10,
+    totalCostYen: Math.round(totalCostYen),
+    count: (logs || []).length
+  };
+}
+
+function calcRepairSpanStats_(machId, logs, partName = '') {
+  const list = (logs || [])
+    .filter(l => l && (!machId || l.machineId === machId) && (!partName || l.partName === partName))
+    .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+
+  if (list.length === 0) {
+    return {
+      count: 0,
+      totalCostYen: 0,
+      lastDate: '',
+      daysSinceLast: null,
+      hoursSinceLast: null,
+      avgDaysSpan: null,
+      avgHoursSpan: null
+    };
+  }
+
+  const totalCostYen = Math.round(list.reduce((s, l) => s + (Number(l.costYen) || 0), 0));
+  const last = list[list.length - 1];
+  const parseMs = (d) => (typeof parseLocalDateMs_ === 'function' ? parseLocalDateMs_(d) : new Date(String(d || '').replace(/\//g, '-')).getTime());
+  const todayMs = parseMs(typeof getTodayIsoDate === 'function' ? getTodayIsoDate() : new Date().toISOString().slice(0, 10));
+  const lastMs = parseMs(last.date);
+  const daysSinceLast = (!isNaN(todayMs) && !isNaN(lastMs)) ? Math.max(0, Math.round((todayMs - lastMs) / 86400000)) : null;
+
+  const mach = machId && machines ? machines[machId] : null;
+  const lastH = Number(last.hourAtRepair);
+  const hoursSinceLast = (mach && Number.isFinite(lastH) && lastH >= 0)
+    ? Math.max(0, Math.round((Number(mach.currentHour || 0) - lastH) * 10) / 10)
+    : null;
+
+  let avgDaysSpan = null;
+  let avgHoursSpan = null;
+  if (list.length >= 2) {
+    const dayDiffs = [];
+    const hourDiffs = [];
+    for (let i = 1; i < list.length; i++) {
+      const m1 = parseMs(list[i - 1].date);
+      const m2 = parseMs(list[i].date);
+      if (!isNaN(m1) && !isNaN(m2) && m2 >= m1) {
+        dayDiffs.push(Math.round((m2 - m1) / 86400000));
+      }
+      const h1 = Number(list[i - 1].hourAtRepair);
+      const h2 = Number(list[i].hourAtRepair);
+      if (Number.isFinite(h1) && Number.isFinite(h2) && h2 > h1) {
+        hourDiffs.push(h2 - h1);
+      }
+    }
+    if (dayDiffs.length > 0) {
+      avgDaysSpan = Math.round(dayDiffs.reduce((s, v) => s + v, 0) / dayDiffs.length);
+    }
+    if (hourDiffs.length > 0) {
+      avgHoursSpan = Math.round((hourDiffs.reduce((s, v) => s + v, 0) / hourDiffs.length) * 10) / 10;
+    }
+  }
+
+  return {
+    count: list.length,
+    totalCostYen,
+    lastDate: last.date || '',
+    daysSinceLast,
+    hoursSinceLast,
+    avgDaysSpan,
+    avgHoursSpan
+  };
+}
+
+function buildRepairPartSpanBreakdown_(logs, filterMachId = 'ALL') {
+  const filtered = (logs || []).filter(l => l && (filterMachId === 'ALL' || l.machineId === filterMachId));
+  const keys = new Map();
+  filtered.forEach(l => {
+    const k = `${l.machineId}__${l.partName || 'その他'}`;
+    if (!keys.has(k)) keys.set(k, { machineId: l.machineId, partName: l.partName || 'その他' });
+  });
+  return Array.from(keys.values()).map(({ machineId, partName }) => {
+    const stats = calcRepairSpanStats_(machineId, filtered, partName);
+    const machName = machines[machineId]?.name || machineId;
+    return { machineId, machName, partName, ...stats };
+  }).sort((a, b) => b.count - a.count || String(b.lastDate).localeCompare(String(a.lastDate)));
+}
+
 function completeMachineMaintenance(machId) {
   const m = machines[machId];
   if (!m) return;
   m.nextMaint = Math.round((m.currentHour + (m.interval || 50)) * 10) / 10;
-  saveStateToStorage();
-  renderSelectOptions();
-  renderResourcesTab();
+  commitStateChange_();
   showToast(`🔧 ${m.name} の点検・オイル交換を記録しました`, `次回点検目安が ${m.nextMaint.toFixed(1)}h に更新されました。`);
+}
+
+function completeMachinePartReplacement(machId, partId) {
+  const m = machines[machId];
+  if (!m) return;
+  ensureMachineMaintenanceFields_(m);
+  const part = m.parts.find(p => p.id === partId);
+  if (!part) return;
+  const todayStr = typeof getTodayIsoDate === 'function' ? getTodayIsoDate().replace(/-/g, '/') : '';
+  part.lastChangedH = Number(m.currentHour) || 0;
+  part.lastChangedDate = todayStr;
+
+  if (!Array.isArray(repairLogs)) repairLogs = [];
+  repairLogs.unshift({
+    id: typeof generateUniqueId_ === 'function' ? generateUniqueId_('RP') : ('RP-' + Date.now()),
+    date: dateKey_(todayStr),
+    machineId: machId,
+    partName: part.name,
+    hourAtRepair: Number(m.currentHour) || 0,
+    costYen: 0,
+    vendor: '自社交換',
+    memo: `交換目安（${part.intervalH}hごと）に基づき交換完了`
+  });
+
+  commitStateChange_();
+  showToast(`🔩 ${m.name}「${part.name}」の交換を記録しました`, `現在 ${m.currentHour.toFixed(1)}h でリセットし、修理・交換履歴へ自動登録しました。`);
+}
+
+function addMachinePartRule(machId) {
+  const m = machines[machId];
+  if (!m) return;
+  ensureMachineMaintenanceFields_(m);
+  const nameEl = document.getElementById(`newPartName-${machId}`);
+  const intEl = document.getElementById(`newPartInt-${machId}`);
+  const name = (nameEl?.value || '').trim();
+  const intervalH = Math.max(5, Number(intEl?.value || 50));
+  if (!name) {
+    showToast('⚠️ 入力確認', '部品名を入力してください（例: Vベルト、プーリー、刈刃）。');
+    return;
+  }
+  const newId = typeof generateUniqueId_ === 'function' ? generateUniqueId_('PT') : ('PT-' + Date.now());
+  m.parts.push({
+    id: newId,
+    name,
+    intervalH,
+    lastChangedH: Number(m.currentHour) || 0,
+    lastChangedDate: ''
+  });
+  commitStateChange_();
+  showToast(`✅ 交換目安を追加しました`, `${m.name} に「${name}（${intervalH}hごと）」を登録しました。`);
+}
+
+function deleteMachinePartRule(machId, partId) {
+  const m = machines[machId];
+  if (!m || !Array.isArray(m.parts)) return;
+  m.parts = m.parts.filter(p => p.id !== partId);
+  commitStateChange_();
+}
+
+function addFuelLogRecord() {
+  const machId = document.getElementById('fuelMachSelect')?.value || '';
+  const dateRaw = document.getElementById('fuelDateInput')?.value || (typeof getTodayIsoDate === 'function' ? getTodayIsoDate() : '');
+  const fuelType = document.getElementById('fuelTypeSelect')?.value || '軽油';
+  const liters = Number(document.getElementById('fuelLitersInput')?.value || 0);
+  const unitPriceYen = Math.max(0, Number(document.getElementById('fuelUnitPriceInput')?.value || 0));
+  const memo = (document.getElementById('fuelMemoInput')?.value || '').trim();
+
+  if (!machId || !machines[machId]) {
+    showToast('⚠️ 機材を選択してください', '先に農機具・機材を1台以上登録してください。');
+    return;
+  }
+  if (!Number.isFinite(liters) || liters <= 0) {
+    showToast('⚠️ 燃料使用量を入力してください', '0より大きい数値（L）を入力してください。');
+    return;
+  }
+
+  const m = machines[machId];
+  const costYen = Math.round(liters * unitPriceYen);
+  if (!Array.isArray(fuelLogs)) fuelLogs = [];
+  fuelLogs.unshift({
+    id: typeof generateUniqueId_ === 'function' ? generateUniqueId_('FL') : ('FL-' + Date.now()),
+    date: dateKey_(dateRaw),
+    machineId: machId,
+    fuelType,
+    liters: Math.round(liters * 10) / 10,
+    unitPriceYen,
+    costYen,
+    hourAtFuel: Number(m.currentHour) || 0,
+    memo
+  });
+
+  commitStateChange_();
+  showToast(`⛽ ${m.name} の燃料使用（${liters}L）を記録しました`, costYen > 0 ? `燃料費: ¥${costYen.toLocaleString()}（${fuelType}）` : `${fuelType}として集計に反映しました。`);
+}
+
+function deleteFuelLogRecord(logId) {
+  if (!Array.isArray(fuelLogs)) return;
+  fuelLogs = fuelLogs.filter(l => l.id !== logId);
+  commitStateChange_();
+  showToast('🗑️ 燃料記録を削除しました', '');
+}
+
+function syncFuelFormDefaultsForMachine(machId) {
+  const m = machines[machId];
+  if (!m) return;
+  ensureMachineMaintenanceFields_(m);
+  const typeEl = document.getElementById('fuelTypeSelect');
+  if (typeEl && m.fuelType) typeEl.value = m.fuelType;
+}
+
+function syncRepairFormDefaultsForMachine(machId) {
+  const m = machines[machId];
+  if (!m) return;
+  const hourEl = document.getElementById('repairHourInput');
+  if (hourEl) hourEl.value = (Number(m.currentHour) || 0).toFixed(1);
+}
+
+function setRepairFilterMachine(machId) {
+  UiState.repairFilterMachineId = machId || 'ALL';
+  renderResourcesTab();
+}
+
+function addRepairLogRecord() {
+  const machId = document.getElementById('repairMachSelect')?.value || '';
+  const dateRaw = document.getElementById('repairDateInput')?.value || (typeof getTodayIsoDate === 'function' ? getTodayIsoDate() : '');
+  const partPreset = document.getElementById('repairPartSelect')?.value || '';
+  const partCustom = (document.getElementById('repairPartCustomInput')?.value || '').trim();
+  const partName = partCustom || partPreset || 'その他修理';
+  const hourAtRepair = Math.max(0, Number(document.getElementById('repairHourInput')?.value ?? (machines[machId]?.currentHour || 0)));
+  const costYen = Math.max(0, Number(document.getElementById('repairCostInput')?.value || 0));
+  const vendor = (document.getElementById('repairVendorInput')?.value || '').trim() || '自社対応';
+  const memo = (document.getElementById('repairMemoInput')?.value || '').trim();
+
+  if (!machId || !machines[machId]) {
+    showToast('⚠️ 機材を選択してください', '先に農機具・機材を1台以上登録してください。');
+    return;
+  }
+
+  const m = machines[machId];
+  ensureMachineMaintenanceFields_(m);
+  const normalizedDate = dateKey_(dateRaw);
+
+  if (!Array.isArray(repairLogs)) repairLogs = [];
+  repairLogs.unshift({
+    id: typeof generateUniqueId_ === 'function' ? generateUniqueId_('RP') : ('RP-' + Date.now()),
+    date: normalizedDate,
+    machineId: machId,
+    partName,
+    hourAtRepair: Math.round(hourAtRepair * 10) / 10,
+    costYen: Math.round(costYen),
+    vendor,
+    memo
+  });
+
+  // 同名の消耗部品目安があれば最終交換アワー・日付も自動更新
+  const matchedPart = (m.parts || []).find(p => p.name === partName || partName.includes(p.name) || p.name.includes(partName));
+  if (matchedPart && hourAtRepair >= (Number(matchedPart.lastChangedH) || 0)) {
+    matchedPart.lastChangedH = Math.round(hourAtRepair * 10) / 10;
+    matchedPart.lastChangedDate = normalizedDate;
+  }
+
+  commitStateChange_();
+  showToast(`🛠️ ${m.name}「${partName}」の修理・交換履歴を保存しました`, `費用 ¥${Math.round(costYen).toLocaleString()} ／ 修理スパン分析を更新しました。`);
+}
+
+function deleteRepairLogRecord(logId) {
+  if (!Array.isArray(repairLogs)) return;
+  repairLogs = repairLogs.filter(l => l.id !== logId);
+  commitStateChange_();
+  showToast('🗑️ 修理履歴を削除しました', '');
 }
 
 function restockMaterial(type, id, amount) {
@@ -36,43 +361,374 @@ function restockMaterial(type, id, amount) {
   recalculatePreview();
 }
 
-function renderResourcesTab() {
-  const mList = document.getElementById('machineCardList');
-  mList.innerHTML = Object.values(machines).map(m => {
-    const remain = Math.round((m.nextMaint - m.currentHour) * 10) / 10;
-    const pct = Math.min(100, Math.max(0, Math.round((m.currentHour / (m.nextMaint || 1)) * 100)));
-    const isWarn = remain <= 10;
-    const badge = isWarn
-      ? safeHtml`<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-600 border border-amber-500/40">⚠️ 要点検（残り ${remain}h）</span>`
-      : safeHtml`<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600">正常（次回まで ${remain}h）</span>`;
+function renderFuelManagementPanel_() {
+  const host = document.getElementById('fuelManagementPanel');
+  if (!host) return;
+  const machineArr = Object.values(machines || {});
+  const summary = calcTotalFuelSummary_(fuelLogs);
+  const todayIso = typeof getTodayIsoDate === 'function' ? getTodayIsoDate() : '';
+  const firstMach = machineArr[0];
+  const defaultFuel = firstMach ? (ensureMachineMaintenanceFields_(firstMach).fuelType || '軽油') : '軽油';
 
-    return safeHtml`
-      <div class="p-4 rounded-2xl bg-[var(--background)] border border-[var(--border)]">
-        <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
-          <div>
-            <span class="text-[11px] font-bold text-emerald-600">[${m.cat || '農機具'}] 稼働単価: ${(Number(m.hourlyCostYen) || 2500).toLocaleString()}円/h</span>
-            <div class="font-bold text-sm text-[var(--foreground)]">${m.name}</div>
+  const typeChips = Object.keys(summary.byType).length > 0
+    ? Object.entries(summary.byType).map(([k, v]) => safeHtml`
+        <span class="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[11px] font-bold">
+          ⛽ ${k}: ${v.toFixed(1)} L
+        </span>
+      `).join('')
+    : '<span class="text-xs text-[var(--muted-foreground)]">まだ燃料記録がありません</span>';
+
+  const machOpts = machineArr.length > 0
+    ? machineArr.map(m => safeHtml`<option value="${m.id}">${m.name} (${m.currentHour.toFixed(1)}h)</option>`).join('')
+    : '<option value="">（先に機材を登録してください）</option>';
+
+  const fuelTypes = ['軽油', 'ガソリン', '混合油', '灯油', '充電(kWh)'];
+  const fuelTypeOpts = fuelTypes.map(ft => `<option value="${escapeHtml(ft)}"${ft === defaultFuel ? ' selected' : ''}>${escapeHtml(ft)}</option>`).join('');
+
+  const recentLogs = [...(fuelLogs || [])]
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+    .slice(0, 12);
+
+  const logRows = recentLogs.length > 0
+    ? recentLogs.map(l => {
+        const mName = machines[l.machineId]?.name || l.machineId;
+        const unit = l.fuelType === '充電(kWh)' ? 'kWh' : 'L';
+        return safeHtml`
+          <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <div class="font-bold text-[var(--foreground)] truncate">
+                ${l.date} ／ ${mName}
+                <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px]">${l.fuelType} ${Number(l.liters).toFixed(1)}${unit}</span>
+              </div>
+              <div class="text-[11px] text-[var(--muted-foreground)]">
+                ${l.costYen > 0 ? `¥${Number(l.costYen).toLocaleString()} (@${l.unitPriceYen}円)` : '金額未入力'}
+                ${Number.isFinite(Number(l.hourAtFuel)) ? ` ／ アワー ${Number(l.hourAtFuel).toFixed(1)}h` : ''}
+                ${l.memo ? ` ／ ${l.memo}` : ''}
+              </div>
+            </div>
+            <button type="button" data-action="deleteFuelLogRecord" data-arg="${l.id}" class="px-2 py-1 rounded-lg border border-red-500/30 bg-red-500/10 text-red-600 text-[11px] font-bold shrink-0">🗑️</button>
           </div>
-          <div class="flex items-center gap-1.5">
-            ${rawHtml(badge)}
-            <button data-action="completeMachineMaintenance" data-arg="${m.id}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">
-              🔧 点検完了
-            </button>
-            <button data-action="deleteMachineMaster" data-arg="${m.id}" class="px-2 py-1 rounded-lg border border-red-500/40 bg-red-500/10 text-red-600 text-xs font-bold hover:bg-red-500/20" title="機材を削除">
-              🗑️
-            </button>
-          </div>
+        `;
+      }).join('')
+    : '<div class="text-xs text-[var(--muted-foreground)] text-center py-2">給油・燃料使用の履歴はまだありません。</div>';
+
+  host.innerHTML = safeHtml`
+    <div class="flex items-center justify-between flex-wrap gap-2 mb-2.5">
+      <div>
+        <h3 class="text-base font-bold text-[var(--foreground)]">⛽ 燃料使用量・給油管理</h3>
+        <p class="text-[11px] text-[var(--muted-foreground)]">機材ごとの軽油・ガソリン・混合油の使用量と燃料費・燃費(L/h)を記録・集計します。</p>
+      </div>
+      <div class="text-right">
+        <div class="text-xs font-bold text-amber-700 dark:text-amber-300">累計燃料費: ¥${summary.totalCostYen.toLocaleString()}</div>
+        <div class="text-[11px] text-[var(--muted-foreground)]">記録 ${summary.count}件</div>
+      </div>
+    </div>
+    <div class="flex flex-wrap gap-1.5 mb-3">${rawHtml(typeChips)}</div>
+
+    <div class="p-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-xs space-y-2.5 mb-3">
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <div>
+          <label class="block font-bold mb-1">給油日</label>
+          <input type="date" id="fuelDateInput" value="${todayIso}" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
         </div>
-        <div class="flex justify-between text-xs text-[var(--muted-foreground)] mb-1.5">
-          <span>現在アワーメーター: <strong class="text-[var(--foreground)]">${m.currentHour.toFixed(1)} h</strong></span>
-          <span>次回点検目安: ${m.nextMaint.toFixed(1)} h</span>
+        <div class="col-span-2 sm:col-span-2">
+          <label class="block font-bold mb-1">対象機材</label>
+          <select id="fuelMachSelect" data-change="syncFuelFormDefaultsForMachine" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] font-semibold">
+            ${rawHtml(machOpts)}
+          </select>
         </div>
-        <div class="w-full h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden">
-          <div class="h-full ${isWarn ? 'bg-amber-500' : 'bg-emerald-500'} rounded-full" style="width: ${pct}%"></div>
+        <div>
+          <label class="block font-bold mb-1">燃料種別</label>
+          <select id="fuelTypeSelect" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] font-semibold">
+            ${rawHtml(fuelTypeOpts)}
+          </select>
+        </div>
+        <div>
+          <label class="block font-bold mb-1">使用量 (L)</label>
+          <input type="number" step="0.5" min="0.1" id="fuelLitersInput" value="10" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] font-bold">
+        </div>
+        <div>
+          <label class="block font-bold mb-1">単価 (円/L)</label>
+          <input type="number" step="1" min="0" id="fuelUnitPriceInput" value="160" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
         </div>
       </div>
-    `;
-  }).join('');
+      <div class="flex gap-2">
+        <input type="text" id="fuelMemoInput" placeholder="メモ（任意：携行缶・JAスタンドなど）" class="flex-1 px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        <button type="button" data-action="addFuelLogRecord" class="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold shrink-0 transition">
+          ＋ 燃料を記録
+        </button>
+      </div>
+    </div>
+
+    <div class="space-y-1.5 max-h-52 overflow-y-auto pr-1">${rawHtml(logRows)}</div>
+  `;
+}
+
+function renderRepairHistoryPanel_() {
+  const host = document.getElementById('repairHistoryPanel');
+  if (!host) return;
+  const machineArr = Object.values(machines || {});
+  const filterId = UiState.repairFilterMachineId || 'ALL';
+  const todayIso = typeof getTodayIsoDate === 'function' ? getTodayIsoDate() : '';
+  const firstMach = machineArr[0];
+  const defaultHour = firstMach ? (Number(firstMach.currentHour) || 0).toFixed(1) : '0.0';
+
+  const filterOpts = [
+    `<option value="ALL"${filterId === 'ALL' ? ' selected' : ''}>全機材を表示</option>`,
+    ...machineArr.map(m => `<option value="${escapeHtml(m.id)}"${filterId === m.id ? ' selected' : ''}>${escapeHtml(m.name)}</option>`)
+  ].join('');
+
+  const machOpts = machineArr.length > 0
+    ? machineArr.map(m => safeHtml`<option value="${m.id}">${m.name} (${m.currentHour.toFixed(1)}h)</option>`).join('')
+    : '<option value="">（先に機材を登録してください）</option>';
+
+  // 部位別 修理スパン分析
+  const breakdown = buildRepairPartSpanBreakdown_(repairLogs, filterId);
+  const breakdownHtml = breakdown.length > 0
+    ? breakdown.map(b => {
+        const spanTxt = b.avgDaysSpan !== null
+          ? `平均 ${b.avgDaysSpan}日ごと${b.avgHoursSpan !== null ? ` ／ 平均 ${b.avgHoursSpan}hごと` : ''}`
+          : '初回記録（2回目以降で平均スパン自動算出）';
+        const sinceTxt = b.daysSinceLast !== null
+          ? `前回から ${b.daysSinceLast}日経過${b.hoursSinceLast !== null ? ` (+${b.hoursSinceLast}h)` : ''}`
+          : '';
+        return safeHtml`
+          <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs">
+            <div class="flex items-center justify-between flex-wrap gap-1">
+              <span class="font-bold text-[var(--foreground)]">🔧 ${b.machName} ／ ${b.partName}</span>
+              <span class="px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold">累計 ${b.count}回・¥${b.totalCostYen.toLocaleString()}</span>
+            </div>
+            <div class="text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold mt-0.5">⏱️ 修理スパン: ${spanTxt}</div>
+            <div class="text-[11px] text-[var(--muted-foreground)]">最終修理: ${b.lastDate} ${sinceTxt ? `（${sinceTxt}）` : ''}</div>
+          </div>
+        `;
+      }).join('')
+    : '<div class="text-xs text-[var(--muted-foreground)] text-center py-2">修理・交換履歴を登録すると、部位ごとの平均修理スパン（日数・稼働時間）が自動表示されます。</div>';
+
+  // 個別履歴（同じ機材×部位の前回からの間隔を計算して表示）
+  const filteredLogs = (repairLogs || [])
+    .filter(l => l && (filterId === 'ALL' || l.machineId === filterId))
+    .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+
+  const parseMs = (d) => (typeof parseLocalDateMs_ === 'function' ? parseLocalDateMs_(d) : new Date(String(d || '').replace(/\//g, '-')).getTime());
+  const prevByKey = {};
+  const enriched = filteredLogs.map(l => {
+    const key = `${l.machineId}__${l.partName || ''}`;
+    const prev = prevByKey[key];
+    let intervalBadge = '';
+    if (prev) {
+      const m1 = parseMs(prev.date);
+      const m2 = parseMs(l.date);
+      const dDiff = (!isNaN(m1) && !isNaN(m2) && m2 >= m1) ? Math.round((m2 - m1) / 86400000) : null;
+      const hDiff = (Number.isFinite(Number(prev.hourAtRepair)) && Number.isFinite(Number(l.hourAtRepair)) && Number(l.hourAtRepair) > Number(prev.hourAtRepair))
+        ? Math.round((Number(l.hourAtRepair) - Number(prev.hourAtRepair)) * 10) / 10
+        : null;
+      const parts = [];
+      if (dDiff !== null) parts.push(`${dDiff}日ぶり`);
+      if (hDiff !== null) parts.push(`+${hDiff}h`);
+      if (parts.length > 0) intervalBadge = `前回から ${parts.join(' / ')}`;
+    }
+    prevByKey[key] = l;
+    return { ...l, intervalBadge };
+  }).reverse();
+
+  const historyRows = enriched.length > 0
+    ? enriched.slice(0, 20).map(l => {
+        const mName = machines[l.machineId]?.name || l.machineId;
+        return safeHtml`
+          <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <div class="font-bold text-[var(--foreground)] flex items-center flex-wrap gap-1.5">
+                <span>${l.date}</span>
+                <span>${mName}</span>
+                <span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px]">${l.partName}</span>
+                ${rawHtml(l.intervalBadge ? safeHtml`<span class="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold">⏱️ ${l.intervalBadge}</span>` : '')}
+              </div>
+              <div class="text-[11px] text-[var(--muted-foreground)] mt-0.5">
+                アワー ${Number(l.hourAtRepair || 0).toFixed(1)}h ／ 費用 ¥${Number(l.costYen || 0).toLocaleString()} ／ ${l.vendor || '自社対応'}
+                ${l.memo ? ` ／ ${l.memo}` : ''}
+              </div>
+            </div>
+            <button type="button" data-action="deleteRepairLogRecord" data-arg="${l.id}" class="px-2 py-1 rounded-lg border border-red-500/30 bg-red-500/10 text-red-600 text-[11px] font-bold shrink-0">🗑️</button>
+          </div>
+        `;
+      }).join('')
+    : '<div class="text-xs text-[var(--muted-foreground)] text-center py-2">過去の修理・交換履歴はまだありません。</div>';
+
+  host.innerHTML = safeHtml`
+    <div class="flex items-center justify-between flex-wrap gap-2 mb-2.5">
+      <div>
+        <h3 class="text-base font-bold text-[var(--foreground)]">🛠️ 修理・部品交換履歴 ＆ 修理スパン分析</h3>
+        <p class="text-[11px] text-[var(--muted-foreground)]">過去の修理・交換を記録すると「何日・何時間スパンで修理しているか」を自動計算します。</p>
+      </div>
+      <select id="repairFilterMachSelect" data-change="setRepairFilterMachine" class="px-2.5 py-1.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-bold">
+        ${rawHtml(filterOpts)}
+      </select>
+    </div>
+
+    <div class="space-y-2 mb-3">${rawHtml(breakdownHtml)}</div>
+
+    <div class="p-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-xs space-y-2.5 mb-3">
+      <div class="font-bold text-[var(--foreground)]">➕ 修理・部品交換を記録</div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <div>
+          <label class="block font-bold mb-1">修理日</label>
+          <input type="date" id="repairDateInput" value="${todayIso}" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        </div>
+        <div class="col-span-2">
+          <label class="block font-bold mb-1">対象機材</label>
+          <select id="repairMachSelect" data-change="syncRepairFormDefaultsForMachine" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] font-semibold">
+            ${rawHtml(machOpts)}
+          </select>
+        </div>
+        <div>
+          <label class="block font-bold mb-1">修理・交換部位</label>
+          <select id="repairPartSelect" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] font-semibold">
+            <option value="Vベルト">Vベルト</option>
+            <option value="プーリー（テンション・駆動）">プーリー（テンション・駆動）</option>
+            <option value="刈刃・ナイフ">刈刃・ナイフ</option>
+            <option value="エンジンオイル・フィルタ">エンジンオイル・フィルタ</option>
+            <option value="キャブレター・燃料系">キャブレター・燃料系</option>
+            <option value="タイヤ・クローラ">タイヤ・クローラ</option>
+            <option value="電装・バッテリー">電装・バッテリー</option>
+            <option value="その他修理">その他修理</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-bold mb-1">自由入力部位（任意）</label>
+          <input type="text" id="repairPartCustomInput" placeholder="例: ワイヤー、ベアリング" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        </div>
+        <div>
+          <label class="block font-bold mb-1">発生時アワー (h)</label>
+          <input type="number" step="0.5" min="0" id="repairHourInput" value="${defaultHour}" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] font-bold">
+        </div>
+        <div>
+          <label class="block font-bold mb-1">修理費 (円)</label>
+          <input type="number" step="100" min="0" id="repairCostInput" value="0" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        </div>
+        <div class="col-span-2">
+          <label class="block font-bold mb-1">対応先（農機具店 / 自社）</label>
+          <input type="text" id="repairVendorInput" placeholder="例: JA農機センター / 自社DIY" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <input type="text" id="repairMemoInput" placeholder="症状・交換内容メモ（例: ベルトひび割れ、プーリー異音）" class="flex-1 px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        <button type="button" data-action="addRepairLogRecord" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0 transition">
+          ＋ 修理履歴を保存
+        </button>
+      </div>
+    </div>
+
+    <div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">${rawHtml(historyRows)}</div>
+  `;
+}
+
+function renderResourcesTab() {
+  const mList = document.getElementById('machineCardList');
+  const machValues = Object.values(machines || {});
+  if (machValues.length === 0) {
+    mList.innerHTML = '<div class="p-4 rounded-2xl bg-[var(--background)] border border-dashed border-[var(--border)] text-xs text-[var(--muted-foreground)] text-center">まだ機材が登録されていません。右上の「＋ 新規機材を追加」からトラクターや草刈り機を登録してください。</div>';
+  } else {
+    mList.innerHTML = machValues.map(m => {
+      ensureMachineMaintenanceFields_(m);
+      const remain = Math.round((m.nextMaint - m.currentHour) * 10) / 10;
+      const pct = Math.min(100, Math.max(0, Math.round((m.currentHour / (m.nextMaint || 1)) * 100)));
+      const isWarn = remain <= 10;
+      const badge = isWarn
+        ? safeHtml`<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-600 border border-amber-500/40">⚠️ 要点検（残り ${remain}h）</span>`
+        : safeHtml`<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600">正常（次回まで ${remain}h）</span>`;
+
+      const fuelStats = calcMachineFuelStats_(m.id, fuelLogs);
+      const fuelUnit = m.fuelType === '充電(kWh)' ? 'kWh' : 'L';
+      const fuelBadge = fuelStats.count > 0
+        ? `⛽ ${m.fuelType}: 累計 ${fuelStats.totalLiters.toFixed(1)}${fuelUnit}（¥${fuelStats.totalCostYen.toLocaleString()}${fuelStats.avgLitersPerHour !== null ? ` / 燃費 ${fuelStats.avgLitersPerHour}${fuelUnit}/h` : ''}）`
+        : `⛽ 燃料: ${m.fuelType}（未記録）`;
+
+      const repStats = calcRepairSpanStats_(m.id, repairLogs);
+      const repBadge = repStats.count > 0
+        ? `🛠️ 修理 ${repStats.count}件${repStats.avgDaysSpan !== null ? `（平均 ${repStats.avgDaysSpan}日${repStats.avgHoursSpan !== null ? ` / ${repStats.avgHoursSpan}h` : ''}ごと）` : `（最終: ${repStats.lastDate}）`}`
+        : '🛠️ 修理履歴なし';
+
+      const partsHtml = (m.parts || []).map(p => {
+        const usedH = Math.max(0, Math.round((Number(m.currentHour || 0) - Number(p.lastChangedH || 0)) * 10) / 10);
+        const remH = Math.round((Number(p.intervalH || 50) - usedH) * 10) / 10;
+        const pWarn = remH <= Math.max(5, Number(p.intervalH || 50) * 0.2);
+        const pOver = remH <= 0;
+        const tone = pOver
+          ? 'bg-red-500/15 text-red-700 border-red-500/40'
+          : (pWarn ? 'bg-amber-500/15 text-amber-700 border-amber-500/40' : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]');
+        const remLabel = pOver ? `交換超過 (${Math.abs(remH)}h超)` : `残 ${remH}h`;
+        return safeHtml`
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-[11px] ${tone}">
+            <div class="min-w-0">
+              <span class="font-bold">🔩 ${p.name}</span>
+              <span class="ml-1 opacity-80">(${usedH}h / 目安${p.intervalH}h ・ <strong>${remLabel}</strong>)</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-action="completeMachinePartReplacement" data-arg="${m.id}" data-arg2="${p.id}" class="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px]">
+                ✅ 交換
+              </button>
+              <button type="button" data-action="deleteMachinePartRule" data-arg="${m.id}" data-arg2="${p.id}" class="px-1.5 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-red-600 text-[10px]" title="この部品目安を削除">
+                ✕
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return safeHtml`
+        <div class="p-4 rounded-2xl bg-[var(--background)] border border-[var(--border)] space-y-2.5">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <span class="text-[11px] font-bold text-emerald-600">[${m.cat || '農機具'}] 稼働単価: ${(Number(m.hourlyCostYen) || 2500).toLocaleString()}円/h</span>
+              <div class="font-bold text-sm text-[var(--foreground)]">${m.name}</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              ${rawHtml(badge)}
+              <button data-action="completeMachineMaintenance" data-arg="${m.id}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">
+                🔧 点検完了
+              </button>
+              <button data-action="deleteMachineMaster" data-arg="${m.id}" class="px-2 py-1 rounded-lg border border-red-500/40 bg-red-500/10 text-red-600 text-xs font-bold hover:bg-red-500/20" title="機材を削除">
+                🗑️
+              </button>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs text-[var(--muted-foreground)] mb-1">
+              <span>現在アワーメーター: <strong class="text-[var(--foreground)]">${m.currentHour.toFixed(1)} h</strong></span>
+              <span>次回点検目安: ${m.nextMaint.toFixed(1)} h</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden">
+              <div class="h-full ${isWarn ? 'bg-amber-500' : 'bg-emerald-500'} rounded-full" style="width: ${pct}%"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5 text-[11px]">
+            <span class="px-2 py-0.5 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-300 font-semibold">${fuelBadge}</span>
+            <span class="px-2 py-0.5 rounded-lg bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 font-semibold">${repBadge}</span>
+          </div>
+
+          <!-- 消耗部品（ベルト・プーリー等）交換目安 -->
+          <div class="pt-2 border-t border-[var(--border)] space-y-1.5">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-bold text-[var(--muted-foreground)]">🔩 消耗部品の交換目安（ベルト・プーリー・刈刃 等）</span>
+              <button type="button" data-action="toggleQuickAddPanel" data-arg="addPartBox-${m.id}" class="text-emerald-600 font-bold hover:underline">＋ 部品追加</button>
+            </div>
+            <div id="addPartBox-${m.id}" class="hidden flex gap-1.5 items-center text-[11px]">
+              <input type="text" id="newPartName-${m.id}" placeholder="部品名（例: Vベルト、プーリー）" class="flex-1 px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)]">
+              <input type="number" id="newPartInt-${m.id}" value="50" min="5" step="5" class="w-20 px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)]" title="交換目安(h)">
+              <span class="text-[var(--muted-foreground)]">hごと</span>
+              <button type="button" data-action="addMachinePartRule" data-arg="${m.id}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">追加</button>
+            </div>
+            <div class="space-y-1">${rawHtml(partsHtml || '<div class="text-[11px] text-[var(--muted-foreground)]">交換目安部品は未設定です（「＋ 部品追加」から登録可）</div>')}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  renderFuelManagementPanel_();
+  renderRepairHistoryPanel_();
 
   const sList = document.getElementById('materialStockList');
   const fertCards = Object.values(fertilizers).map(f => {
@@ -317,15 +973,19 @@ function addNewMachineMaster(source) {
   }
 
   const newId = generateNextId('M', Object.keys(machines));
-  machines[newId] = {
+  const fuelType = document.getElementById(isQuick ? 'quickMachFuelType' : 'newMachFuelType')?.value || '';
+  const newMach = {
     id: newId,
     name,
     cat,
     currentHour,
     nextMaint: Math.round((currentHour + interval) * 10) / 10,
     interval,
-    hourlyCostYen
+    hourlyCostYen,
+    fuelType
   };
+  ensureMachineMaintenanceFields_(newMach);
+  machines[newId] = newMach;
   if (nameEl) nameEl.value = '';
   if (isQuick) toggleQuickAddPanel('quickMachineForm', false);
   commitStateChange_();
@@ -359,4 +1019,17 @@ function deleteMaterialMaster(type, id) {
   commitStateChange_();
   showToast(`🗑️ ${label}「${item.name}」を削除しました`, '');
 }
+
+registerActionHandlers({
+  completeMachinePartReplacement: (el) => completeMachinePartReplacement(el.dataset.arg, el.dataset.arg2),
+  addMachinePartRule: (el) => addMachinePartRule(el.dataset.arg),
+  deleteMachinePartRule: (el) => deleteMachinePartRule(el.dataset.arg, el.dataset.arg2),
+  addFuelLogRecord: () => addFuelLogRecord(),
+  deleteFuelLogRecord: (el) => deleteFuelLogRecord(el.dataset.arg),
+  syncFuelFormDefaultsForMachine: (el) => syncFuelFormDefaultsForMachine(el.value),
+  addRepairLogRecord: () => addRepairLogRecord(),
+  deleteRepairLogRecord: (el) => deleteRepairLogRecord(el.dataset.arg),
+  syncRepairFormDefaultsForMachine: (el) => syncRepairFormDefaultsForMachine(el.value),
+  setRepairFilterMachine: (el) => setRepairFilterMachine(el.value)
+});
 

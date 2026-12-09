@@ -7,6 +7,8 @@ const AppState = {
   costSettings: { hourlyWageYen: 1500, ricePricePerTawaraYen: 18500, wasteRicePricePerKgYen: 50 },
   workLogs: [],
   workOrders: [],
+  fuelLogs: [],
+  repairLogs: [],
   deletedLogIds: [],
   farmProfile: {
     farmName: '',
@@ -58,7 +60,8 @@ const UiState = {
   idbHydrated: false,
   dirtyBeforeHydrate: false,
   activeMainTab: 'input',
-  dirtyTabs: new Set()
+  dirtyTabs: new Set(),
+  repairFilterMachineId: 'ALL'
 };
 
 Object.keys(AppState).forEach((k) => {
@@ -202,6 +205,8 @@ function getPersistPayload_() {
     costSettings,
     workLogs,
     workOrders,
+    fuelLogs,
+    repairLogs,
     deletedLogIds,
     farmProfile,
     gasWebhookUrl,
@@ -313,6 +318,8 @@ function applyParsedState_(parsed) {
   costSettings = { ...def.costSettings, ...(parsed.costSettings || {}) };
   workLogs = Array.isArray(safeParsed.workLogs) ? safeParsed.workLogs : def.workLogs;
   workOrders = Array.isArray(parsed.workOrders) ? parsed.workOrders : (def.workOrders || []);
+  fuelLogs = Array.isArray(parsed.fuelLogs) ? parsed.fuelLogs : (def.fuelLogs || []);
+  repairLogs = Array.isArray(parsed.repairLogs) ? parsed.repairLogs : (def.repairLogs || []);
   deletedLogIds = Array.isArray(parsed.deletedLogIds) ? parsed.deletedLogIds : [];
   farmProfile = { ...(def.farmProfile || {}), ...(parsed.farmProfile || {}) };
   workLogs.forEach(l => {

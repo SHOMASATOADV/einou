@@ -14,6 +14,8 @@ const DEFAULT_STATE = {
   },
   workLogs: [],
   workOrders: [],
+  fuelLogs: [],
+  repairLogs: [],
   deletedLogIds: [],
   farmProfile: {
     farmName: '',
