@@ -9,6 +9,7 @@ const AppState = {
   workOrders: [],
   fuelLogs: [],
   repairLogs: [],
+  seedlingOrders: [],
   deletedLogIds: [],
   farmProfile: {
     farmName: '',
@@ -61,7 +62,10 @@ const UiState = {
   dirtyBeforeHydrate: false,
   activeMainTab: 'input',
   dirtyTabs: new Set(),
-  repairFilterMachineId: 'ALL'
+  repairFilterMachineId: 'ALL',
+  pestCategoryFilter: 'all',
+  inputPestCategoryFilter: 'all',
+  seedlingStatusFilter: 'ALL'
 };
 
 Object.keys(AppState).forEach((k) => {
@@ -207,6 +211,7 @@ function getPersistPayload_() {
     workOrders,
     fuelLogs,
     repairLogs,
+    seedlingOrders,
     deletedLogIds,
     farmProfile,
     gasWebhookUrl,
@@ -305,6 +310,7 @@ function applyParsedState_(parsed) {
       pesticides[pid].activeIngredient = def.pesticides[pid].activeIngredient;
     }
     if (!pesticides[pid].priceYen) pesticides[pid].priceYen = def.pesticides[pid]?.priceYen || 3000;
+    if (!pesticides[pid].riceCategory) pesticides[pid].riceCategory = 'general';
     ensurePesticideInventoryFields_(pesticides[pid]);
   });
 
@@ -320,6 +326,7 @@ function applyParsedState_(parsed) {
   workOrders = Array.isArray(parsed.workOrders) ? parsed.workOrders : (def.workOrders || []);
   fuelLogs = Array.isArray(parsed.fuelLogs) ? parsed.fuelLogs : (def.fuelLogs || []);
   repairLogs = Array.isArray(parsed.repairLogs) ? parsed.repairLogs : (def.repairLogs || []);
+  seedlingOrders = Array.isArray(parsed.seedlingOrders) ? parsed.seedlingOrders : (def.seedlingOrders || []);
   deletedLogIds = Array.isArray(parsed.deletedLogIds) ? parsed.deletedLogIds : [];
   farmProfile = { ...(def.farmProfile || {}), ...(parsed.farmProfile || {}) };
   workLogs.forEach(l => {

@@ -769,6 +769,36 @@
         assertEqual(rStats.avgHoursSpan, 49, 'average hours span is 49h');
       });
 
+      test('Pesticide Rice Category Filter & Seedling Consignment Management', () => {
+        w.eval(`
+          pesticides = {
+            P1: { id: 'P1', name: '一般農薬A', regNo: '1001', activeIngredient: 'A', formulation: 'liquid', riceCategory: 'general', maxUse: 2, phiDays: 14, stock: 5, unitSizeMl: 500, stockMl: 2500 },
+            P2: { id: 'P2', name: '限定米農薬B', regNo: '1002', activeIngredient: 'B', formulation: 'liquid', riceCategory: 'limited', maxUse: 2, phiDays: 21, stock: 5, unitSizeMl: 500, stockMl: 2500 },
+            P3: { id: 'P3', name: '共用農薬C', regNo: '1003', activeIngredient: 'C', formulation: 'liquid', riceCategory: 'both', maxUse: 3, phiDays: 7, stock: 5, unitSizeMl: 500, stockMl: 2500 }
+          };
+        `);
+        w.setInputPestCategoryFilter('limited');
+        const limOpts = Array.from(doc.getElementById('pesticideSelect').options).map(o => o.value);
+        assertEqual(limOpts.length, 2, 'limited filter shows limited + both');
+        assert(limOpts.includes('P2') && limOpts.includes('P3') && !limOpts.includes('P1'), 'general-only pesticide excluded in limited mode');
+
+        w.setInputPestCategoryFilter('general');
+        const genOpts = Array.from(doc.getElementById('pesticideSelect').options).map(o => o.value);
+        assert(genOpts.includes('P1') && genOpts.includes('P3') && !genOpts.includes('P2'), 'limited-only pesticide excluded in general mode');
+        w.setInputPestCategoryFilter('all');
+
+        const sSummary = w.calcSeedlingSummary_([
+          { id: 'SD1', variety: 'コシヒカリ', riceCategory: 'general', orderBoxes: 100, deliveredBoxes: 40, unitPriceYen: 750, totalCostYen: 75000, status: 'growing' },
+          { id: 'SD2', variety: '特別栽培コシ', riceCategory: 'limited', orderBoxes: 60, deliveredBoxes: 60, unitPriceYen: 850, totalCostYen: 51000, status: 'delivered' }
+        ]);
+        assertEqual(sSummary.totalBoxes, 160, 'total seedling boxes summed');
+        assertEqual(sSummary.deliveredBoxes, 100, 'delivered boxes summed');
+        assertEqual(sSummary.remainingBoxes, 60, 'remaining boxes computed');
+        assertEqual(sSummary.generalBoxes, 100, 'general rice boxes counted');
+        assertEqual(sSummary.limitedBoxes, 60, 'limited rice boxes counted');
+        assertEqual(sSummary.totalCostYen, 126000, 'seedling total cost summed');
+      });
+
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
       document.getElementById('summary').className = failed === 0 ? 'pass' : 'fail';
       document.getElementById('results').textContent = results.join('\n');

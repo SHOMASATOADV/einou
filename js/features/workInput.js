@@ -28,15 +28,29 @@ function renderSelectOptions() {
 
   const pSel = document.getElementById('pesticideSelect');
   const curP = pSel.value;
-  const pestVals = Object.values(pesticides);
+  const catFilter = (typeof UiState !== 'undefined' && UiState.inputPestCategoryFilter) || 'all';
+  const matchesPestCat = (p) => {
+    const c = (p && p.riceCategory) || 'general';
+    if (catFilter === 'all') return true;
+    if (catFilter === 'limited') return c === 'limited' || c === 'both';
+    if (catFilter === 'general') return c === 'general' || c === 'both';
+    return true;
+  };
+  const pestCatTag = (p) => {
+    const c = (p && p.riceCategory) || 'general';
+    if (c === 'limited') return '[限定米用] ';
+    if (c === 'both') return '[共用] ';
+    return '[一般米用] ';
+  };
+  const pestVals = Object.values(pesticides).filter(matchesPestCat);
   pSel.innerHTML = pestVals.length > 0
     ? pestVals.map(p => {
       const ing = p.activeIngredient ? `成分:${p.activeIngredient} / ` : '';
       const st = formatPesticideStock_(p);
-      return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${escapeHtml(p.regNo)} | ${escapeHtml(ing)}上限${p.maxUse}回・PHI${p.phiDays}日 | 残${st.totalLabel})</option>`;
+      return `<option value="${escapeHtml(p.id)}">${escapeHtml(pestCatTag(p))}${escapeHtml(p.name)} (${escapeHtml(p.regNo)} | ${escapeHtml(ing)}上限${p.maxUse}回・PHI${p.phiDays}日 | 残${st.totalLabel})</option>`;
     }).join('')
-    : `<option value="">未登録（＋追加 または 資源タブから登録）</option>`;
-  pSel.value = pesticides[curP] ? curP : (Object.keys(pesticides)[0] || '');
+    : `<option value="">${Object.keys(pesticides).length > 0 ? '該当カテゴリーの農薬なし（タブ3で区分設定可）' : '未登録（＋追加 または 資源タブから登録）'}</option>`;
+  pSel.value = pestVals.some(p => p.id === curP) ? curP : (pestVals[0]?.id || '');
 
   const pMixSel = document.getElementById('pesticideMixSelect');
   if (pMixSel) {
@@ -44,10 +58,27 @@ function renderSelectOptions() {
     pMixSel.innerHTML = `<option value="NONE">混用なし（1剤単独散布）</option>` +
       pestVals.map(p => {
         const ing = p.activeIngredient ? `成分:${p.activeIngredient} / ` : '';
-        return `<option value="${escapeHtml(p.id)}">＋混用: ${escapeHtml(p.name)} (${escapeHtml(ing)}上限${p.maxUse}回・収穫前${p.phiDays}日)</option>`;
+        return `<option value="${escapeHtml(p.id)}">＋混用: ${escapeHtml(pestCatTag(p))}${escapeHtml(p.name)} (${escapeHtml(ing)}上限${p.maxUse}回・収穫前${p.phiDays}日)</option>`;
       }).join('');
-    pMixSel.value = pesticides[curMix] ? curMix : 'NONE';
+    pMixSel.value = pestVals.some(p => p.id === curMix) ? curMix : 'NONE';
   }
+}
+
+function setInputPestCategoryFilter(cat) {
+  UiState.inputPestCategoryFilter = (cat === 'general' || cat === 'limited') ? cat : 'all';
+  ['all', 'general', 'limited'].forEach(k => {
+    const btn = document.getElementById('inputPestCatBtn-' + k);
+    if (!btn) return;
+    if (k === UiState.inputPestCategoryFilter) {
+      btn.className = k === 'limited'
+        ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-purple-600 text-white'
+        : 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white';
+    } else {
+      btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]';
+    }
+  });
+  renderSelectOptions();
+  recalculatePreview();
 }
 
 function getSelectedPesticideIdsFromUi_() {
