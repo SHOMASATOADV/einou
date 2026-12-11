@@ -320,8 +320,8 @@ function renderProfitabilityReport_() {
   const rowsHtml = fieldsData.map(f => {
     const p = calcFieldProfitability(f, logsByField.get(f.id) || []);
     const gradeStr = f.grade || (p.harvKg > 0 ? '1等(見込)' : '収穫前');
-    const matCost = p.fertCostYen + p.pestCostYen;
-    const labMachCost = p.laborCostYen + p.machineCostYen;
+    const matCost = p.fertCostYen + p.pestCostYen + (p.seedlingCostYen || 0);
+    const labMachCost = p.laborCostYen + p.machineCostYen + (p.fuelCostYen || 0) + (p.repairCostYen || 0);
 
     sumArea += f.area;
     sumHours += p.cumHours;
@@ -335,10 +335,16 @@ function renderProfitabilityReport_() {
     const wasteCellNote = p.wasteRiceKg > 0
       ? rawHtml(`<div class="text-[10px] text-slate-500">屑米: ${p.wasteRiceKg.toLocaleString()}kg (${p.wasteRatePct.toFixed(1)}%)</div>`)
       : '';
+    const riceCatBadge = f.riceCategory === 'limited'
+      ? rawHtml(' <span class="px-1 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px] font-bold">⭐限定米</span>')
+      : '';
+    const seedNote = (p.seedlingCostYen || 0) > 0 ? ` / 苗:${p.seedlingCostYen.toLocaleString()}` : '';
+    const fuelRepSum = (p.fuelCostYen || 0) + (p.repairCostYen || 0);
+    const fuelRepNote = fuelRepSum > 0 ? ` / 燃修:${fuelRepSum.toLocaleString()}` : '';
     const profitCls = p.grossProfitYen >= 0 ? 'text-emerald-700' : 'text-red-600';
     return safeHtml`
       <tr>
-        <td class="border border-slate-400 p-2 font-bold">${f.name} <div class="font-normal text-slate-600 text-[11px]">${f.lot}</div></td>
+        <td class="border border-slate-400 p-2 font-bold">${f.name}${riceCatBadge} <div class="font-normal text-slate-600 text-[11px]">${f.lot}</div></td>
         <td class="border border-slate-400 p-2">${f.crop} <div class="font-bold text-slate-700">${f.area} a</div></td>
         <td class="border border-slate-400 p-2 text-right font-semibold">${p.cumHours.toFixed(1)} h</td>
         <td class="border border-slate-400 p-2 text-right">
@@ -352,11 +358,11 @@ function renderProfitabilityReport_() {
         </td>
         <td class="border border-slate-400 p-2 text-right">
           <div class="font-semibold">${matCost.toLocaleString()} 円</div>
-          <div class="text-[11px] text-slate-600">肥:${p.fertCostYen.toLocaleString()} / 薬:${p.pestCostYen.toLocaleString()}</div>
+          <div class="text-[11px] text-slate-600">肥:${p.fertCostYen.toLocaleString()} / 薬:${p.pestCostYen.toLocaleString()}${seedNote}</div>
         </td>
         <td class="border border-slate-400 p-2 text-right">
           <div class="font-semibold">${labMachCost.toLocaleString()} 円</div>
-          <div class="text-[11px] text-slate-600">労:${p.laborCostYen.toLocaleString()} / 機:${p.machineCostYen.toLocaleString()}</div>
+          <div class="text-[11px] text-slate-600">労:${p.laborCostYen.toLocaleString()} / 機:${p.machineCostYen.toLocaleString()}${fuelRepNote}</div>
         </td>
         <td class="border border-slate-400 p-2 text-right font-bold text-slate-900">
           ${p.grossRevenueYen.toLocaleString()} 円

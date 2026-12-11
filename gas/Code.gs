@@ -18,6 +18,9 @@ const SHEET_NAMES = {
   WORK_LOGS: 'T_WORK_LOGS',
   LOG_FIELDS: 'T_LOG_FIELDS',
   WORK_ORDERS: 'T_WORK_ORDERS',
+  FUEL_LOGS: 'T_FUEL_LOGS',
+  REPAIR_LOGS: 'T_REPAIR_LOGS',
+  SEEDLING_ORDERS: 'T_SEEDLING_ORDERS',
   REPORT_JA: 'A4帳票_JA生産履歴記帳簿',
   REPORT_DAILY: 'A4帳票_作業日報集計表',
   IMP_RAW: 'IMP_他社データ移行貼付'
@@ -743,6 +746,15 @@ function doPost(e) {
     if (Array.isArray(payload.workOrders) && payload.workOrders.length > MAX_ORDERS_PER_SYNC) {
       return jsonResponse_({ status: 'error', message: `1回の同期作業指示件数が上限（${MAX_ORDERS_PER_SYNC}件）を超えています。` });
     }
+    if (Array.isArray(payload.fuelLogs) && payload.fuelLogs.length > MAX_LOGS_PER_SYNC) {
+      return jsonResponse_({ status: 'error', message: `1回の同期燃料ログ件数が上限（${MAX_LOGS_PER_SYNC}件）を超えています。` });
+    }
+    if (Array.isArray(payload.repairLogs) && payload.repairLogs.length > MAX_LOGS_PER_SYNC) {
+      return jsonResponse_({ status: 'error', message: `1回の同期修理履歴件数が上限（${MAX_LOGS_PER_SYNC}件）を超えています。` });
+    }
+    if (Array.isArray(payload.seedlingOrders) && payload.seedlingOrders.length > MAX_ORDERS_PER_SYNC) {
+      return jsonResponse_({ status: 'error', message: `1回の同期苗委託件数が上限（${MAX_ORDERS_PER_SYNC}件）を超えています。` });
+    }
 
     lock.waitLock(30000);
 
@@ -751,6 +763,9 @@ function doPost(e) {
     const insertedFieldsCount = upsertFieldsFromPayload_(ss, payload.fields);
     const { insertedIds, skippedIds } = appendLogsFromPayload_(ss, payload.logs);
     const syncedOrdersCount = upsertWorkOrdersFromPayload_(ss, payload.workOrders);
+    const syncedFuelCount = upsertFuelLogsFromPayload_(ss, payload.fuelLogs);
+    const syncedRepairCount = upsertRepairLogsFromPayload_(ss, payload.repairLogs);
+    const syncedSeedlingCount = upsertSeedlingOrdersFromPayload_(ss, payload.seedlingOrders);
 
     lock.releaseLock();
 
@@ -763,6 +778,9 @@ function doPost(e) {
       deletedCount: deletedCount,
       insertedFieldsCount: insertedFieldsCount,
       syncedOrdersCount: syncedOrdersCount,
+      syncedFuelCount: syncedFuelCount,
+      syncedRepairCount: syncedRepairCount,
+      syncedSeedlingCount: syncedSeedlingCount,
       acceptedIds: insertedIds.concat(skippedIds)
     });
   } catch (err) {
@@ -1087,6 +1105,75 @@ function doGet(e) {
       }
     }
 
+    const fuelLogs = [];
+    const fuelSheet = ss.getSheetByName(SHEET_NAMES.FUEL_LOGS);
+    if (fuelSheet && fuelSheet.getLastRow() > 1) {
+      const rows = fuelSheet.getDataRange().getValues();
+      for (let i = 1; i < rows.length; i++) {
+        const r = rows[i];
+        const id = String(r[0] || '').trim();
+        if (!id) continue;
+        fuelLogs.push({
+          id,
+          date: formatDateValue_(r[1]),
+          machineId: String(r[2] || ''),
+          fuelType: String(r[3] || '軽油'),
+          liters: Number(r[4] || 0),
+          unitPriceYen: Number(r[5] || 0),
+          costYen: Number(r[6] || 0),
+          hourAtFuel: Number(r[7] || 0),
+          memo: String(r[8] || '')
+        });
+      }
+    }
+
+    const repairLogs = [];
+    const repairSheet = ss.getSheetByName(SHEET_NAMES.REPAIR_LOGS);
+    if (repairSheet && repairSheet.getLastRow() > 1) {
+      const rows = repairSheet.getDataRange().getValues();
+      for (let i = 1; i < rows.length; i++) {
+        const r = rows[i];
+        const id = String(r[0] || '').trim();
+        if (!id) continue;
+        repairLogs.push({
+          id,
+          date: formatDateValue_(r[1]),
+          machineId: String(r[2] || ''),
+          partName: String(r[3] || ''),
+          hourAtRepair: Number(r[4] || 0),
+          costYen: Number(r[5] || 0),
+          vendor: String(r[6] || ''),
+          memo: String(r[7] || '')
+        });
+      }
+    }
+
+    const seedlingOrders = [];
+    const seedSheet = ss.getSheetByName(SHEET_NAMES.SEEDLING_ORDERS);
+    if (seedSheet && seedSheet.getLastRow() > 1) {
+      const rows = seedSheet.getDataRange().getValues();
+      for (let i = 1; i < rows.length; i++) {
+        const r = rows[i];
+        const id = String(r[0] || '').trim();
+        if (!id) continue;
+        seedlingOrders.push({
+          id,
+          variety: String(r[1] || ''),
+          riceCategory: String(r[2] || 'general'),
+          contractor: String(r[3] || ''),
+          orderBoxes: Number(r[4] || 0),
+          deliveredBoxes: Number(r[5] || 0),
+          unitPriceYen: Number(r[6] || 0),
+          totalCostYen: Number(r[7] || 0),
+          seedingDate: formatDateValue_(r[8]),
+          deliveryDate: formatDateValue_(r[9]),
+          status: String(r[10] || 'ordered'),
+          targetAreaA: Number(r[11] || 0),
+          memo: String(r[12] || '')
+        });
+      }
+    }
+
     return jsonResponse_({
       status: 'ok',
       action: params.action || 'masters',
@@ -1096,13 +1183,19 @@ function doGet(e) {
         fertilizers: Object.keys(fertilizers).length,
         pesticides: Object.keys(pesticides).length,
         machines: Object.keys(machines).length,
-        workOrders: workOrders.length
+        workOrders: workOrders.length,
+        fuelLogs: fuelLogs.length,
+        repairLogs: repairLogs.length,
+        seedlingOrders: seedlingOrders.length
       },
       fields: fields,
       fertilizers: fertilizers,
       pesticides: pesticides,
       machines: machines,
-      workOrders: workOrders
+      workOrders: workOrders,
+      fuelLogs: fuelLogs,
+      repairLogs: repairLogs,
+      seedlingOrders: seedlingOrders
     });
   } catch (err) {
     return jsonResponse_({ status: 'error', message: err.toString() });
@@ -1155,6 +1248,69 @@ function generateNextId_(prefix, existingIds) {
     if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
   });
   return prefix + String(maxNum + 1).padStart(2, '0');
+}
+
+function upsertRecordsSheet_(ss, sheetName, headers, headerColor, records, rowMapper) {
+  if (!Array.isArray(records) || records.length === 0) return 0;
+  const sheet = getOrCreateSheet_(ss, sheetName);
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    styleHeaderRow_(sheet, headers.length, headerColor);
+  }
+  const existingRows = sheet.getLastRow() > 1 ? sheet.getDataRange().getValues() : [headers];
+  const rowIndexById = {};
+  for (let i = 1; i < existingRows.length; i++) {
+    const id = String(existingRows[i][0] || '').trim();
+    if (id) rowIndexById[id] = i + 1;
+  }
+  let count = 0;
+  records.forEach(rec => {
+    if (!rec || !rec.id) return;
+    const id = String(rec.id).trim();
+    if (!id) return;
+    const row = sanitizeSheetRow_(rowMapper(rec, id));
+    if (rowIndexById[id]) {
+      sheet.getRange(rowIndexById[id], 1, 1, row.length).setValues([row]);
+    } else {
+      sheet.appendRow(row);
+      rowIndexById[id] = sheet.getLastRow();
+    }
+    count++;
+  });
+  return count;
+}
+
+function upsertFuelLogsFromPayload_(ss, fuelLogs) {
+  return upsertRecordsSheet_(
+    ss,
+    SHEET_NAMES.FUEL_LOGS,
+    ['fuel_log_id', 'date', 'machine_id', 'fuel_type', 'liters', 'unit_price_yen', 'cost_yen', 'hour_at_fuel', 'memo'],
+    '#b45309',
+    fuelLogs,
+    (r, id) => [id, r.date || '', r.machineId || '', r.fuelType || '軽油', Number(r.liters || 0), Number(r.unitPriceYen || 0), Number(r.costYen || 0), Number(r.hourAtFuel || 0), r.memo || '']
+  );
+}
+
+function upsertRepairLogsFromPayload_(ss, repairLogs) {
+  return upsertRecordsSheet_(
+    ss,
+    SHEET_NAMES.REPAIR_LOGS,
+    ['repair_log_id', 'date', 'machine_id', 'part_name', 'hour_at_repair', 'cost_yen', 'vendor', 'memo'],
+    '#4338ca',
+    repairLogs,
+    (r, id) => [id, r.date || '', r.machineId || '', r.partName || '', Number(r.hourAtRepair || 0), Number(r.costYen || 0), r.vendor || '', r.memo || '']
+  );
+}
+
+function upsertSeedlingOrdersFromPayload_(ss, orders) {
+  return upsertRecordsSheet_(
+    ss,
+    SHEET_NAMES.SEEDLING_ORDERS,
+    ['seedling_order_id', 'variety', 'rice_category', 'contractor', 'order_boxes', 'delivered_boxes', 'unit_price_yen', 'total_cost_yen', 'seeding_date', 'delivery_date', 'status', 'target_area_a', 'memo'],
+    '#047857',
+    orders,
+    (r, id) => [id, r.variety || '', r.riceCategory || 'general', r.contractor || '', Number(r.orderBoxes || 0), Number(r.deliveredBoxes || 0), Number(r.unitPriceYen || 0), Number(r.totalCostYen || 0), r.seedingDate || '', r.deliveryDate || '', r.status || 'ordered', Number(r.targetAreaA || 0), r.memo || '']
+  );
 }
 
 function getOrCreateSheet_(ss, name) {

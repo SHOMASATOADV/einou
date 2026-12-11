@@ -25,9 +25,14 @@ async function syncWithGasBackend() {
     return;
   }
 
-  // TSK-019: 未同期0件かつ削除予約0件・新規圃場変更なしの時は重複POST送信をスキップ
+  // TSK-019: 未同期0件かつ削除予約0件・圃場/燃料/修理/苗委託の変更なしの時は重複POST送信をスキップ
   const pendingDeletes = Array.isArray(AppState.deletedLogIds) ? [...AppState.deletedLogIds] : [];
-  const currentFieldSig = fieldsData.map(f => f.id).sort().join(',');
+  const currentFieldSig = [
+    fieldsData.map(f => f.id).sort().join(','),
+    (fuelLogs || []).length,
+    (repairLogs || []).length,
+    (seedlingOrders || []).map(o => `${o.id}:${o.status}:${o.deliveredBoxes}`).join(',')
+  ].join('|');
   if (unsynced.length === 0 && pendingDeletes.length === 0 && UiState.lastSyncedFieldSig === currentFieldSig) {
     showToast(
       '✅ 未送信の作業日誌は0件です（重複送信をスキップしました）',
@@ -45,7 +50,10 @@ async function syncWithGasBackend() {
         token: gasSyncToken,
         fields: fieldsData,
         logs: unsynced,
-        deletedLogIds: pendingDeletes
+        deletedLogIds: pendingDeletes,
+        fuelLogs: fuelLogs || [],
+        repairLogs: repairLogs || [],
+        seedlingOrders: seedlingOrders || []
       })
     });
     if (!response.ok) {
@@ -233,20 +241,51 @@ async function syncFromGasBackend() {
     workOrders = mergeWorkOrders_(workOrders || [], resJson.workOrders);
   }
 
+  // 4. 燃料・修理・苗生産委託履歴のマージ（IDベース重複排除）
+  const mergeById_ = (localArr, remoteArr) => {
+    const map = new Map();
+    (localArr || []).forEach(item => { if (item && item.id) map.set(String(item.id), item); });
+    (remoteArr || []).forEach(item => {
+      if (item && item.id) {
+        const id = String(item.id);
+        map.set(id, { ...(map.get(id) || {}), ...item, id });
+      }
+    });
+    return Array.from(map.values());
+  };
+  if (Array.isArray(resJson.fuelLogs)) fuelLogs = mergeById_(fuelLogs, resJson.fuelLogs);
+  if (Array.isArray(resJson.repairLogs)) repairLogs = mergeById_(repairLogs, resJson.repairLogs);
+  if (Array.isArray(resJson.seedlingOrders)) seedlingOrders = mergeById_(seedlingOrders, resJson.seedlingOrders);
+
   ensureFieldBaselines();
   recalculateFieldStats();
   commitStateChange_();
 
   const fCnt = (resJson.fields || []).length;
   showToast(
-    `☁️ スプレッドシートから最新マスタを取得しました`,
-    `圃場 ${fCnt}筆（新規+${fieldAdded} / 更新${fieldUpdated}）・肥料/農薬/機械マスタを最新化しました。`
+    `☁️ スプレッドシートから最新マスタ・履歴を取得しました`,
+    `圃場 ${fCnt}筆（新規+${fieldAdded} / 更新${fieldUpdated}）・資材/機械/燃料/修理/苗委託を最新化しました。`
   );
 }
 
 
 function exportFullBackupJson() {
-  const blob = new Blob([JSON.stringify({ fieldsData, fertilizers, pesticides, machines, workLogs, workOrders, costSettings, gasWebhookUrl }, null, 2)], { type: 'application/json' });
+  const payload = {
+    schemaVersion: typeof CURRENT_SCHEMA_VERSION !== 'undefined' ? CURRENT_SCHEMA_VERSION : 2,
+    fieldsData,
+    fertilizers,
+    pesticides,
+    machines,
+    workLogs,
+    workOrders,
+    fuelLogs,
+    repairLogs,
+    seedlingOrders,
+    costSettings,
+    farmProfile,
+    gasWebhookUrl
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

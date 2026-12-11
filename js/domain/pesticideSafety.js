@@ -3,6 +3,7 @@ function evaluatePesticideSafety_(selectedFields, pestIds, workDateStr) {
   const workDateMs = parseLocalDateMs_(workDateStr || getTodayIsoDate());
   const overUseMessages = [];
   const phiMessages = [];
+  const categoryMessages = [];
 
   // 今回同時に散布する農薬群の中で同一有効成分が何剤含まれるかもカウント（例：スタークル液剤＋スタークル粒剤の同時選択）
   const batchIngredientAdd = {};
@@ -68,13 +69,26 @@ function evaluatePesticideSafety_(selectedFields, pestIds, workDateStr) {
         `⚠️ <strong>収穫前日数（PHI）制限違反アラート</strong>：${escapeHtml(pest.name)} は収穫前 <strong>${pest.phiDays}日以内</strong> の散布が禁止されています［対象: ${phiDetails}］！`
       );
     }
+
+    // 3. 限定米（特別栽培・契約栽培）圃場への一般米専用農薬の誤散布ブロック
+    const pestCat = pest.riceCategory || 'general';
+    if (pestCat === 'general') {
+      const limitedFields = selectedFields.filter(f => f && f.riceCategory === 'limited');
+      if (limitedFields.length > 0) {
+        const lNames = limitedFields.map(f => escapeHtml(f.name || f.id)).join('・');
+        categoryMessages.push(
+          `⛔ <strong>限定米 誤散布防止ブロック</strong>：${escapeHtml(pest.name)} は「🌾 一般米用」のため、⭐限定米圃場［${lNames}］には散布できません（限定米用または共用農薬を選択してください）！`
+        );
+      }
+    }
   });
 
   return {
-    ok: overUseMessages.length === 0 && phiMessages.length === 0,
+    ok: overUseMessages.length === 0 && phiMessages.length === 0 && categoryMessages.length === 0,
     overUseMessages,
     phiMessages,
-    allMessages: [...overUseMessages, ...phiMessages]
+    categoryMessages,
+    allMessages: [...categoryMessages, ...overUseMessages, ...phiMessages]
   };
 }
 

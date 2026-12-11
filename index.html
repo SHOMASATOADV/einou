@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="theme-color" content="#059669">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -747,6 +748,10 @@
           <h3 class="text-lg font-bold text-[var(--foreground)]" id="karteTitle">① 本場1号</h3>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
+          <select id="karteRiceCategorySelect" data-change="updateFieldRiceCategory" title="この圃場の栽培区分（限定米にすると一般米専用農薬を自動ブロック）" class="px-2 py-1.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+            <option value="general">🌾 一般米</option>
+            <option value="limited">⭐ 限定米</option>
+          </select>
           <button type="button" data-action="openFieldInGoogleMaps" data-arg="current" class="px-2.5 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-bold hover:bg-sky-700 transition" title="Googleマップで場所と経路を表示">
             📍 Googleマップ
           </button>
@@ -871,7 +876,18 @@
   <!-- TAB 3: 機械アワーメーター・点検アラート ＆ 資材在庫連動                   -->
   <!-- ========================================================================= -->
   <section id="tab-resource" class="hidden grid-cols-1 lg:grid-cols-2 gap-6">
-    <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
+    <!-- サブタブ切替バー（スマホでの縦長スクロール軽減） -->
+    <div class="lg:col-span-2 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-2.5 shadow-sm flex items-center gap-1.5 flex-wrap">
+      <button type="button" data-action="switchResourceSubTab" data-arg="all" id="resSubBtn-all" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">📋 すべて表示</button>
+      <button type="button" data-action="switchResourceSubTab" data-arg="machines" id="resSubBtn-machines" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">🚜 機械・部品</button>
+      <button type="button" data-action="switchResourceSubTab" data-arg="fuel" id="resSubBtn-fuel" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">⛽ 燃料管理</button>
+      <button type="button" data-action="switchResourceSubTab" data-arg="repair" id="resSubBtn-repair" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">🛠️ 修理・スパン</button>
+      <button type="button" data-action="switchResourceSubTab" data-arg="materials" id="resSubBtn-materials" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">📦 肥料・農薬</button>
+      <button type="button" data-action="switchResourceSubTab" data-arg="seedling" id="resSubBtn-seedling" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">🌱 苗生産委託</button>
+    </div>
+
+    <div id="resColLeft" class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
+      <div id="resMachineSection">
       <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
         <div>
           <h2 class="text-lg font-bold text-[var(--foreground)]">🚜 農機具アワーメーター・点検記録</h2>
@@ -933,6 +949,7 @@
       </div>
 
       <div id="machineCardList" class="space-y-3"></div>
+      </div>
 
       <!-- ⛽ 燃料使用量・給油記録パネル -->
       <div id="fuelManagementPanel" class="mt-5 pt-5 border-t border-[var(--border)]"></div>
@@ -941,7 +958,8 @@
       <div id="repairHistoryPanel" class="mt-5 pt-5 border-t border-[var(--border)]"></div>
     </div>
 
-    <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
+    <div id="resColRight" class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
+      <div id="resMaterialsSection">
       <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
         <div>
           <h2 class="text-lg font-bold text-[var(--foreground)]">📦 肥料・農薬 在庫リアルタイム管理（入庫・新規追加対応）</h2>
@@ -1077,6 +1095,7 @@
 
       <div id="pestCategoryFilterBar" class="mb-3 flex items-center justify-between flex-wrap gap-2"></div>
       <div id="materialStockList" class="space-y-3"></div>
+      </div>
 
       <!-- 🌱 苗生産委託管理パネル -->
       <div id="seedlingManagementPanel" class="mt-5 pt-5 border-t border-[var(--border)]"></div>
@@ -2167,6 +2186,7 @@
   <script src="./js/ui/chartHelpers.js"></script>
   <script src="./js/domain/calculations.js"></script>
   <script src="./js/domain/pesticideSafety.js"></script>
+  <script src="./js/domain/resourceAnalytics.js"></script>
   <script src="./js/domain/tasteParser.js"></script>
   <script src="./js/domain/voiceParser.js"></script>
   <script src="./js/domain/gisHelpers.js"></script>
@@ -2176,6 +2196,7 @@
   <script src="./js/features/gisMap.js"></script>
   <script src="./js/features/gisKarte.js"></script>
   <script src="./js/features/photoGps.js"></script>
+  <script src="./js/features/seedlingOps.js"></script>
   <script src="./js/features/resources.js"></script>
   <script src="./js/features/reports.js"></script>
   <script src="./js/features/regressionAnalytics.js"></script>

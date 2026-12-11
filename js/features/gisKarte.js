@@ -179,6 +179,8 @@ function inspectField(fieldId) {
   document.getElementById('karteArea').textContent = `${f.area} a (${(f.area / 10).toFixed(1)} 反)`;
   document.getElementById('karteCrop').textContent = f.crop;
   document.getElementById('karteHarvest').textContent = f.harvest;
+  const rcSel = document.getElementById('karteRiceCategorySelect');
+  if (rcSel) rcSel.value = f.riceCategory === 'limited' ? 'limited' : 'general';
 
   // 機能①：出穂後積算温度（1,000℃）＆刈取適期予測
   const tStats = calcAccumulatedTempStats(f);
@@ -302,6 +304,21 @@ function updateFieldHeadingDate(newDateVal) {
   commitStateChange_();
   showToast(`🌡️ ${f.name} の出穂日を ${f.headingDate} に更新しました`, `1,000℃到達（刈取適期）予測日が ${tStats.predictedHarvestDate} に自動再計算されました。`);
 }
+
+function updateFieldRiceCategory(cat) {
+  const f = fieldsData.find(item => item.id === currentInspectedFieldId);
+  if (!f) return;
+  f.riceCategory = cat === 'limited' ? 'limited' : 'general';
+  commitStateChange_();
+  showToast(
+    `🏷️ ${f.name} を「${f.riceCategory === 'limited' ? '⭐ 限定米' : '🌾 一般米'}」に設定しました`,
+    f.riceCategory === 'limited' ? '防除入力時、一般米専用農薬の誤散布を自動ブロックします。' : '一般米（慣行栽培）区分として管理します。'
+  );
+}
+
+registerActionHandlers({
+  updateFieldRiceCategory: (el) => updateFieldRiceCategory(el.value)
+});
 
 function addFieldAlert() {
   const f = fieldsData.find(item => item.id === currentInspectedFieldId);

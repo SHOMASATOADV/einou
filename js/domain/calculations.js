@@ -266,7 +266,37 @@ function calcFieldProfitability(field, fieldLogsOverride) {
 
   const laborCostYen = Math.round(cumHr * wage);
   const roundedMachineCostYen = Math.round(machineCostYen);
-  const totalCostYen = Math.round(fertCostYen + pestCostYen + laborCostYen + roundedMachineCostYen);
+
+  // 燃料費・修理費（全圃場面積比率按分）および苗委託費（一般米/限定米区分別 面積比率按分）を経営原価へ統合
+  const allFields = Array.isArray(fieldsData) ? fieldsData : [];
+  const totalFarmArea = allFields.reduce((s, x) => s + (Number(x?.area) || 0), 0);
+  const farmAreaRatio = totalFarmArea > 0 ? ((Number(field.area) || 0) / totalFarmArea) : 0;
+
+  const totalFuelYen = (typeof fuelLogs !== 'undefined' && Array.isArray(fuelLogs))
+    ? fuelLogs.reduce((s, l) => s + (Number(l?.costYen) || 0), 0)
+    : 0;
+  const totalRepairYen = (typeof repairLogs !== 'undefined' && Array.isArray(repairLogs))
+    ? repairLogs.reduce((s, l) => s + (Number(l?.costYen) || 0), 0)
+    : 0;
+  const fuelCostYen = Math.round(totalFuelYen * farmAreaRatio);
+  const repairCostYen = Math.round(totalRepairYen * farmAreaRatio);
+
+  const fRiceCat = field.riceCategory === 'limited' ? 'limited' : 'general';
+  const sameCatArea = allFields
+    .filter(x => (x?.riceCategory === 'limited' ? 'limited' : 'general') === fRiceCat)
+    .reduce((s, x) => s + (Number(x?.area) || 0), 0);
+  const sameCatSeedlingTotal = (typeof seedlingOrders !== 'undefined' && Array.isArray(seedlingOrders))
+    ? seedlingOrders
+        .filter(o => (o?.riceCategory === 'limited' ? 'limited' : 'general') === fRiceCat)
+        .reduce((s, o) => s + (Number(o?.totalCostYen) || 0), 0)
+    : 0;
+  const seedlingCostYen = sameCatArea > 0
+    ? Math.round(sameCatSeedlingTotal * ((Number(field.area) || 0) / sameCatArea))
+    : 0;
+
+  const totalCostYen = Math.round(
+    fertCostYen + pestCostYen + seedlingCostYen + laborCostYen + roundedMachineCostYen + fuelCostYen + repairCostYen
+  );
 
   const defaultYieldTawara10a = field.yieldTawara10a || (field.nPer10a > 0 ? 9.0 : 8.0);
   const harvKg = field.harvestKg || Math.round(defaultYieldTawara10a * 60 * (field.area / 10));
@@ -303,9 +333,12 @@ function calcFieldProfitability(field, fieldLogsOverride) {
     cumHours: cumHr,
     fertCostYen: Math.round(fertCostYen),
     pestCostYen: Math.round(pestCostYen),
+    seedlingCostYen,
     laborCostYen,
     machineCostYen: roundedMachineCostYen,
-    laborMachineCostYen: Math.round(laborCostYen + roundedMachineCostYen),
+    fuelCostYen,
+    repairCostYen,
+    laborMachineCostYen: Math.round(laborCostYen + roundedMachineCostYen + fuelCostYen + repairCostYen),
     totalCostYen,
     harvKg,
     wasteRiceKg,

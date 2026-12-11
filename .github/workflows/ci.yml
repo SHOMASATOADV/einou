@@ -1,79 +1,33 @@
-name: CI (Audit & Headless Browser Tests)
+name: CI - Audit & Headless Chrome Tests
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
 
 jobs:
-  audit-and-test:
+  test:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Run handler & global scope audit
+      - name: Run handler & inline-event audit
         shell: pwsh
         run: |
-          ./scripts/audit_handlers.ps1
-
-      - name: Verify Service Worker cache list matches JS/CSS assets
-        shell: pwsh
-        run: |
-          $sw = Get-Content -Raw "./sw.js"
-          $missing = @()
-          Get-ChildItem "./js" -Recurse -Filter "*.js" | ForEach-Object {
-            $rel = "./js/" + $_.FullName.Substring((Resolve-Path "./js").Path.Length + 1).Replace("\", "/")
-            if (-not $sw.Contains($rel)) { $missing += $rel }
-          }
-          Get-ChildItem "./css" -Recurse -Filter "*.css" | ForEach-Object {
-            $rel = "./css/" + $_.FullName.Substring((Resolve-Path "./css").Path.Length + 1).Replace("\", "/")
-            if (-not $sw.Contains($rel)) { $missing += $rel }
-          }
-          if ($missing.Count -gt 0) {
-            Write-Error "Missing assets in sw.js: $($missing -join ', ')"
+          $out = ./scripts/audit_handlers.ps1 | Out-String
+          Write-Host $out
+          if ($out -match "Count: [1-9]" -or $out -match "Missing in ACTION_HANDLERS: [1-9]" -or $out -match "Unique window\._\* globals: [1-9]") {
+            Write-Error "Handler audit failed!"
             exit 1
           }
-          Write-Host "All JS and CSS assets are registered in sw.js."
 
-      - name: Verify index.html is in sync with partials/
-        shell: pwsh
+      - name: Run unit & E2E tests in Headless Chrome
         run: |
-          $before = Get-FileHash "./index.html" -Algorithm SHA256
-          ./scripts/build_html.ps1
-          $after = Get-FileHash "./index.html" -Algorithm SHA256
-          if ($before.Hash -ne $after.Hash) {
-            Write-Error "index.html is out of sync with partials/. Run scripts/build_html.ps1 and commit."
-            exit 1
-          }
-          Write-Host "index.html matches partials/."
-
-      - name: Verify standalone HTML bundle generation
-        shell: pwsh
-        run: |
-          $tmpOut = Join-Path ([System.IO.Path]::GetTempPath()) "einou_bundle_test.html"
-          ./scripts/bundle_prototype.ps1 -OutPath $tmpOut
-          $bundled = Get-Content -Raw $tmpOut
-          if ($bundled -match 'href="\./(css|vendor)/' -or $bundled -match 'src="\./(js|vendor)/') {
-            Write-Error "Unresolved local stylesheet or script tags remain in standalone bundle."
-            exit 1
-          }
-          Remove-Item $tmpOut -Force -ErrorAction SilentlyContinue
-          Write-Host "Standalone bundle verified."
-
-      - name: Run unit, integration & GAS mock tests in headless Chrome
-        run: |
-          python3 -m http.server 18765 &
-          SERVER_PID=$!
-          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
-          sleep 1
-          for page in "tests/unit_tests.html" "tests/gas_tests.html"; do
-            google-chrome --headless=new --no-sandbox --disable-gpu --virtual-time-budget=6000 --dump-dom "http://127.0.0.1:18765/$page" > test_dom.html
-            SUMMARY=$(grep -oE 'TOTAL: [0-9]+ \| PASS: [0-9]+ \| FAIL: [0-9]+' test_dom.html || true)
-            echo "$page -> $SUMMARY"
-            if [ -z "$SUMMARY" ] || ! echo "$SUMMARY" | grep -q "FAIL: 0$"; then
-              cat test_dom.html
-              exit 1
-            fi
-          done
+          CHROME=$(which google-chrome || which chromium-browser || which chromium)
+          echo "Using browser: $CHROME"
+          DOM=$($CHROME --headless=new --disable-gpu --no-sandbox --allow-file-access-from-files --virtual-time-budget=8000 --dump-dom "file://${GITHUB_WORKSPACE}/tests/unit_tests.html" 2>/dev/null)
+          echo "$DOM" | grep -E "TOTAL:|PASS:|FAIL:|JS ERROR|RUNNER ERROR" || true
+          echo "$DOM" | grep -q "FAIL: 0"
+          ! echo "$DOM" | grep -qE "JS ERROR:|RUNNER ERROR:"

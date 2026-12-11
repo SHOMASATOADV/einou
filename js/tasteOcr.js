@@ -4,7 +4,7 @@
 // =========================================================================
 
 const TASTE_OCR_CFG_KEY = 'rakuraku_einou_taste_ocr_cfg_v1';
-const TESSERACT_CDN_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+const TESSERACT_CDN_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 let _tesseractLoadPromise = null;
 
 let tasteOcrState = {
@@ -214,6 +214,7 @@ function loadTesseractLib_() {
   _tesseractLoadPromise = new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = TESSERACT_CDN_URL;
+    script.crossOrigin = 'anonymous';
     script.async = true;
     script.onload = () => {
       if (window.Tesseract) {

@@ -111,11 +111,12 @@ function renderInputFieldGrid() {
     const checkIcon = isSel ? '☑️' : '⬜';
     const alertCnt = Array.isArray(f.alerts) ? f.alerts.length : 0;
     const alertBadge = alertCnt > 0 ? rawHtml(safeHtml`<span class="text-xs text-amber-600 font-bold ml-1" title="見回りアラート ${alertCnt}件">⚠️${alertCnt}</span>`) : '';
+    const riceBadge = f.riceCategory === 'limited' ? rawHtml('<span class="px-1 py-0.5 rounded bg-purple-500/15 text-purple-700 dark:text-purple-300 text-[10px] font-bold ml-1">⭐限定米</span>') : '';
     const distBadge = f._distM !== undefined ? rawHtml(safeHtml`<span class="text-xs text-sky-600 font-semibold ml-1">(${f._distM}m)</span>`) : '';
     return safeHtml`
       <div data-action="toggleFieldSelection" data-arg="${f.id}" role="button" tabindex="0" class="cursor-pointer p-2.5 rounded-xl text-left transition ${activeCls}">
         <div class="flex items-center justify-between gap-1">
-          <span class="text-xs font-bold text-[var(--foreground)] truncate">${checkIcon} ${f.name}${alertBadge}</span>
+          <span class="text-xs font-bold text-[var(--foreground)] truncate">${checkIcon} ${f.name}${riceBadge}${alertBadge}</span>
           <span class="text-xs font-bold text-emerald-600 shrink-0">${f.area}a</span>
         </div>
         <div class="flex items-center justify-between gap-1 mt-1">

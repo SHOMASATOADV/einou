@@ -1,8 +1,10 @@
 // Constants & Initial State (js/constants.js)
 const STORAGE_KEY = 'rakuraku_einou_next_pwa_state_v1';
+const CURRENT_SCHEMA_VERSION = 2;
 
 // 初期デフォルトデータ定義（空の初期状態）
 const DEFAULT_STATE = {
+  schemaVersion: CURRENT_SCHEMA_VERSION,
   fieldsData: [],
   fertilizers: {},
   pesticides: {},

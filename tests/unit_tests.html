@@ -799,6 +799,74 @@
         assertEqual(sSummary.totalCostYen, 126000, 'seedling total cost summed');
       });
 
+      test('Roadmap 1-7: Schema Migration, Limited-Rice Block, SubTabs & Integrated Costing', () => {
+        // 1. Schema migration v1 -> v2 + backup sanitization for fuel/repair/seedling
+        const migrated = w.migrateStateSchema_({
+          fieldsData: [{ id: 'F1', name: '限定田', area: 50 }],
+          pesticides: { P1: { id: 'P1', name: '一般薬', maxUse: 2, phiDays: 7 } }
+        });
+        assertEqual(migrated.schemaVersion, 2, 'migrated to schemaVersion 2');
+        assert(Array.isArray(migrated.fuelLogs) && Array.isArray(migrated.repairLogs) && Array.isArray(migrated.seedlingOrders), 'missing arrays initialized by migration');
+        assertEqual(migrated.fieldsData[0].riceCategory, 'general', 'field riceCategory defaulted');
+        assertEqual(migrated.pesticides.P1.riceCategory, 'general', 'pesticide riceCategory defaulted');
+
+        const san = w.validateAndSanitizeBackupPayload_({
+          fuelLogs: [
+            { id: 'FL1', liters: -5, costYen: -100 },
+            { id: 'FL1', liters: 10, costYen: 1600 }
+          ],
+          seedlingOrders: [
+            { id: 'SD1', orderBoxes: 10, deliveredBoxes: 99, unitPriceYen: 700 }
+          ]
+        });
+        assertEqual(san.fuelLogs.length, 1, 'duplicate fuelLog removed');
+        assertEqual(san.fuelLogs[0].liters, 0, 'negative fuel liters clamped to 0');
+        assertEqual(san.seedlingOrders[0].deliveredBoxes, 10, 'deliveredBoxes clamped to orderBoxes');
+
+        // 2. Limited-rice field blocks general-only pesticide, allows limited & both
+        w.eval(`
+          pesticides = {
+            P_GEN: { id: 'P_GEN', name: '一般専用薬', activeIngredient: 'G', riceCategory: 'general', maxUse: 3, phiDays: 7 },
+            P_LIM: { id: 'P_LIM', name: '限定米薬', activeIngredient: 'L', riceCategory: 'limited', maxUse: 3, phiDays: 7 },
+            P_BOTH: { id: 'P_BOTH', name: '共用薬', activeIngredient: 'B', riceCategory: 'both', maxUse: 3, phiDays: 7 }
+          };
+        `);
+        const limField = { id: 'FLIM', name: '特栽1号', area: 50, riceCategory: 'limited', harvest: '2026/09/25', pestCount: {}, ingredientCount: {} };
+        const resBlock = w.evaluatePesticideSafety_([limField], ['P_GEN'], '2026-08-01');
+        assert(!resBlock.ok && resBlock.categoryMessages.length === 1, 'general-only pesticide blocked on limited-rice field');
+        const resAllowLim = w.evaluatePesticideSafety_([limField], ['P_LIM'], '2026-08-01');
+        assert(resAllowLim.ok, 'limited pesticide allowed on limited-rice field');
+        const resAllowBoth = w.evaluatePesticideSafety_([limField], ['P_BOTH'], '2026-08-01');
+        assert(resAllowBoth.ok, 'both-category pesticide allowed on limited-rice field');
+
+        // 3. Resource sub-tab switching
+        w.switchResourceSubTab('fuel');
+        assert(!doc.getElementById('fuelManagementPanel').classList.contains('hidden'), 'fuel panel visible on fuel subtab');
+        assert(doc.getElementById('resMachineSection').classList.contains('hidden'), 'machine section hidden on fuel subtab');
+        w.switchResourceSubTab('all');
+        assert(!doc.getElementById('resMachineSection').classList.contains('hidden'), 'machine section visible on all subtab');
+
+        // 4. Integrated profitability costing (fuel + repair + seedling by riceCategory)
+        w.eval(`
+          fieldsData = [
+            { id: 'FG', name: '一般田', area: 50, riceCategory: 'general', nPer10a: 0, baseline: {} },
+            { id: 'FL', name: '限定田', area: 50, riceCategory: 'limited', nPer10a: 0, baseline: {} }
+          ];
+          workLogs = [];
+          fuelLogs = [{ id: 'FL1', costYen: 10000 }];
+          repairLogs = [{ id: 'RP1', costYen: 20000 }];
+          seedlingOrders = [
+            { id: 'SD1', riceCategory: 'general', totalCostYen: 30000 },
+            { id: 'SD2', riceCategory: 'limited', totalCostYen: 50000 }
+          ];
+        `);
+        const profLim = w.calcFieldProfitability(w.eval('fieldsData[1]'), []);
+        assertEqual(profLim.fuelCostYen, 5000, 'fuel cost prorated by farm area (50%)');
+        assertEqual(profLim.repairCostYen, 10000, 'repair cost prorated by farm area (50%)');
+        assertEqual(profLim.seedlingCostYen, 50000, 'seedling cost allocated by limited rice category');
+        assertEqual(profLim.totalCostYen, 65000, 'total cost includes fuel + repair + seedling');
+      });
+
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
       document.getElementById('summary').className = failed === 0 ? 'pass' : 'fail';
       document.getElementById('results').textContent = results.join('\n');

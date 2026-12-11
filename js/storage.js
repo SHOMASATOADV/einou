@@ -1,5 +1,6 @@
 // Single State Store (AppState / UiState) & LocalStorage Persistence (js/storage.js)
 const AppState = {
+  schemaVersion: typeof CURRENT_SCHEMA_VERSION !== 'undefined' ? CURRENT_SCHEMA_VERSION : 2,
   fieldsData: [],
   fertilizers: {},
   pesticides: {},
@@ -65,7 +66,8 @@ const UiState = {
   repairFilterMachineId: 'ALL',
   pestCategoryFilter: 'all',
   inputPestCategoryFilter: 'all',
-  seedlingStatusFilter: 'ALL'
+  seedlingStatusFilter: 'ALL',
+  resourceSubTab: 'all'
 };
 
 Object.keys(AppState).forEach((k) => {
@@ -202,6 +204,7 @@ async function idbDeleteState_(key = IDB_STATE_KEY) {
 
 function getPersistPayload_() {
   return {
+    schemaVersion: typeof CURRENT_SCHEMA_VERSION !== 'undefined' ? CURRENT_SCHEMA_VERSION : 2,
     fieldsData,
     fertilizers,
     pesticides,
@@ -220,6 +223,20 @@ function getPersistPayload_() {
   };
 }
 
+function sanitizeRecordArray_(arr, mapper) {
+  if (!Array.isArray(arr)) return undefined;
+  const seen = new Set();
+  const res = [];
+  arr.forEach(item => {
+    if (!item || typeof item !== 'object') return;
+    const id = String(item.id || '').trim();
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    res.push(mapper(item, id));
+  });
+  return res;
+}
+
 /**
  * 外部JSON（バックアップ・移行データ）の型・数値範囲・重複IDを検証＆サニタイズする
  */
@@ -229,57 +246,134 @@ function validateAndSanitizeBackupPayload_(parsed) {
   const profile = getFarmProfile_();
 
   if (Array.isArray(parsed.fieldsData)) {
-    const seen = new Set();
-    out.fieldsData = parsed.fieldsData
-      .filter(f => f && typeof f === 'object' && String(f.id || '').trim() !== '')
-      .filter(f => {
-        const id = String(f.id).trim();
-        if (seen.has(id)) return false;
-        seen.add(id);
-        return true;
-      })
-      .map(f => {
-        const lat = Number(f.lat);
-        const lng = Number(f.lng);
-        const validPoly = Array.isArray(f.polygonCoords)
-          ? f.polygonCoords.filter(pt => Array.isArray(pt) && pt.length >= 2 && Number.isFinite(Number(pt[0])) && Number.isFinite(Number(pt[1])))
-          : null;
-        return {
-          ...f,
-          id: String(f.id).trim(),
-          name: String(f.name || f.id).trim(),
-          area: Math.max(1, Number.isFinite(Number(f.area)) && Number(f.area) > 0 ? Number(f.area) : 20),
-          lat: (Number.isFinite(lat) && lat >= -90 && lat <= 90) ? lat : profile.defaultLat,
-          lng: (Number.isFinite(lng) && lng >= -180 && lng <= 180) ? lng : profile.defaultLng,
-          polygonCoords: (validPoly && validPoly.length >= 3) ? validPoly : null
-        };
-      });
+    out.fieldsData = sanitizeRecordArray_(parsed.fieldsData, (f, id) => {
+      const lat = Number(f.lat);
+      const lng = Number(f.lng);
+      const validPoly = Array.isArray(f.polygonCoords)
+        ? f.polygonCoords.filter(pt => Array.isArray(pt) && pt.length >= 2 && Number.isFinite(Number(pt[0])) && Number.isFinite(Number(pt[1])))
+        : null;
+      return {
+        ...f,
+        id,
+        name: String(f.name || id).trim(),
+        riceCategory: f.riceCategory === 'limited' ? 'limited' : 'general',
+        area: Math.max(1, Number.isFinite(Number(f.area)) && Number(f.area) > 0 ? Number(f.area) : 20),
+        lat: (Number.isFinite(lat) && lat >= -90 && lat <= 90) ? lat : profile.defaultLat,
+        lng: (Number.isFinite(lng) && lng >= -180 && lng <= 180) ? lng : profile.defaultLng,
+        polygonCoords: (validPoly && validPoly.length >= 3) ? validPoly : null
+      };
+    });
   }
 
   if (Array.isArray(parsed.workLogs)) {
-    const seenLogs = new Set();
-    out.workLogs = parsed.workLogs
-      .filter(l => l && typeof l === 'object' && String(l.id || '').trim() !== '')
-      .filter(l => {
-        const id = String(l.id).trim();
-        if (seenLogs.has(id)) return false;
-        seenLogs.add(id);
-        return true;
-      })
-      .map(l => ({
-        ...l,
-        id: String(l.id).trim(),
-        fieldIds: Array.isArray(l.fieldIds) ? l.fieldIds.map(x => String(x).trim()).filter(Boolean) : [],
-        totalArea: Math.max(0, Number.isFinite(Number(l.totalArea)) ? Number(l.totalArea) : 0),
-        duration: Math.max(0, Number.isFinite(Number(l.duration)) ? Number(l.duration) : 0)
-      }));
+    out.workLogs = sanitizeRecordArray_(parsed.workLogs, (l, id) => ({
+      ...l,
+      id,
+      fieldIds: Array.isArray(l.fieldIds) ? l.fieldIds.map(x => String(x).trim()).filter(Boolean) : [],
+      totalArea: Math.max(0, Number.isFinite(Number(l.totalArea)) ? Number(l.totalArea) : 0),
+      duration: Math.max(0, Number.isFinite(Number(l.duration)) ? Number(l.duration) : 0)
+    }));
   }
+
+  if (Array.isArray(parsed.fuelLogs)) {
+    out.fuelLogs = sanitizeRecordArray_(parsed.fuelLogs, (l, id) => ({
+      ...l,
+      id,
+      date: String(l.date || ''),
+      machineId: String(l.machineId || ''),
+      fuelType: String(l.fuelType || '軽油'),
+      liters: Math.max(0, Number.isFinite(Number(l.liters)) ? Number(l.liters) : 0),
+      unitPriceYen: Math.max(0, Number.isFinite(Number(l.unitPriceYen)) ? Number(l.unitPriceYen) : 0),
+      costYen: Math.max(0, Number.isFinite(Number(l.costYen)) ? Number(l.costYen) : 0),
+      hourAtFuel: Math.max(0, Number.isFinite(Number(l.hourAtFuel)) ? Number(l.hourAtFuel) : 0),
+      memo: String(l.memo || '')
+    }));
+  }
+
+  if (Array.isArray(parsed.repairLogs)) {
+    out.repairLogs = sanitizeRecordArray_(parsed.repairLogs, (l, id) => ({
+      ...l,
+      id,
+      date: String(l.date || ''),
+      machineId: String(l.machineId || ''),
+      partName: String(l.partName || 'その他修理'),
+      hourAtRepair: Math.max(0, Number.isFinite(Number(l.hourAtRepair)) ? Number(l.hourAtRepair) : 0),
+      costYen: Math.max(0, Number.isFinite(Number(l.costYen)) ? Number(l.costYen) : 0),
+      vendor: String(l.vendor || ''),
+      memo: String(l.memo || '')
+    }));
+  }
+
+  if (Array.isArray(parsed.seedlingOrders)) {
+    out.seedlingOrders = sanitizeRecordArray_(parsed.seedlingOrders, (o, id) => {
+      const orderBoxes = Math.max(1, Number.isFinite(Number(o.orderBoxes)) ? Math.round(Number(o.orderBoxes)) : 1);
+      const deliveredBoxes = Math.min(orderBoxes, Math.max(0, Number.isFinite(Number(o.deliveredBoxes)) ? Math.round(Number(o.deliveredBoxes)) : 0));
+      const unitPriceYen = Math.max(0, Number.isFinite(Number(o.unitPriceYen)) ? Math.round(Number(o.unitPriceYen)) : 0);
+      return {
+        ...o,
+        id,
+        variety: String(o.variety || 'コシヒカリ (BL)'),
+        riceCategory: o.riceCategory === 'limited' ? 'limited' : 'general',
+        contractor: String(o.contractor || ''),
+        orderBoxes,
+        deliveredBoxes,
+        unitPriceYen,
+        totalCostYen: Math.max(0, Number.isFinite(Number(o.totalCostYen)) ? Math.round(Number(o.totalCostYen)) : orderBoxes * unitPriceYen),
+        status: ['ordered', 'growing', 'delivered'].includes(o.status) ? o.status : 'ordered',
+        memo: String(o.memo || '')
+      };
+    });
+  }
+
   return out;
 }
 
+// =========================================================================
+// スキーマバージョン管理＆段階的マイグレーション（schemaVersion: 1 -> 2）
+// =========================================================================
+const STATE_MIGRATIONS = {
+  2: (state) => {
+    const next = { ...state };
+    if (!Array.isArray(next.fuelLogs)) next.fuelLogs = [];
+    if (!Array.isArray(next.repairLogs)) next.repairLogs = [];
+    if (!Array.isArray(next.seedlingOrders)) next.seedlingOrders = [];
+    if (Array.isArray(next.fieldsData)) {
+      next.fieldsData = next.fieldsData.map(f => (f && typeof f === 'object' ? { riceCategory: 'general', ...f } : f));
+    }
+    if (next.pesticides && typeof next.pesticides === 'object') {
+      const pOut = {};
+      Object.keys(next.pesticides).forEach(pid => {
+        const p = next.pesticides[pid];
+        pOut[pid] = p && typeof p === 'object' ? { riceCategory: 'general', ...p } : p;
+      });
+      next.pesticides = pOut;
+    }
+    next.schemaVersion = 2;
+    return next;
+  }
+};
+
+function migrateStateSchema_(parsed) {
+  if (!parsed || typeof parsed !== 'object') return {};
+  const targetVer = typeof CURRENT_SCHEMA_VERSION !== 'undefined' ? CURRENT_SCHEMA_VERSION : 2;
+  let ver = Number(parsed.schemaVersion) || 1;
+  let current = { ...parsed };
+  while (ver < targetVer) {
+    const nextVer = ver + 1;
+    if (typeof STATE_MIGRATIONS[nextVer] === 'function') {
+      current = STATE_MIGRATIONS[nextVer](current);
+    }
+    ver = nextVer;
+  }
+  current.schemaVersion = Math.max(ver, targetVer);
+  return current;
+}
+
 function applyParsedState_(parsed) {
-  const safeParsed = validateAndSanitizeBackupPayload_(parsed);
+  const migrated = migrateStateSchema_(parsed);
+  const safeParsed = validateAndSanitizeBackupPayload_(migrated);
   const def = JSON.parse(JSON.stringify(DEFAULT_STATE));
+  schemaVersion = safeParsed.schemaVersion || (typeof CURRENT_SCHEMA_VERSION !== 'undefined' ? CURRENT_SCHEMA_VERSION : 2);
   fieldsData = Array.isArray(safeParsed.fieldsData) ? safeParsed.fieldsData : def.fieldsData;
   // 既存データに headingDate / alerts 等がない場合はデフォルト値から補完
   fieldsData.forEach(f => {
@@ -323,11 +417,11 @@ function applyParsedState_(parsed) {
 
   costSettings = { ...def.costSettings, ...(parsed.costSettings || {}) };
   workLogs = Array.isArray(safeParsed.workLogs) ? safeParsed.workLogs : def.workLogs;
-  workOrders = Array.isArray(parsed.workOrders) ? parsed.workOrders : (def.workOrders || []);
-  fuelLogs = Array.isArray(parsed.fuelLogs) ? parsed.fuelLogs : (def.fuelLogs || []);
-  repairLogs = Array.isArray(parsed.repairLogs) ? parsed.repairLogs : (def.repairLogs || []);
-  seedlingOrders = Array.isArray(parsed.seedlingOrders) ? parsed.seedlingOrders : (def.seedlingOrders || []);
-  deletedLogIds = Array.isArray(parsed.deletedLogIds) ? parsed.deletedLogIds : [];
+  workOrders = Array.isArray(safeParsed.workOrders) ? safeParsed.workOrders : (def.workOrders || []);
+  fuelLogs = Array.isArray(safeParsed.fuelLogs) ? safeParsed.fuelLogs : (def.fuelLogs || []);
+  repairLogs = Array.isArray(safeParsed.repairLogs) ? safeParsed.repairLogs : (def.repairLogs || []);
+  seedlingOrders = Array.isArray(safeParsed.seedlingOrders) ? safeParsed.seedlingOrders : (def.seedlingOrders || []);
+  deletedLogIds = Array.isArray(safeParsed.deletedLogIds) ? safeParsed.deletedLogIds : [];
   farmProfile = { ...(def.farmProfile || {}), ...(parsed.farmProfile || {}) };
   workLogs.forEach(l => {
     const defLog = def.workLogs.find(dl => dl.id === l.id);
