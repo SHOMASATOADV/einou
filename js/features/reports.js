@@ -438,12 +438,40 @@ function updateCostSettingsFromUi() {
 
 function exportCsvData() {
   const fieldMap = buildFieldMap_();
-  const header = ['作業日', '天候', '気温(℃)', '作業分類', '作業者', '対象圃場', '合計面積(a)', '作業時間(h)', '使用機械', '使用資材摘要', '日誌メモ'];
+  const logsByField = buildLogsByFieldMap_();
+  const header = ['作業日', '天候', '気温(℃)', '作業分類', '作業者', '対象圃場', '栽培区分', '合計面積(a)', '作業時間(h)', '使用機械', '使用資材摘要', '日誌メモ'];
   const rows = workLogs.map(l => {
+    const fObjs = (l.fieldIds || []).map(id => fieldMap.get(id)).filter(Boolean);
     const fNames = (l.fieldIds || []).map(id => fieldMap.get(id)?.name || id).join('・');
-    return [l.date, l.weather || '☀️ 晴れ', l.tempC ?? '', l.cat, l.worker, fNames, l.totalArea, l.duration, l.machineName, l.materialSummary, l.memo || ''].map(toCsvCell).join(',');
+    const cats = Array.from(new Set(fObjs.map(f => (f.riceCategory === 'limited' ? '限定米' : '一般米')))).join('/');
+    return [l.date, l.weather || '☀️ 晴れ', l.tempC ?? '', l.cat, l.worker, fNames, cats || '一般米', l.totalArea, l.duration, l.machineName, l.materialSummary, l.memo || ''].map(toCsvCell).join(',');
   });
-  const csvContent = '\uFEFF' + [header.join(','), ...rows].join('\n');
+
+  // 圃場別 経営原価・収支サマリー（燃料費・修理費・苗委託費を含む）を末尾セクションへ出力
+  const costLines = [];
+  if (Array.isArray(fieldsData) && fieldsData.length > 0) {
+    costLines.push('');
+    costLines.push(['【圃場別 経営原価・収支サマリー】', '栽培区分', '面積(a)', '肥料費(円)', '農薬費(円)', '苗委託費(円)', '労務費(円)', '機械費(円)', '燃料費(円)', '修理費(円)', '総原価(円)', '粗利益(円)'].map(toCsvCell).join(','));
+    fieldsData.forEach(f => {
+      const p = calcFieldProfitability(f, logsByField.get(f.id) || []);
+      costLines.push([
+        f.name,
+        f.riceCategory === 'limited' ? '限定米' : '一般米',
+        f.area,
+        p.fertCostYen,
+        p.pestCostYen,
+        p.seedlingCostYen || 0,
+        p.laborCostYen,
+        p.machineCostYen,
+        p.fuelCostYen || 0,
+        p.repairCostYen || 0,
+        p.totalCostYen,
+        p.grossProfitYen
+      ].map(toCsvCell).join(','));
+    });
+  }
+
+  const csvContent = '\uFEFF' + [header.join(','), ...rows, ...costLines].join('\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -451,6 +479,6 @@ function exportCsvData() {
   a.download = 'rakuraku_einou_export.csv';
   a.click();
   URL.revokeObjectURL(url);
-  showToast('📥 CSVファイルを出力しました', '既存の「らくらく営農日誌」Excelやスプレッドシートへそのまま取り込めます。');
+  showToast('📥 CSVファイルを出力しました', '作業履歴と圃場別経営原価（燃料・修理・苗委託費含む）をExcel等へそのまま取り込めます。');
 }
 

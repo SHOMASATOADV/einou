@@ -102,6 +102,7 @@ function addFuelLogRecord() {
     id: typeof generateUniqueId_ === 'function' ? generateUniqueId_('FL') : ('FL-' + Date.now()),
     date: normDate,
     machineId: machId,
+    machineName: m.name,
     fuelType,
     liters: Math.round(liters * 10) / 10,
     unitPriceYen,
@@ -171,6 +172,7 @@ function addRepairLogRecord() {
     id: typeof generateUniqueId_ === 'function' ? generateUniqueId_('RP') : ('RP-' + Date.now()),
     date: normalizedDate,
     machineId: machId,
+    machineName: m.name,
     partName,
     hourAtRepair: Math.round(hourAtRepair * 10) / 10,
     costYen: Math.round(costYen),
@@ -249,13 +251,15 @@ function renderFuelManagementPanel_() {
   const fuelTypes = ['軽油', 'ガソリン', '混合油', '灯油', '充電(kWh)'];
   const fuelTypeOpts = fuelTypes.map(ft => `<option value="${escapeHtml(ft)}"${ft === defaultFuel ? ' selected' : ''}>${escapeHtml(ft)}</option>`).join('');
 
-  const recentLogs = [...(fuelLogs || [])]
-    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
-    .slice(0, 12);
+  const sortedFuelLogs = [...(fuelLogs || [])]
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  const fuelLimit = Math.max(12, Number(UiState.fuelLogLimit) || 12);
+  const recentLogs = sortedFuelLogs.slice(0, fuelLimit);
+  const fuelRemain = Math.max(0, sortedFuelLogs.length - recentLogs.length);
 
   const logRows = recentLogs.length > 0
     ? recentLogs.map(l => {
-        const mName = machines[l.machineId]?.name || l.machineId;
+        const mName = machines[l.machineId]?.name || l.machineName || l.machineId;
         const unit = l.fuelType === '充電(kWh)' ? 'kWh' : 'L';
         return safeHtml`
           <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-2 text-xs">
@@ -273,7 +277,7 @@ function renderFuelManagementPanel_() {
             <button type="button" data-action="deleteFuelLogRecord" data-arg="${l.id}" class="px-2 py-1 rounded-lg border border-red-500/30 bg-red-500/10 text-red-600 text-[11px] font-bold shrink-0">🗑️</button>
           </div>
         `;
-      }).join('')
+      }).join('') + (fuelRemain > 0 ? `<button type="button" data-action="loadMoreFuelLogs" class="w-full py-2 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-bold hover:opacity-80">▼ もっと見る（残り ${fuelRemain}件）</button>` : '')
     : '<div class="text-xs text-[var(--muted-foreground)] text-center py-2">給油・燃料使用の履歴はまだありません。</div>';
 
   host.innerHTML = safeHtml`
@@ -400,9 +404,11 @@ function renderRepairHistoryPanel_() {
     return { ...l, intervalBadge };
   }).reverse();
 
+  const repairLimit = Math.max(20, Number(UiState.repairLogLimit) || 20);
+  const repairRemain = Math.max(0, enriched.length - repairLimit);
   const historyRows = enriched.length > 0
-    ? enriched.slice(0, 20).map(l => {
-        const mName = machines[l.machineId]?.name || l.machineId;
+    ? enriched.slice(0, repairLimit).map(l => {
+        const mName = machines[l.machineId]?.name || l.machineName || l.machineId;
         return safeHtml`
           <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-2 text-xs">
             <div class="min-w-0">
@@ -420,7 +426,7 @@ function renderRepairHistoryPanel_() {
             <button type="button" data-action="deleteRepairLogRecord" data-arg="${l.id}" class="px-2 py-1 rounded-lg border border-red-500/30 bg-red-500/10 text-red-600 text-[11px] font-bold shrink-0">🗑️</button>
           </div>
         `;
-      }).join('')
+      }).join('') + (repairRemain > 0 ? `<button type="button" data-action="loadMoreRepairLogs" class="w-full py-2 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-bold hover:opacity-80">▼ もっと見る（残り ${repairRemain}件）</button>` : '')
     : '<div class="text-xs text-[var(--muted-foreground)] text-center py-2">過去の修理・交換履歴はまだありません。</div>';
 
   host.innerHTML = safeHtml`
@@ -940,10 +946,18 @@ function deleteMachineMaster(machId) {
   }
   const m = machines[machId];
   if (!m) return;
-  if (!confirm(`機材「${m.name}」をマスタから削除しますか？`)) return;
+  const relFuel = (fuelLogs || []).filter(l => l && l.machineId === machId);
+  const relRepair = (repairLogs || []).filter(l => l && l.machineId === machId);
+  const relNote = (relFuel.length > 0 || relRepair.length > 0)
+    ? `\n（※関連する燃料記録 ${relFuel.length}件・修理履歴 ${relRepair.length}件は「旧: ${m.name}」として履歴保持されます）`
+    : '';
+  if (!confirm(`機材「${m.name}」をマスタから削除しますか？${relNote}`)) return;
+  // 関連履歴が孤立IDのみにならないよう機材名スナップショットを保存
+  relFuel.forEach(l => { if (!l.machineName) l.machineName = `旧: ${m.name}`; });
+  relRepair.forEach(l => { if (!l.machineName) l.machineName = `旧: ${m.name}`; });
   delete machines[machId];
   commitStateChange_();
-  showToast(`🗑️ 機材「${m.name}」を削除しました`, '');
+  showToast(`🗑️ 機材「${m.name}」を削除しました`, relNote ? '過去の燃料・修理履歴はアーカイブとして保持しました。' : '');
 }
 
 function deleteMaterialMaster(type, id) {
@@ -976,6 +990,16 @@ function updatePesticideRiceCategory(pestId, cat) {
   showToast(`🏷️ ${p.name} を「${meta.label}」へ変更しました`, '現場入力の農薬カテゴリー絞込へ即時反映されました。');
 }
 
+function loadMoreFuelLogs() {
+  UiState.fuelLogLimit = (Number(UiState.fuelLogLimit) || 12) + 20;
+  renderFuelManagementPanel_();
+}
+
+function loadMoreRepairLogs() {
+  UiState.repairLogLimit = (Number(UiState.repairLogLimit) || 20) + 20;
+  renderRepairHistoryPanel_();
+}
+
 registerActionHandlers({
   completeMachinePartReplacement: (el) => completeMachinePartReplacement(el.dataset.arg, el.dataset.arg2),
   addMachinePartRule: (el) => addMachinePartRule(el.dataset.arg),
@@ -990,5 +1014,7 @@ registerActionHandlers({
   setInputPestCategoryFilter: (el) => setInputPestCategoryFilter(el.dataset.arg),
   setPestCategoryFilter: (el) => setPestCategoryFilter(el.dataset.arg),
   updatePesticideRiceCategory: (el) => updatePesticideRiceCategory(el.dataset.arg, el.value),
-  switchResourceSubTab: (el) => switchResourceSubTab(el.dataset.arg)
+  switchResourceSubTab: (el) => switchResourceSubTab(el.dataset.arg),
+  loadMoreFuelLogs: () => loadMoreFuelLogs(),
+  loadMoreRepairLogs: () => loadMoreRepairLogs()
 });

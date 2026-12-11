@@ -175,6 +175,14 @@ button:active {
     padding-bottom: 5.5rem !important;
     overflow-x: hidden;
   }
+  nav button,
+  #tab-resource button[data-action="switchResourceSubTab"],
+  button[data-action="submitUnifiedWorkLog"],
+  button[data-action="addFuelLogRecord"],
+  button[data-action="addRepairLogRecord"],
+  button[data-action="addSeedlingOrder"] {
+    min-height: 44px;
+  }
   #toastBox {
     bottom: 5.25rem !important;
     left: 0.75rem !important;

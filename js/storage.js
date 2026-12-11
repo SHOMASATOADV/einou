@@ -5,7 +5,7 @@ const AppState = {
   fertilizers: {},
   pesticides: {},
   machines: {},
-  costSettings: { hourlyWageYen: 1500, ricePricePerTawaraYen: 18500, wasteRicePricePerKgYen: 50 },
+  costSettings: { hourlyWageYen: 1500, ricePricePerTawaraYen: 18500, wasteRicePricePerKgYen: 50, limitedRiceMaxIngredientCount: 10 },
   workLogs: [],
   workOrders: [],
   fuelLogs: [],
@@ -67,7 +67,9 @@ const UiState = {
   pestCategoryFilter: 'all',
   inputPestCategoryFilter: 'all',
   seedlingStatusFilter: 'ALL',
-  resourceSubTab: 'all'
+  resourceSubTab: 'all',
+  fuelLogLimit: 12,
+  repairLogLimit: 20
 };
 
 Object.keys(AppState).forEach((k) => {

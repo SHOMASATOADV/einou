@@ -12,7 +12,8 @@ const DEFAULT_STATE = {
   costSettings: {
     hourlyWageYen: 1500,
     ricePricePerTawaraYen: 18500,
-    wasteRicePricePerKgYen: 50
+    wasteRicePricePerKgYen: 50,
+    limitedRiceMaxIngredientCount: 10
   },
   workLogs: [],
   workOrders: [],

@@ -729,6 +729,8 @@ function doPost(e) {
     const payload = JSON.parse(e.postData.contents);
     const authErr = verifySyncToken_(payload && payload.token);
     if (authErr) return jsonResponse_({ status: 'error', message: authErr });
+    const rateErr = checkRateLimit_('doPost', 60);
+    if (rateErr) return jsonResponse_({ status: 'error', message: rateErr });
 
     if (payload.action === 'masters') {
       return doGet({ parameter: { token: payload.token, action: 'masters' } });
@@ -1210,6 +1212,20 @@ function verifySyncToken_(token) {
   if (!timingSafeEqual_(String(token || ''), expectedToken)) {
     return '同期用トークンが一致しません。アプリの設定画面のトークンを確認してください。';
   }
+  return '';
+}
+
+function checkRateLimit_(bucketKey, maxPerMinute) {
+  try {
+    const cache = CacheService.getScriptCache();
+    const minSlot = Math.floor(Date.now() / 60000);
+    const key = 'rl_' + bucketKey + '_' + minSlot;
+    const cur = Number(cache.get(key) || 0) + 1;
+    cache.put(key, String(cur), 70);
+    if (cur > (maxPerMinute || 60)) {
+      return '短時間にリクエストが集中しています。1分ほど待ってから再試行してください。';
+    }
+  } catch (e) {}
   return '';
 }
 

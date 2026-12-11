@@ -83,6 +83,25 @@ function evaluatePesticideSafety_(selectedFields, pestIds, workDateStr) {
     }
   });
 
+  // 4. 限定米（特別栽培米）の延べ化学合成農薬成分回数上限チェック（既定: 10成分回）
+  const maxLimitedIng = Number((typeof costSettings !== 'undefined' && costSettings?.limitedRiceMaxIngredientCount) || 10);
+  const validPestCount = pestIds.filter(pid => !!pesticides[pid]).length;
+  if (validPestCount > 0 && maxLimitedIng > 0) {
+    const overTotalFields = [];
+    selectedFields.forEach(f => {
+      if (!f || f.riceCategory !== 'limited') return;
+      const curTotal = Object.values(f.ingredientCount || {}).reduce((s, v) => s + (Number(v) || 0), 0);
+      if (curTotal + validPestCount > maxLimitedIng) {
+        overTotalFields.push(`${escapeHtml(f.name || f.id)}（現在${curTotal}回＋今回${validPestCount}回 ＞ 上限${maxLimitedIng}回）`);
+      }
+    });
+    if (overTotalFields.length > 0) {
+      categoryMessages.push(
+        `⛔ <strong>限定米 延べ成分回数上限アラート</strong>：特別栽培・限定米の延べ成分回数上限（<strong>${maxLimitedIng}回</strong>）を超過します［対象: ${overTotalFields.join('・')}］！`
+      );
+    }
+  }
+
   return {
     ok: overUseMessages.length === 0 && phiMessages.length === 0 && categoryMessages.length === 0,
     overUseMessages,
