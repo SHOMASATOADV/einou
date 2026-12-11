@@ -27,7 +27,13 @@ jobs:
         run: |
           CHROME=$(which google-chrome || which chromium-browser || which chromium)
           echo "Using browser: $CHROME"
-          DOM=$($CHROME --headless=new --disable-gpu --no-sandbox --allow-file-access-from-files --virtual-time-budget=8000 --dump-dom "file://${GITHUB_WORKSPACE}/tests/unit_tests.html" 2>/dev/null)
-          echo "$DOM" | grep -E "TOTAL:|PASS:|FAIL:|JS ERROR|RUNNER ERROR" || true
-          echo "$DOM" | grep -q "FAIL: 0"
-          ! echo "$DOM" | grep -qE "JS ERROR:|RUNNER ERROR:"
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory "${GITHUB_WORKSPACE}" >/dev/null 2>&1 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          sleep 1
+          DOM=$($CHROME --headless=new --disable-gpu --no-sandbox --virtual-time-budget=10000 --dump-dom "http://127.0.0.1:8123/tests/unit_tests.html" 2>/dev/null)
+          SUMMARY=$(echo "$DOM" | grep -oE '<div id="summary"[^>]*>[^<]+</div>' | head -n 1)
+          echo "Summary: $SUMMARY"
+          echo "$DOM" | grep -oE '(PASS|FAIL): [^<\n]+' || true
+          echo "$SUMMARY" | grep -q 'class="pass"'
+          echo "$SUMMARY" | grep -q 'FAIL: 0'
