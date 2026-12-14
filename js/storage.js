@@ -288,6 +288,8 @@ function validateAndSanitizeBackupPayload_(parsed) {
       unitPriceYen: Math.max(0, Number.isFinite(Number(l.unitPriceYen)) ? Number(l.unitPriceYen) : 0),
       costYen: Math.max(0, Number.isFinite(Number(l.costYen)) ? Number(l.costYen) : 0),
       hourAtFuel: Math.max(0, Number.isFinite(Number(l.hourAtFuel)) ? Number(l.hourAtFuel) : 0),
+      hourSynced: Boolean(l.hourSynced),
+      prevMachineHour: Number.isFinite(Number(l.prevMachineHour)) ? Math.max(0, Number(l.prevMachineHour)) : undefined,
       memo: String(l.memo || '')
     }));
   }
@@ -300,6 +302,8 @@ function validateAndSanitizeBackupPayload_(parsed) {
       machineId: String(l.machineId || ''),
       partName: String(l.partName || 'その他修理'),
       hourAtRepair: Math.max(0, Number.isFinite(Number(l.hourAtRepair)) ? Number(l.hourAtRepair) : 0),
+      hourSynced: Boolean(l.hourSynced),
+      prevMachineHour: Number.isFinite(Number(l.prevMachineHour)) ? Math.max(0, Number(l.prevMachineHour)) : undefined,
       costYen: Math.max(0, Number.isFinite(Number(l.costYen)) ? Number(l.costYen) : 0),
       vendor: String(l.vendor || ''),
       memo: String(l.memo || '')

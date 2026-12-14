@@ -1,4 +1,154 @@
 // Pure Domain Analytics: Machine Fuel, Wear Parts, Repair Spans, Pesticide Categories & Seedlings (js/domain/resourceAnalytics.js)
+function roundHour1_(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.round(n * 10) / 10;
+}
+
+/**
+ * 給油・修理時の実測アワーメーター値を機械マスタへ前方連動（currentHour を上回る場合のみ自動更新）する。
+ * 過去日の後追い入力などで現在アワーより小さい値が入力された場合は巻き戻さない。
+ */
+function applyMachineMeterReading_(machine, reportedHour, options = {}) {
+  if (!machine || typeof machine !== 'object') {
+    return { updated: false, prevHour: 0, nextHour: 0, delta: 0 };
+  }
+  const allowForwardSync = options.allowForwardSync !== false;
+  const prevHour = roundHour1_(machine.currentHour);
+  const nextCandidate = roundHour1_(reportedHour);
+  if (!allowForwardSync || nextCandidate <= prevHour) {
+    return { updated: false, prevHour, nextHour: prevHour, delta: 0 };
+  }
+  machine.currentHour = nextCandidate;
+  return {
+    updated: true,
+    prevHour,
+    nextHour: nextCandidate,
+    delta: roundHour1_(nextCandidate - prevHour)
+  };
+}
+
+/**
+ * 連動更新を行った燃料・修理記録を削除した際、現在アワーがその記録由来の値のままなら安全に復元する。
+ * 削除後に他の作業記録等でさらにアワーが進んでいる場合は上書きしない。
+ */
+function rollbackMachineMeterReading_(machine, deletedLog, remainingFuelLogs = [], remainingRepairLogs = []) {
+  if (!machine || !deletedLog || !deletedLog.hourSynced) {
+    return { rolledBack: false, prevHour: roundHour1_(machine?.currentHour), nextHour: roundHour1_(machine?.currentHour) };
+  }
+  const reported = roundHour1_(deletedLog.hourAtFuel ?? deletedLog.hourAtRepair);
+  const curHour = roundHour1_(machine.currentHour);
+  if (Math.abs(curHour - reported) > 0.05) {
+    return { rolledBack: false, prevHour: curHour, nextHour: curHour };
+  }
+  const machId = machine.id || deletedLog.machineId;
+  const basePrev = roundHour1_(deletedLog.prevMachineHour);
+  let maxRemaining = basePrev;
+  (remainingFuelLogs || []).forEach(l => {
+    if (l && l.machineId === machId && Number.isFinite(Number(l.hourAtFuel))) {
+      maxRemaining = Math.max(maxRemaining, roundHour1_(l.hourAtFuel));
+    }
+  });
+  (remainingRepairLogs || []).forEach(l => {
+    if (l && l.machineId === machId && Number.isFinite(Number(l.hourAtRepair))) {
+      maxRemaining = Math.max(maxRemaining, roundHour1_(l.hourAtRepair));
+    }
+  });
+  const targetHour = Math.min(curHour, maxRemaining);
+  machine.currentHour = targetHour;
+  return {
+    rolledBack: targetHour !== curHour,
+    prevHour: curHour,
+    nextHour: targetHour
+  };
+}
+
+/**
+ * 消耗部品の最終交換アワー・日付を修理履歴から一貫して再同期する（追加・削除両対応）。
+ */
+function reconcileMachinePartsFromRepairLogs_(machine, repairLogsList = [], partNameFilter = '') {
+  if (!machine || !Array.isArray(machine.parts) || machine.parts.length === 0) return;
+  const machId = machine.id;
+  const machLogs = (repairLogsList || []).filter(l => l && l.machineId === machId);
+  machine.parts.forEach(part => {
+    if (!part || !part.name) return;
+    const isMatchedName = (name) => name === part.name || name.includes(part.name) || part.name.includes(name);
+    if (partNameFilter && !isMatchedName(partNameFilter)) return;
+    const matchedLogs = machLogs.filter(l => l.partName && isMatchedName(String(l.partName)));
+    if (matchedLogs.length === 0) {
+      if (partNameFilter) {
+        part.lastChangedH = roundHour1_(part.initialChangedH ?? 0);
+        part.lastChangedDate = '';
+      }
+      return;
+    }
+    matchedLogs.sort((a, b) => {
+      const hDiff = roundHour1_(b.hourAtRepair) - roundHour1_(a.hourAtRepair);
+      if (hDiff !== 0) return hDiff;
+      return String(b.date || '').localeCompare(String(a.date || ''));
+    });
+    const latest = matchedLogs[0];
+    part.lastChangedH = roundHour1_(latest.hourAtRepair);
+    part.lastChangedDate = latest.date || '';
+  });
+}
+
+/**
+ * 機材IDごとに燃料・修理ログを1パスでグルーピングし、カード描画時の O(M*(F+R)) を O(M+F+R) に抑える。
+ */
+function buildMachineLogIndex_(fuelLogsList = [], repairLogsList = []) {
+  const fuelByMach = new Map();
+  const repairByMach = new Map();
+  (fuelLogsList || []).forEach(l => {
+    if (!l || !l.machineId) return;
+    if (!fuelByMach.has(l.machineId)) fuelByMach.set(l.machineId, []);
+    fuelByMach.get(l.machineId).push(l);
+  });
+  (repairLogsList || []).forEach(l => {
+    if (!l || !l.machineId) return;
+    if (!repairByMach.has(l.machineId)) repairByMach.set(l.machineId, []);
+    repairByMach.get(l.machineId).push(l);
+  });
+  return { fuelByMach, repairByMach };
+}
+
+/**
+ * 修理履歴を日付昇順で走査し、同一機材×同一部位の前回からの経過日数・経過アワーを付与して降順返却する。
+ */
+function enrichRepairLogsWithIntervals_(logs = [], filterMachId = 'ALL') {
+  const filteredLogs = (logs || [])
+    .filter(l => l && (filterMachId === 'ALL' || l.machineId === filterMachId))
+    .sort((a, b) => {
+      const dCmp = String(a.date || '').localeCompare(String(b.date || ''));
+      if (dCmp !== 0) return dCmp;
+      return roundHour1_(a.hourAtRepair) - roundHour1_(b.hourAtRepair);
+    });
+
+  const parseMs = (d) => (typeof parseLocalDateMs_ === 'function' ? parseLocalDateMs_(d) : new Date(String(d || '').replace(/\//g, '-')).getTime());
+  const prevByKey = {};
+  return filteredLogs.map(l => {
+    const key = `${l.machineId}__${l.partName || ''}`;
+    const prev = prevByKey[key];
+    let intervalBadge = '';
+    if (prev) {
+      const m1 = parseMs(prev.date);
+      const m2 = parseMs(l.date);
+      const dDiff = (!isNaN(m1) && !isNaN(m2) && m2 >= m1) ? Math.round((m2 - m1) / 86400000) : null;
+      const h1 = Number(prev.hourAtRepair);
+      const h2 = Number(l.hourAtRepair);
+      const hDiff = (Number.isFinite(h1) && Number.isFinite(h2) && h2 > h1)
+        ? roundHour1_(h2 - h1)
+        : null;
+      const parts = [];
+      if (dDiff !== null) parts.push(`${dDiff}日ぶり`);
+      if (hDiff !== null) parts.push(`+${hDiff}h`);
+      if (parts.length > 0) intervalBadge = `前回から ${parts.join(' / ')}`;
+    }
+    prevByKey[key] = l;
+    return { ...l, intervalBadge };
+  }).reverse();
+}
+
 function getDefaultFuelTypeForMachine_(m) {
   const cat = String(m?.cat || '');
   const name = String(m?.name || '');
