@@ -438,7 +438,7 @@ function refreshA4ReportSheet() {
   // A4タイトル＆ヘッダブロック
   repSheet.getRange('A1').setValue('令和8年度 水稲 生産履歴記帳簿（JA提出用：施肥台帳・防除履歴簿）').setFontSize(14).setFontWeight('bold');
   repSheet.getRange('A2').setValue(
-    `生産者名：株式会社セーブモデル農園　／　対象品種：${selectedCrop}　／　対象範囲：${selectedGroup}（${targetFields.length}筆・計${targetTotalAreaA}a）　／　出力日：` +
+    `生産者名：株式会社Advantierモデル農園　／　対象品種：${selectedCrop}　／　対象範囲：${selectedGroup}（${targetFields.length}筆・計${targetTotalAreaA}a）　／　出力日：` +
     Utilities.formatDate(new Date(), 'JST', 'yyyy/MM/dd')
   );
 
