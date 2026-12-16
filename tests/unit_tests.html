@@ -972,6 +972,15 @@
         assertEqual(wd.value, '2026-08-20', 'calendar click sets ISO value');
         assertEqual(disp.value, '2026/08/20', 'calendar click updates display to yyyy/mm/dd');
 
+        // 6. 詳細天気＆最低/最高/平均気温の自動平均計算・整形の検証
+        doc.getElementById('workWeatherDetailInput').value = '朝は霧、昼から晴れ';
+        doc.getElementById('workTempMinInput').value = '18';
+        doc.getElementById('workTempMaxInput').value = '29';
+        w.syncAvgTempFromMinMax();
+        assertEqual(doc.getElementById('workTempInput').value, '23.5', 'avg temp auto-calculated from min/max');
+        const wSum = w.formatWeatherSummary_({ weather: '☀️ 晴れ', weatherDetail: '朝は霧、昼から晴れ', tempMinC: 18, tempMaxC: 29, tempC: 23.5 });
+        assert(wSum.includes('朝は霧、昼から晴れ') && wSum.includes('最低18℃') && wSum.includes('最高29℃') && wSum.includes('平均23.5℃'), 'formatWeatherSummary_ includes detail and min/max/avg temps');
+
         // 6. enrichRepairLogsWithIntervals_ の単体検証
         const enriched = w.enrichRepairLogsWithIntervals_([
           { id: 'R1', date: '2026/05/01', machineId: 'M1', partName: 'Vベルト', hourAtRepair: 50 },

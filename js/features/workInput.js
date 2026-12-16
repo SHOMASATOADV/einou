@@ -471,6 +471,20 @@ function selectWorkCat(cat) {
   recalculatePreview();
 }
 
+function syncAvgTempFromMinMax() {
+  const minRaw = document.getElementById('workTempMinInput')?.value;
+  const maxRaw = document.getElementById('workTempMaxInput')?.value;
+  const avgEl = document.getElementById('workTempInput');
+  if (avgEl && minRaw !== '' && maxRaw !== '' && minRaw !== undefined && maxRaw !== undefined) {
+    const minV = Number(minRaw);
+    const maxV = Number(maxRaw);
+    if (Number.isFinite(minV) && Number.isFinite(maxV)) {
+      avgEl.value = String(Math.round(((minV + maxV) / 2) * 10) / 10);
+    }
+  }
+  recalculatePreview();
+}
+
 function toggleWeatherDetailPanel(forceOpen) {
   const panel = document.getElementById('weatherDetailPanel');
   const btn = document.getElementById('weatherDetailToggleBtn');
@@ -683,7 +697,10 @@ function recalculatePreview() {
 
   const weatherInfo = {
     weatherVal: document.getElementById('workWeatherSelect')?.value || '☀️ 晴れ',
-    tempVal: document.getElementById('workTempInput')?.value || '25',
+    weatherDetailVal: (document.getElementById('workWeatherDetailInput')?.value || '').trim(),
+    tempMinVal: document.getElementById('workTempMinInput')?.value ?? '',
+    tempMaxVal: document.getElementById('workTempMaxInput')?.value ?? '',
+    tempVal: document.getElementById('workTempInput')?.value ?? '',
     rainfallVal: Math.max(0, Number(document.getElementById('workRainfallInput')?.value) || 0),
     windDirVal: document.getElementById('workWindDirSelect')?.value || '静穏',
     windSpeedVal: Math.max(0, Number(document.getElementById('workWindSpeedInput')?.value) || 0)
@@ -732,6 +749,9 @@ function recalculatePreview() {
   const memoPreview = memoVal ? ` ／ 📔メモ: ${memoVal}` : '';
   const weatherSummary = formatWeatherSummary_({
     weather: weatherInfo.weatherVal,
+    weatherDetail: weatherInfo.weatherDetailVal,
+    tempMinC: weatherInfo.tempMinVal,
+    tempMaxC: weatherInfo.tempMaxVal,
     tempC: weatherInfo.tempVal,
     rainfallMm: weatherInfo.rainfallVal,
     windDir: weatherInfo.windDirVal,

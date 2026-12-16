@@ -85,8 +85,17 @@ function editWorkLog(logId) {
   if (document.getElementById('workWeatherSelect')) {
     document.getElementById('workWeatherSelect').value = log.weather || '☀️ 晴れ';
   }
+  if (document.getElementById('workWeatherDetailInput')) {
+    document.getElementById('workWeatherDetailInput').value = log.weatherDetail || '';
+  }
+  if (document.getElementById('workTempMinInput')) {
+    document.getElementById('workTempMinInput').value = (log.tempMinC !== undefined && log.tempMinC !== null) ? log.tempMinC : '';
+  }
+  if (document.getElementById('workTempMaxInput')) {
+    document.getElementById('workTempMaxInput').value = (log.tempMaxC !== undefined && log.tempMaxC !== null) ? log.tempMaxC : '';
+  }
   if (document.getElementById('workTempInput')) {
-    document.getElementById('workTempInput').value = log.tempC !== undefined ? log.tempC : 25;
+    document.getElementById('workTempInput').value = (log.tempC !== undefined && log.tempC !== null) ? log.tempC : '';
   }
   if (document.getElementById('workRainfallInput')) {
     document.getElementById('workRainfallInput').value = log.rainfallMm !== undefined ? log.rainfallMm : 0;
@@ -180,7 +189,10 @@ function collectBaseWorkLog_(selectedFields, totalArea, editingBackup) {
     cat: currentWorkCat,
     worker: workerName,
     weather: document.getElementById('workWeatherSelect')?.value || '☀️ 晴れ',
-    tempC: Number(document.getElementById('workTempInput')?.value || 25),
+    weatherDetail: (document.getElementById('workWeatherDetailInput')?.value || '').trim(),
+    tempMinC: (document.getElementById('workTempMinInput')?.value ?? '').trim() !== '' ? Number(document.getElementById('workTempMinInput').value) : null,
+    tempMaxC: (document.getElementById('workTempMaxInput')?.value ?? '').trim() !== '' ? Number(document.getElementById('workTempMaxInput').value) : null,
+    tempC: (document.getElementById('workTempInput')?.value ?? '').trim() !== '' ? Number(document.getElementById('workTempInput').value) : null,
     rainfallMm: Math.max(0, Number(document.getElementById('workRainfallInput')?.value) || 0),
     windDir: document.getElementById('workWindDirSelect')?.value || '静穏',
     windSpeedMs: Math.max(0, Number(document.getElementById('workWindSpeedInput')?.value) || 0),
@@ -421,7 +433,7 @@ function renderDiaryTimeline() {
     if (catFilter !== 'ALL' && l.cat !== catFilter) return false;
     if (!q) return true;
     const fNames = (l.fieldIds || []).map(id => fieldMap.get(id)?.name || id).join(' ');
-    const hay = `${l.date} ${l.cat} ${l.worker} ${l.weather || ''} ${l.memo || ''} ${l.materialSummary || ''} ${l.machineName || ''} ${fNames}`.toLowerCase();
+    const hay = `${l.date} ${l.cat} ${l.worker} ${l.weather || ''} ${l.weatherDetail || ''} ${l.memo || ''} ${l.materialSummary || ''} ${l.machineName || ''} ${fNames}`.toLowerCase();
     return hay.includes(q);
   });
 

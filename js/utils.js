@@ -249,9 +249,21 @@ function formatTasteSummary_(obj) {
  */
 function formatWeatherSummary_(log) {
   if (!log) return '☀️ 晴れ';
-  const base = log.weather || '☀️ 晴れ';
+  const detail = String(log.weatherDetail || '').trim();
+  const base = (log.weather || '☀️ 晴れ') + (detail ? `［${detail}］` : '');
   const parts = [];
-  if (log.tempC !== undefined && log.tempC !== '') parts.push(`${log.tempC}℃`);
+  const hasMin = log.tempMinC !== undefined && log.tempMinC !== null && String(log.tempMinC).trim() !== '';
+  const hasMax = log.tempMaxC !== undefined && log.tempMaxC !== null && String(log.tempMaxC).trim() !== '';
+  const hasAvg = log.tempC !== undefined && log.tempC !== null && String(log.tempC).trim() !== '';
+  if (hasMin || hasMax) {
+    const tBits = [];
+    if (hasMin) tBits.push(`最低${log.tempMinC}℃`);
+    if (hasMax) tBits.push(`最高${log.tempMaxC}℃`);
+    if (hasAvg) tBits.push(`平均${log.tempC}℃`);
+    parts.push(tBits.join('/'));
+  } else if (hasAvg) {
+    parts.push(`平均${log.tempC}℃`);
+  }
   if (log.rainfallMm !== undefined && Number(log.rainfallMm) > 0) parts.push(`降水${log.rainfallMm}mm`);
   if (log.windDir || (log.windSpeedMs !== undefined && log.windSpeedMs !== '')) {
     const dir = log.windDir && log.windDir !== '静穏' ? `${log.windDir} ` : '';

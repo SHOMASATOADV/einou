@@ -179,6 +179,7 @@ registerActionHandlers({
   selectPestSubType: (el) => selectPestSubType(el.dataset.arg),
   selectHerbSubType: (el) => selectHerbSubType(el.dataset.arg),
   toggleWeatherDetailPanel: () => toggleWeatherDetailPanel(),
+  syncAvgTempFromMinMax: () => syncAvgTempFromMinMax(),
   adjustDuration: (el) => adjustDuration(Number(el.dataset.arg)),
   adjustBags: (el) => adjustBags(Number(el.dataset.arg)),
   adjustHarvestBags: (el) => adjustHarvestBags(Number(el.dataset.arg)),
@@ -268,7 +269,7 @@ function setupDelegatedEvents_() {
   });
 
   const debouncedInputMap = {};
-  const DEBOUNCED_INPUT_ACTIONS = new Set(['renderDiaryTimeline', 'parseAndPreviewMigrationText', 'recalculatePreview']);
+  const DEBOUNCED_INPUT_ACTIONS = new Set(['renderDiaryTimeline', 'parseAndPreviewMigrationText', 'recalculatePreview', 'syncAvgTempFromMinMax']);
   document.addEventListener('input', (ev) => {
     const el = ev.target.closest('[data-input]');
     if (!el) return;
