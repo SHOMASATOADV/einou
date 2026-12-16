@@ -39,35 +39,36 @@ function getFieldHeatmapStyle_(f) {
   return { color, label };
 }
 
-// F08以降の新規圃場・GeoJSONインポート圃場をSVGマップ下段右エリアへ動的配置・ポリゴン描画
+// 全登録圃場・GeoJSONインポート圃場をSVG進捗ボード全面へ動的レイアウト・ポリゴン描画
 function renderDynamicGisPolygons_() {
   const dynGroup = document.getElementById('gisDynamicPolygonGroup');
   if (!dynGroup) return;
 
-  const staticIds = new Set(['F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F07']);
-  const dynamicFields = fieldsData.filter(f => !staticIds.has(f.id));
-  if (dynamicFields.length === 0) {
-    dynGroup.innerHTML = '';
+  if (!Array.isArray(fieldsData) || fieldsData.length === 0) {
+    dynGroup.innerHTML = `
+      <text x="380" y="198" text-anchor="middle" fill="#a7f3d0" font-size="16" font-weight="bold">🌾 登録済みの圃場はまだありません</text>
+      <text x="380" y="226" text-anchor="middle" fill="#cbd5e1" font-size="12">「🛰️ 航空写真マップ」で田んぼを囲んで追加するか、タブ5から圃場を登録してください</text>
+    `;
     return;
   }
 
-  const cols = Math.min(3, Math.max(2, Math.ceil(Math.sqrt(dynamicFields.length))));
-  const boxX0 = 310, boxY0 = 265, boxW = 435, boxH = 160;
+  const cols = Math.min(4, Math.max(1, Math.ceil(Math.sqrt(fieldsData.length))));
+  const boxX0 = 24, boxY0 = 42, boxW = 712, boxH = 382;
   const cellW = Math.floor(boxW / cols);
-  const rows = Math.ceil(dynamicFields.length / cols);
-  const cellH = Math.min(68, Math.floor(boxH / Math.max(1, rows)));
+  const rows = Math.ceil(fieldsData.length / cols);
+  const cellH = Math.min(110, Math.floor(boxH / Math.max(1, rows)));
 
   const svgItems = [
-    `<text x="${boxX0}" y="${boxY0 - 8}" fill="#a7f3d0" font-size="11" font-weight="bold">🆕 追加・GeoJSON移行圃場エリア（${dynamicFields.length}筆）</text>`
+    `<text x="${boxX0}" y="26" fill="#a7f3d0" font-size="13" font-weight="bold">🗺️ 登録圃場 進捗ブロック図（計 ${fieldsData.length} 筆）</text>`
   ];
 
-  dynamicFields.forEach((f, idx) => {
+  fieldsData.forEach((f, idx) => {
     const col = idx % cols;
     const row = Math.floor(idx / cols);
-    const x = boxX0 + col * cellW + 4;
-    const y = boxY0 + row * cellH + 4;
-    const w = cellW - 10;
-    const h = cellH - 8;
+    const x = boxX0 + col * cellW + 6;
+    const y = boxY0 + row * cellH + 6;
+    const w = cellW - 12;
+    const h = cellH - 12;
     const cx = Math.round(x + w / 2);
     const cy = Math.round(y + h / 2);
 
@@ -81,21 +82,21 @@ function renderDynamicGisPolygons_() {
       const spanLng = Math.max(1e-6, maxLng - minLng);
       const spanLat = Math.max(1e-6, maxLat - minLat);
       pointsStr = f.polygonCoords.map(p => {
-        const px = Math.round(x + 6 + ((Number(p[0]) - minLng) / spanLng) * (w - 12));
-        const py = Math.round(y + h - 6 - ((Number(p[1]) - minLat) / spanLat) * (h - 12));
+        const px = Math.round(x + 8 + ((Number(p[0]) - minLng) / spanLng) * (w - 16));
+        const py = Math.round(y + h - 8 - ((Number(p[1]) - minLat) / spanLat) * (h - 16));
         return `${px},${py}`;
       }).join(' ');
     }
 
     const { color, label } = getFieldHeatmapStyle_(f);
     const selCls = f.id === currentInspectedFieldId ? ' field-selected' : '';
-    const shortName = f.name.length > 10 ? f.name.slice(0, 10) + '…' : f.name;
+    const shortName = f.name.length > 12 ? f.name.slice(0, 12) + '…' : f.name;
 
     svgItems.push(`
       <g data-action="inspectField" data-arg="${escapeHtml(f.id)}" class="field-polygon" id="poly-${escapeHtml(f.id)}">
-        <polygon points="${pointsStr}" fill="${color}" fill-opacity="0.8" stroke="#ffffff" stroke-width="2" class="${selCls.trim()}"/>
-        <text x="${cx}" y="${cy - 3}" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="bold">${escapeHtml(shortName)} (${escapeHtml(f.area)}a)</text>
-        <text x="${cx}" y="${cy + 12}" text-anchor="middle" fill="#f1f5f9" font-size="10" id="polyStatus-${escapeHtml(f.id)}">${escapeHtml(label)}</text>
+        <polygon points="${pointsStr}" fill="${color}" fill-opacity="0.82" stroke="#ffffff" stroke-width="2" class="${selCls.trim()}"/>
+        <text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="bold">${escapeHtml(shortName)} (${escapeHtml(f.area)}a)</text>
+        <text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="#f1f5f9" font-size="11" id="polyStatus-${escapeHtml(f.id)}">${escapeHtml(label)}</text>
       </g>
     `);
   });

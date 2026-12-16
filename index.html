@@ -175,8 +175,8 @@
             </div>
             <div class="flex items-center gap-1.5 flex-wrap">
               <button type="button" data-action="toggleMapDrawMode" id="btnToggleMapDraw" class="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold transition">✏️ 新規区画を囲んで追加</button>
-              <button type="button" data-action="panGoogleMapToGroup" data-arg="input" data-arg2="gps" class="px-2 py-1 rounded bg-stone-800 hover:bg-stone-700 text-emerald-300 font-semibold">📍 本場エリア</button>
-              <button type="button" data-action="panGoogleMapToGroup" data-arg="input" data-arg2="yama" class="px-2 py-1 rounded bg-stone-800 hover:bg-stone-700 text-amber-300 font-semibold">⛰️ 上山田飛び地</button>
+              <button type="button" data-action="panGoogleMapToGroup" data-arg="input" data-arg2="gps" class="px-2 py-1 rounded bg-stone-800 hover:bg-stone-700 text-emerald-300 font-semibold">📍 平場エリア</button>
+              <button type="button" data-action="panGoogleMapToGroup" data-arg="input" data-arg2="yama" class="px-2 py-1 rounded bg-stone-800 hover:bg-stone-700 text-amber-300 font-semibold">⛰️ 山間エリア</button>
               <button type="button" data-action="openSelectedFieldsInGoogleMaps" class="px-2 py-1 rounded bg-sky-600 hover:bg-sky-700 text-white font-bold">↗ Googleマップ経路</button>
             </div>
           </div>
@@ -663,8 +663,8 @@
         </div>
         <div class="flex items-center gap-1.5 text-xs">
           <button type="button" data-action="openPhotoGpsModal" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold hover:bg-indigo-700 transition">📷 写真GPS取込</button>
-          <button type="button" data-action="panGoogleMapToGroup" data-arg="gis" data-arg2="gps" class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] font-semibold hover:opacity-80">📍 本場エリア</button>
-          <button type="button" data-action="panGoogleMapToGroup" data-arg="gis" data-arg2="yama" class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] font-semibold hover:opacity-80">⛰️ 上山田飛び地</button>
+          <button type="button" data-action="panGoogleMapToGroup" data-arg="gis" data-arg2="gps" class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] font-semibold hover:opacity-80">📍 平場エリア</button>
+          <button type="button" data-action="panGoogleMapToGroup" data-arg="gis" data-arg2="yama" class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] font-semibold hover:opacity-80">⛰️ 山間エリア</button>
         </div>
       </div>
 
@@ -680,49 +680,8 @@
       <div id="gisSvgMapWrap" class="relative rounded-2xl overflow-hidden border border-[var(--border)] bg-stone-900">
         <svg viewBox="0 0 760 440" class="w-full h-auto block select-none">
           <rect width="760" height="440" fill="#1e2923"/>
-          <path d="M 430 0 L 760 0 L 760 250 L 490 210 Z" fill="#142018"/>
-          <path d="M 0 265 Q 280 250, 460 280 T 760 310" stroke="#0284c7" stroke-width="14" fill="none" opacity="0.7"/>
-          <path d="M 30 0 L 30 440 M 0 145 L 450 145 M 460 0 L 460 440" stroke="#57534e" stroke-width="8" fill="none"/>
-          <text x="45" y="28" fill="#a7f3d0" font-size="13" font-weight="bold">📍 本場平場団地（GPS現在地エリア）</text>
-          <text x="480" y="28" fill="#fde68a" font-size="13" font-weight="bold">⛰️ 中山間・上山田飛び地エリア（電波微弱圏）</text>
-
           <g id="gisPolygonGroup">
-            <g data-action="inspectField" data-arg="F01" class="field-polygon" id="poly-F01">
-              <polygon points="50,45 175,45 175,130 50,130" fill="#10b981" fill-opacity="0.75" stroke="#ffffff" stroke-width="2"/>
-              <text x="112" y="80" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="bold">① 本場1号 (30a)</text>
-              <text x="112" y="100" text-anchor="middle" fill="#ecfdf5" font-size="12" id="polyStatus-F01">コシヒカリ</text>
-            </g>
-            <g data-action="inspectField" data-arg="F02" class="field-polygon" id="poly-F02">
-              <polygon points="190,45 295,45 295,130 190,130" fill="#10b981" fill-opacity="0.75" stroke="#ffffff" stroke-width="2"/>
-              <text x="242" y="80" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="bold">② 本場2号 (20a)</text>
-              <text x="242" y="100" text-anchor="middle" fill="#ecfdf5" font-size="12" id="polyStatus-F02">コシヒカリ</text>
-            </g>
-            <g data-action="inspectField" data-arg="F03" class="field-polygon" id="poly-F03">
-              <polygon points="50,160 295,160 295,245 50,245" fill="#10b981" fill-opacity="0.75" stroke="#ffffff" stroke-width="2"/>
-              <text x="172" y="198" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">③ 本場3号・大町 (50a)</text>
-              <text x="172" y="218" text-anchor="middle" fill="#ecfdf5" font-size="12" id="polyStatus-F03">コシヒカリ</text>
-            </g>
-            <g data-action="inspectField" data-arg="F04" class="field-polygon" id="poly-F04">
-              <polygon points="50,300 240,300 260,405 50,405" fill="#f59e0b" fill-opacity="0.75" stroke="#ffffff" stroke-width="2"/>
-              <text x="150" y="348" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="bold">④ 川向4号 (35a)</text>
-              <text x="150" y="368" text-anchor="middle" fill="#fef3c7" font-size="12" id="polyStatus-F04">つきあかり</text>
-            </g>
-            <g data-action="inspectField" data-arg="F05" class="field-polygon" id="poly-F05">
-              <polygon points="490,50 615,45 605,120 485,115" fill="#64748b" fill-opacity="0.8" stroke="#ffffff" stroke-width="2"/>
-              <text x="550" y="80" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="bold">⑤ 上山田A (15a)</text>
-              <text x="550" y="98" text-anchor="middle" fill="#f1f5f9" font-size="12" id="polyStatus-F05">未着手</text>
-            </g>
-            <g data-action="inspectField" data-arg="F06" class="field-polygon" id="poly-F06">
-              <polygon points="630,55 735,65 725,140 620,130" fill="#64748b" fill-opacity="0.8" stroke="#ffffff" stroke-width="2"/>
-              <text x="677" y="95" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="bold">⑥ 上山田B (18a)</text>
-              <text x="677" y="113" text-anchor="middle" fill="#f1f5f9" font-size="12" id="polyStatus-F06">未着手</text>
-            </g>
-            <g data-action="inspectField" data-arg="F07" class="field-polygon" id="poly-F07">
-              <polygon points="500,150 695,160 685,235 495,225" fill="#f59e0b" fill-opacity="0.75" stroke="#ffffff" stroke-width="2"/>
-              <text x="595" y="190" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="bold">⑦ 上山田棚田C (22a)</text>
-              <text x="595" y="210" text-anchor="middle" fill="#fef3c7" font-size="12" id="polyStatus-F07">草刈り済</text>
-            </g>
-            <!-- 新規追加圃場・GeoJSON筆ポリゴンの動的SVG描画レイヤー -->
+            <!-- 登録済み圃場・GeoJSON筆ポリゴンの動的SVG描画レイヤー -->
             <g id="gisDynamicPolygonGroup"></g>
           </g>
         </svg>
@@ -746,7 +705,7 @@
       <div class="flex items-center justify-between flex-wrap gap-2 pb-3 mb-4 border-b border-[var(--border)]">
         <div>
           <span class="text-xs font-bold text-emerald-600">FIELD KARTE</span>
-          <h3 class="text-lg font-bold text-[var(--foreground)]" id="karteTitle">① 本場1号</h3>
+          <h3 class="text-lg font-bold text-[var(--foreground)]" id="karteTitle">圃場未選択</h3>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
           <select id="karteRiceCategorySelect" data-change="updateFieldRiceCategory" title="この圃場の栽培区分（限定米にすると一般米専用農薬を自動ブロック）" class="px-2 py-1.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
@@ -1162,7 +1121,7 @@
           </div>
           <div class="text-right text-xs text-slate-700 space-y-0.5">
             <div><span class="font-bold">生産者名：</span>株式会社Advantierモデル農園（代表：佐藤 健一）</div>
-            <div><span class="font-bold">対象品種：</span><span id="jaHeaderCropLabel">コシヒカリ (BL)</span> ／ <span class="font-bold">対象圃場・面積：</span><span id="jaHeaderAreaLabel">本場・上山田団地</span></div>
+            <div><span class="font-bold">対象品種：</span><span id="jaHeaderCropLabel">-</span> ／ <span class="font-bold">対象圃場・面積：</span><span id="jaHeaderAreaLabel">未登録</span></div>
             <div><span class="font-bold">出力日時：</span><span id="jaHeaderDateLabel">-</span>（現場スマホ入力データより自動按分・集計）</div>
           </div>
         </div>
