@@ -195,6 +195,168 @@ button:active {
   -webkit-overflow-scrolling: touch;
 }
 
+/* ==========================================================================
+ * 日本式 Datepicker (yyyy/mm/dd) 専用スタイル（Tailwind静的ビルド非依存）
+ * ========================================================================== */
+.jp-datepicker-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 136px;
+}
+
+.jp-datepicker-wrap.jp-dp-full {
+  width: 100%;
+}
+
+.jp-datepicker-input {
+  width: 100%;
+  min-width: 136px;
+  padding-right: 2rem !important;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.jp-datepicker-btn {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none !important;
+  padding: 0.2rem;
+  line-height: 1;
+  font-size: 0.85rem;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.jp-datepicker-btn:hover {
+  opacity: 1;
+}
+
+#jpDatePickerPopup {
+  position: fixed;
+  z-index: 9999;
+  width: 284px;
+  padding: 0.75rem;
+  border-radius: 1rem;
+  border: 2px solid rgba(16, 185, 129, 0.55);
+  background-color: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 20px 35px -5px rgba(0, 0, 0, 0.28), 0 8px 14px -6px rgba(0, 0, 0, 0.18);
+  font-size: 0.75rem;
+  user-select: none;
+}
+
+.jp-dp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.jp-dp-title {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--foreground);
+}
+
+.jp-dp-nav-btn {
+  padding: 0.25rem 0.65rem;
+  border-radius: 0.5rem;
+  background-color: var(--secondary);
+  color: var(--secondary-foreground);
+  border: 1px solid var(--border);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.jp-dp-nav-btn:hover {
+  opacity: 0.85;
+}
+
+.jp-dp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+  text-align: center;
+}
+
+.jp-dp-dow {
+  padding: 0.25rem 0;
+  font-weight: 700;
+  font-size: 0.7rem;
+  color: var(--muted-foreground);
+}
+
+.jp-dp-dow.is-sun,
+.jp-dp-day.is-sun {
+  color: #ef4444;
+}
+
+.jp-dp-dow.is-sat,
+.jp-dp-day.is-sat {
+  color: #0284c7;
+}
+
+.jp-dp-day {
+  padding: 0.35rem 0;
+  border-radius: 0.5rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--foreground);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.jp-dp-day:hover {
+  background-color: var(--secondary);
+}
+
+.jp-dp-day.is-today {
+  border: 2px solid #10b981;
+  font-weight: 700;
+}
+
+.jp-dp-day.is-selected {
+  background-color: #059669 !important;
+  color: #ffffff !important;
+  border-color: #059669;
+  font-weight: 700;
+}
+
+.jp-dp-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.6rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.jp-dp-today-btn {
+  padding: 0.3rem 0.65rem;
+  border-radius: 0.5rem;
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #047857;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.jp-dp-close-btn {
+  padding: 0.3rem 0.65rem;
+  border-radius: 0.5rem;
+  background-color: var(--secondary);
+  color: var(--secondary-foreground);
+  border: 1px solid var(--border);
+  font-weight: 700;
+  cursor: pointer;
+}
+
 @media (max-width: 767px) {
   body {
     padding-bottom: 5.5rem !important;

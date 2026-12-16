@@ -35,7 +35,7 @@
     if (popupEl && document.body.contains(popupEl)) return popupEl;
     popupEl = document.createElement('div');
     popupEl.id = 'jpDatePickerPopup';
-    popupEl.className = 'hidden no-print fixed z-[9999] w-72 rounded-2xl border-2 border-emerald-500/50 bg-[var(--card)] text-[var(--foreground)] shadow-2xl p-3 text-xs select-none';
+    popupEl.className = 'hidden no-print';
     document.body.appendChild(popupEl);
 
     document.addEventListener('mousedown', (ev) => {
@@ -80,11 +80,11 @@
     pop.innerHTML = '';
 
     const header = document.createElement('div');
-    header.className = 'flex items-center justify-between mb-2 pb-2 border-b border-[var(--border)]';
+    header.className = 'jp-dp-header';
 
     const prevBtn = document.createElement('button');
     prevBtn.type = 'button';
-    prevBtn.className = 'px-2.5 py-1 rounded-lg bg-[var(--secondary)] hover:opacity-80 font-bold';
+    prevBtn.className = 'jp-dp-nav-btn';
     prevBtn.textContent = '◀';
     prevBtn.addEventListener('click', () => {
       if (!activeState) return;
@@ -94,12 +94,12 @@
     });
 
     const title = document.createElement('div');
-    title.className = 'font-bold text-sm text-[var(--foreground)]';
+    title.className = 'jp-dp-title';
     title.textContent = `${viewYear}年 ${viewMonth + 1}月`;
 
     const nextBtn = document.createElement('button');
     nextBtn.type = 'button';
-    nextBtn.className = 'px-2.5 py-1 rounded-lg bg-[var(--secondary)] hover:opacity-80 font-bold';
+    nextBtn.className = 'jp-dp-nav-btn';
     nextBtn.textContent = '▶';
     nextBtn.addEventListener('click', () => {
       if (!activeState) return;
@@ -114,11 +114,11 @@
     pop.appendChild(header);
 
     const grid = document.createElement('div');
-    grid.className = 'grid grid-cols-7 gap-1 text-center';
+    grid.className = 'jp-dp-grid';
 
     weekdays.forEach((w, idx) => {
       const cell = document.createElement('div');
-      cell.className = 'py-1 font-bold text-[11px] ' + (idx === 0 ? 'text-red-500' : (idx === 6 ? 'text-sky-600' : 'text-[var(--muted-foreground)]'));
+      cell.className = 'jp-dp-dow' + (idx === 0 ? ' is-sun' : (idx === 6 ? ' is-sat' : ''));
       cell.textContent = w;
       grid.appendChild(cell);
     });
@@ -135,31 +135,29 @@
       btn.type = 'button';
       btn.textContent = String(day);
       btn.dataset.iso = iso;
-      if (iso === selectedIso) {
-        btn.className = 'py-1.5 rounded-lg bg-emerald-600 text-white font-bold shadow-sm';
-      } else if (iso === todayIso) {
-        btn.className = 'py-1.5 rounded-lg border-2 border-emerald-500 font-bold hover:bg-emerald-500/15';
-      } else {
-        const colorCls = dow === 0 ? 'text-red-500' : (dow === 6 ? 'text-sky-600' : 'text-[var(--foreground)]');
-        btn.className = `py-1.5 rounded-lg font-semibold hover:bg-[var(--secondary)] ${colorCls}`;
-      }
+      const clsList = ['jp-dp-day'];
+      if (dow === 0) clsList.push('is-sun');
+      else if (dow === 6) clsList.push('is-sat');
+      if (iso === todayIso) clsList.push('is-today');
+      if (iso === selectedIso) clsList.push('is-selected');
+      btn.className = clsList.join(' ');
       btn.addEventListener('click', () => commitDateSelection_(iso));
       grid.appendChild(btn);
     }
     pop.appendChild(grid);
 
     const footer = document.createElement('div');
-    footer.className = 'flex items-center justify-between mt-2.5 pt-2 border-t border-[var(--border)]';
+    footer.className = 'jp-dp-footer';
 
     const todayBtn = document.createElement('button');
     todayBtn.type = 'button';
-    todayBtn.className = 'px-2.5 py-1 rounded-lg bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/25 font-bold';
+    todayBtn.className = 'jp-dp-today-btn';
     todayBtn.textContent = '📅 今日';
     todayBtn.addEventListener('click', () => commitDateSelection_(todayIso));
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
-    closeBtn.className = 'px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 font-bold';
+    closeBtn.className = 'jp-dp-close-btn';
     closeBtn.textContent = '閉じる';
     closeBtn.addEventListener('click', closePopup_);
 
@@ -208,7 +206,7 @@
     if (initialIso) setNativeValue_(el, initialIso);
 
     const wrap = document.createElement('span');
-    wrap.className = `jp-datepicker-wrap inline-flex items-center relative ${hasFullWidth ? 'w-full' : ''}`;
+    wrap.className = `jp-datepicker-wrap ${hasFullWidth ? 'jp-dp-full' : ''}`;
 
     const displayEl = document.createElement('input');
     displayEl.type = 'text';
@@ -217,13 +215,13 @@
     displayEl.placeholder = 'yyyy/mm/dd';
     displayEl.autocomplete = 'off';
     displayEl.title = '日付（yyyy/mm/dd）';
-    displayEl.className = origClass.replace(/\bhidden\b/g, '') + ' pr-7 font-mono';
+    displayEl.className = origClass.replace(/\bhidden\b/g, '') + ' jp-datepicker-input';
     displayEl.value = toJpSlashDate_(initialIso);
 
     const calBtn = document.createElement('button');
     calBtn.type = 'button';
     calBtn.tabIndex = -1;
-    calBtn.className = 'absolute right-1.5 text-xs opacity-75 hover:opacity-100 leading-none p-1';
+    calBtn.className = 'jp-datepicker-btn';
     calBtn.textContent = '📅';
     calBtn.title = '日本式カレンダーを開く';
 
