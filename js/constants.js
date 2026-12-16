@@ -3,6 +3,7 @@ const STORAGE_KEY = 'rakuraku_einou_next_pwa_state_v1';
 const CURRENT_SCHEMA_VERSION = 2;
 
 const DEFAULT_WORK_CATEGORIES = [
+  { id: '日誌のみ', label: '日誌のみ', icon: '📝', locked: true },
   { id: '耕起', label: '耕起', icon: '🚜' },
   { id: '代かき', label: '代かき', icon: '🌊' },
   { id: '田植え', label: '田植え', icon: '🌱' },
@@ -41,6 +42,8 @@ const DEFAULT_MACHINE_CATEGORIES = [
 // 初期デフォルトデータ定義（空の初期状態）
 const DEFAULT_STATE = {
   schemaVersion: CURRENT_SCHEMA_VERSION,
+  currentFiscalYear: new Date().getFullYear(),
+  fiscalArchives: {},
   fieldsData: [],
   fertilizers: {},
   pesticides: {},

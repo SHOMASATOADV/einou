@@ -926,24 +926,15 @@
         w.switchMainTab('resource');
         w.renderResourcesTab();
 
-        // 1. 燃料記録でアワー 112.5h を入力 → 機械アワーが 100 -> 112.5 へ前方連動
+        // 1. 燃料購入記録（購入日・購入価格）を登録
         doc.getElementById('fuelMachSelect').value = 'M1';
-        doc.getElementById('fuelLitersInput').value = '8';
-        doc.getElementById('fuelUnitPriceInput').value = '170';
-        doc.getElementById('fuelHourInput').value = '112.5';
-        doc.getElementById('fuelSyncHourCheck').checked = true;
+        doc.getElementById('fuelDateInput').value = '2026-07-01';
+        doc.getElementById('fuelCostInput').value = '3200';
         w.addFuelLogRecord();
-        assertEqual(wEval(w, 'machines.M1.currentHour'), 112.5, 'fuel log forward-synced machine currentHour to 112.5');
-        assertEqual(wEval(w, 'fuelLogs[0].hourSynced'), true, 'fuelLog marked hourSynced=true');
-        assertEqual(wEval(w, 'fuelLogs[0].prevMachineHour'), 100, 'fuelLog recorded prevMachineHour=100');
+        assertEqual(wEval(w, 'fuelLogs[0].costYen'), 3200, 'fuel purchase recorded costYen=3200');
+        assertEqual(wEval(w, 'fuelLogs[0].date'), '2026/07/01', 'fuel purchase recorded purchase date');
 
-        // 2. 過去日付の小さいアワー (95h) を記録しても現在アワーは巻き戻らない
-        doc.getElementById('fuelHourInput').value = '95';
-        w.addFuelLogRecord();
-        assertEqual(wEval(w, 'machines.M1.currentHour'), 112.5, 'older lower fuel hour did not regress machine currentHour');
-        assertEqual(wEval(w, 'fuelLogs[0].hourSynced'), false, 'lower fuel hour marked hourSynced=false');
-
-        // 3. 修理記録でアワー 125h & Vベルト交換 → 機械アワー 125h ＆ 部品lastChangedH 125h へ連動
+        // 2. 修理記録でアワー 125h & Vベルト交換 → 機械アワー 125h ＆ 部品lastChangedH 125h へ連動
         doc.getElementById('repairMachSelect').value = 'M1';
         doc.getElementById('repairPartSelect').value = 'Vベルト';
         doc.getElementById('repairHourInput').value = '125';
@@ -953,10 +944,10 @@
         assertEqual(wEval(w, 'machines.M1.currentHour'), 125, 'repair log forward-synced machine currentHour to 125');
         assertEqual(wEval(w, 'machines.M1.parts[0].lastChangedH'), 125, 'V-belt lastChangedH updated to 125');
 
-        // 4. 修理記録を削除 → 残存燃料ログの最大 112.5h へ安全にロールバック & 部品lastChangedHも初期値80へ復元
+        // 3. 修理記録を削除 → 元の 100h へ安全にロールバック & 部品lastChangedHも初期値80へ復元
         const repId = wEval(w, 'repairLogs[0].id');
         w.deleteRepairLogRecord(repId);
-        assertEqual(wEval(w, 'machines.M1.currentHour'), 112.5, 'deleting synced repair log rolled back currentHour to 112.5');
+        assertEqual(wEval(w, 'machines.M1.currentHour'), 100, 'deleting synced repair log rolled back currentHour to 100');
         assertEqual(wEval(w, 'machines.M1.parts[0].lastChangedH'), 80, 'deleting repair log reconciled part lastChangedH back to 80');
 
         // 5. 112.5h の燃料記録も削除 → 元の 100h へロールバック

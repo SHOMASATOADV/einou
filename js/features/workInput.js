@@ -132,8 +132,8 @@ function addCustomWorkCat() {
 
 function deleteCustomWorkCat(catId) {
   if (!catId) return;
-  if (catId === '施肥' || catId === '農薬散布' || catId === '除草剤' || catId === '収穫') {
-    showToast('🔒 削除できません', '「施肥」「農薬散布」「除草剤」「収穫」は専用計算（NPK・農薬安全・反収）と連動しているため削除できません。');
+  if (catId === '日誌のみ' || catId === '施肥' || catId === '農薬散布' || catId === '除草剤' || catId === '収穫') {
+    showToast('🔒 削除できません', '「日誌のみ」「施肥」「農薬散布」「除草剤」「収穫」は専用機能と連動しているため削除できません。');
     return;
   }
   const cats = getWorkCategories_();
@@ -395,9 +395,14 @@ function selectWorkCat(cat) {
   } else if (normalizedCat === '収穫') {
     if (harvPanel) harvPanel.classList.remove('hidden');
     secTitle.textContent = '収穫・刈取記録（袋数・屑米を入れるだけで10a反収［俵/kg］と圃場別収量を自動按分）';
+  } else if (normalizedCat === '日誌のみ') {
+    nonePanel.classList.remove('hidden');
+    secTitle.textContent = '📝 日誌のみモード（圃場・資材・機械なしでも、天候とメモだけでそのまま記録できます）';
+    const mSel = document.getElementById('machineSelect');
+    if (mSel && !editingLogId) mSel.value = 'NONE';
   } else {
     nonePanel.classList.remove('hidden');
-    secTitle.textContent = `使用資材（${normalizedCat}：資材消費なし）`;
+    secTitle.textContent = `使用資材（${normalizedCat}：資材消費なし・圃場未選択でも記録可）`;
   }
   recalculatePreview();
 }
@@ -431,7 +436,7 @@ function adjustHarvestBags(delta) {
 }
 
 function adjustDuration(delta) {
-  currentDuration = Math.max(0.5, Math.round((currentDuration + delta) * 10) / 10);
+  currentDuration = Math.max(0, Math.round((currentDuration + delta) * 10) / 10);
   document.getElementById('durationValue').textContent = currentDuration.toFixed(1);
   recalculatePreview();
 }
@@ -628,20 +633,28 @@ function recalculatePreview() {
 
   const handler = PREVIEW_HANDLERS[currentWorkCat];
   document.getElementById('allocColHeader').textContent = handler ? handler.header : '更新ステータス';
-  document.getElementById('allocationPreviewBody').innerHTML = selectedFields.map(f => {
-    const ratio = totalArea > 0 ? (f.area / totalArea) : 0;
-    const allocHr = currentDuration * ratio;
-    const rightCell = handler ? handler.formatCell(ratio, ctx) : `${currentWorkCat}済`;
-    return safeHtml`
-      <tr class="hover:bg-[var(--secondary)]/50">
-        <td class="p-2.5 font-semibold text-[var(--foreground)]">${f.name}</td>
-        <td class="p-2.5 text-right">${f.area}a</td>
-        <td class="p-2.5 text-right font-mono">${(ratio * 100).toFixed(0)}%</td>
-        <td class="p-2.5 text-right font-semibold">${allocHr.toFixed(2)}h</td>
-        <td class="p-2.5 text-right">${rightCell}</td>
-      </tr>
-    `;
-  }).join('');
+  const previewBody = document.getElementById('allocationPreviewBody');
+  if (selectedFields.length === 0) {
+    const needsField = currentWorkCat === '施肥' || currentWorkCat === '農薬散布' || currentWorkCat === '除草剤' || currentWorkCat === '収穫';
+    previewBody.innerHTML = needsField
+      ? `<tr><td colspan="5" class="p-3 text-center text-xs text-amber-600 font-bold">⚠️ 「${escapeHtml(currentWorkCat)}」は面積按分のため圃場を1筆以上選択してください（メモだけ残す場合は「📝 日誌のみ」を選択）</td></tr>`
+      : `<tr><td colspan="5" class="p-3 text-center text-xs text-emerald-700 dark:text-emerald-300 font-semibold">📝 圃場指定なし（全体日誌・見回り・メモとしてそのまま登録できます）</td></tr>`;
+  } else {
+    previewBody.innerHTML = selectedFields.map(f => {
+      const ratio = totalArea > 0 ? (f.area / totalArea) : 0;
+      const allocHr = currentDuration * ratio;
+      const rightCell = handler ? handler.formatCell(ratio, ctx) : `${currentWorkCat}済`;
+      return safeHtml`
+        <tr class="hover:bg-[var(--secondary)]/50">
+          <td class="p-2.5 font-semibold text-[var(--foreground)]">${f.name}</td>
+          <td class="p-2.5 text-right">${f.area}a</td>
+          <td class="p-2.5 text-right font-mono">${(ratio * 100).toFixed(0)}%</td>
+          <td class="p-2.5 text-right font-semibold">${allocHr.toFixed(2)}h</td>
+          <td class="p-2.5 text-right">${rightCell}</td>
+        </tr>
+      `;
+    }).join('');
+  }
 
   const workerName = document.getElementById('workerNameInput').value || '佐藤 健一';
   const memoVal = (document.getElementById('workDiaryMemoInput')?.value || '').trim();
@@ -658,8 +671,9 @@ function recalculatePreview() {
     : (currentWorkCat === '農薬散布'
       ? `農薬散布（${currentPestSubType || 'カメムシ'}）`
       : (currentWorkCat === '除草剤' ? `除草剤（${currentHerbSubType || '初期'}）` : currentWorkCat));
+  const fieldCountNote = selectedFields.length > 0 ? `${selectedFields.length}筆へ按分` : '圃場指定なし・全体日誌';
   document.getElementById('previewDiarySummary').textContent =
-    `天候: ${weatherSummary} / 作業者: ${workerName} / 分類: ${catLabel} / 合計: ${currentDuration.toFixed(1)}h (${selectedFields.length}筆へ按分)${memoPreview}`;
+    `天候: ${weatherSummary} / 作業者: ${workerName} / 分類: ${catLabel} / 合計: ${currentDuration.toFixed(1)}h (${fieldCountNote})${memoPreview}`;
 
   const machId = document.getElementById('machineSelect').value;
   if (machId !== 'NONE' && machines[machId]) {

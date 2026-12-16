@@ -461,9 +461,7 @@ function applyGoogleMapsUrlToFieldForm(val) {
 
 function toggleFieldSelection(fieldId) {
   if (selectedFieldIds.includes(fieldId)) {
-    if (selectedFieldIds.length > 1) {
-      selectedFieldIds = selectedFieldIds.filter(id => id !== fieldId);
-    }
+    selectedFieldIds = selectedFieldIds.filter(id => id !== fieldId);
   } else {
     selectedFieldIds.push(fieldId);
   }
@@ -472,7 +470,9 @@ function toggleFieldSelection(fieldId) {
 }
 
 function selectFieldGroup(groupType) {
-  if (groupType === 'gps') {
+  if (groupType === 'none') {
+    selectedFieldIds = [];
+  } else if (groupType === 'gps') {
     const gpsIds = fieldsData.filter(f => f.group === 'gps').map(f => f.id);
     selectedFieldIds = gpsIds.length > 0 ? gpsIds : fieldsData.slice(0, 3).map(f => f.id);
   } else if (groupType === 'yama') {

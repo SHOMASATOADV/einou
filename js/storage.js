@@ -1,6 +1,8 @@
 // Single State Store (AppState / UiState) & LocalStorage Persistence (js/storage.js)
 const AppState = {
   schemaVersion: typeof CURRENT_SCHEMA_VERSION !== 'undefined' ? CURRENT_SCHEMA_VERSION : 2,
+  currentFiscalYear: new Date().getFullYear(),
+  fiscalArchives: {},
   fieldsData: [],
   fertilizers: {},
   pesticides: {},
@@ -212,6 +214,8 @@ async function idbDeleteState_(key = IDB_STATE_KEY) {
 function getPersistPayload_() {
   return {
     schemaVersion: typeof CURRENT_SCHEMA_VERSION !== 'undefined' ? CURRENT_SCHEMA_VERSION : 2,
+    currentFiscalYear,
+    fiscalArchives,
     fieldsData,
     fertilizers,
     pesticides,
@@ -387,6 +391,12 @@ function applyParsedState_(parsed) {
   const safeParsed = validateAndSanitizeBackupPayload_(migrated);
   const def = JSON.parse(JSON.stringify(DEFAULT_STATE));
   schemaVersion = safeParsed.schemaVersion || (typeof CURRENT_SCHEMA_VERSION !== 'undefined' ? CURRENT_SCHEMA_VERSION : 2);
+  currentFiscalYear = Number.isFinite(Number(parsed.currentFiscalYear)) && Number(parsed.currentFiscalYear) >= 2000
+    ? Math.round(Number(parsed.currentFiscalYear))
+    : new Date().getFullYear();
+  fiscalArchives = (parsed.fiscalArchives && typeof parsed.fiscalArchives === 'object' && !Array.isArray(parsed.fiscalArchives))
+    ? JSON.parse(JSON.stringify(parsed.fiscalArchives))
+    : {};
   fieldsData = Array.isArray(safeParsed.fieldsData) ? safeParsed.fieldsData : def.fieldsData;
   // 既存データに headingDate / alerts 等がない場合はデフォルト値から補完
   fieldsData.forEach(f => {
@@ -442,10 +452,14 @@ function applyParsedState_(parsed) {
       }
       if (!id || seenCat.has(id)) return;
       seenCat.add(id);
-      const locked = id === '施肥' || id === '農薬散布' || id === '除草剤' || id === '収穫';
+      const locked = id === '日誌のみ' || id === '施肥' || id === '農薬散布' || id === '除草剤' || id === '収穫';
       cleaned.push({ id, label, icon: String(c.icon || '🛠️').trim(), ...(locked ? { locked: true } : {}) });
     });
-    // 必須コア4種（施肥・農薬散布・除草剤・収穫）を保証
+    // 必須コア5種（日誌のみ・施肥・農薬散布・除草剤・収穫）を保証
+    if (!seenCat.has('日誌のみ')) {
+      const diaryDef = (def.workCategories || []).find(x => x.id === '日誌のみ');
+      if (diaryDef) cleaned.unshift({ ...diaryDef });
+    }
     ['施肥', '農薬散布', '除草剤', '収穫'].forEach(coreId => {
       if (!seenCat.has(coreId)) {
         const coreDef = (def.workCategories || []).find(x => x.id === coreId);

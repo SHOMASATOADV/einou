@@ -272,6 +272,8 @@ async function syncFromGasBackend() {
 function exportFullBackupJson() {
   const payload = {
     schemaVersion: typeof CURRENT_SCHEMA_VERSION !== 'undefined' ? CURRENT_SCHEMA_VERSION : 2,
+    currentFiscalYear,
+    fiscalArchives,
     fieldsData,
     fertilizers,
     pesticides,

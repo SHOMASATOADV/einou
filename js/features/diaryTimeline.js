@@ -96,9 +96,9 @@ function editWorkLog(logId) {
   if (document.getElementById('workDiaryMemoInput')) {
     document.getElementById('workDiaryMemoInput').value = log.memo || '';
   }
-  selectedFieldIds = (log.fieldIds || []).filter(id => fieldsData.some(f => f.id === id));
-  if (selectedFieldIds.length === 0 && fieldsData[0]) selectedFieldIds = [fieldsData[0].id];
-  currentDuration = Number(log.duration) || 0.5;
+  const origFieldIds = Array.isArray(log.fieldIds) ? log.fieldIds : [];
+  selectedFieldIds = origFieldIds.filter(id => fieldsData.some(f => f.id === id));
+  currentDuration = Number(log.duration) || 0;
   document.getElementById('durationValue').textContent = currentDuration.toFixed(1);
   document.getElementById('machineSelect').value = (log.machineId && machines[log.machineId]) ? log.machineId : 'NONE';
 
@@ -187,7 +187,7 @@ function collectBaseWorkLog_(selectedFields, totalArea, editingBackup) {
     machineId: machId !== 'NONE' ? machId : '',
     machineName,
     machineHourlyCostYen: (machId !== 'NONE' && machines[machId]) ? (Number(machines[machId].hourlyCostYen) || 0) : 0,
-    materialSummary: `${currentWorkCat}作業完了`,
+    materialSummary: currentWorkCat === '日誌のみ' ? '📝 営農日誌（メモ・天候記録）' : `${currentWorkCat}作業完了`,
     type: 'general',
     synced: false,
     updated: wasSyncedEdit
@@ -339,9 +339,10 @@ function submitUnifiedWorkLog() {
   const selectedFields = fieldsData.filter(f => selectedFieldIds.includes(f.id));
   const totalArea = selectedFields.reduce((sum, f) => sum + f.area, 0);
   const workDateRaw = document.getElementById('workDateInput').value || getTodayIsoDate();
+  const requiresField = currentWorkCat === '施肥' || currentWorkCat === '農薬散布' || currentWorkCat === '除草剤' || currentWorkCat === '防除' || currentWorkCat === '収穫';
 
-  if (selectedFields.length === 0 || totalArea <= 0) {
-    showToast('⚠️ 入力確認', '面積のある圃場を1筆以上選択してください。');
+  if (requiresField && (selectedFields.length === 0 || totalArea <= 0)) {
+    showToast('⚠️ 入力確認', `「${currentWorkCat}」は面積按分のため圃場を1筆以上選択してください（圃場なしでメモだけ残す場合は「📝 日誌のみ」を選んでください）。`);
     return;
   }
 
@@ -373,11 +374,16 @@ function submitUnifiedWorkLog() {
     if (document.getElementById('workDiaryMemoInput')) document.getElementById('workDiaryMemoInput').value = '';
     commitStateChange_();
 
+    const targetDesc = selectedFields.length > 0
+      ? `対象: ${selectedFields.map(f => f.name).join('・')} (計${totalArea}a) ／ 日誌タイムライン・A4帳票へ即時反映されました。`
+      : '圃場指定なし（全体日誌）としてタイムライン・作業日報へ保存されました。';
     showToast(
       isEditing
-        ? `✏️ 作業履歴・日誌を修正しました（${selectedFields.length} 筆）`
-        : `🎉 1アクションで ${selectedFields.length} 筆のカルテ＆営農日誌を端末保存しました！`,
-      `対象: ${selectedFields.map(f => f.name).join('・')} (計${totalArea}a) ／ 日誌タイムライン・A4帳票へ即時反映されました。`
+        ? `✏️ 作業履歴・日誌を修正しました`
+        : (selectedFields.length > 0
+          ? `🎉 1アクションで ${selectedFields.length} 筆のカルテ＆営農日誌を端末保存しました！`
+          : `📝 営農日誌を端末保存しました！`),
+      targetDesc
     );
   } catch (err) {
     abort();
@@ -425,9 +431,12 @@ function renderDiaryTimeline() {
 
   listEl.innerHTML = filtered.map(l => {
     const matchedFields = (l.fieldIds || []).map(id => fieldMap.get(id)).filter(Boolean);
-    const fBadges = rawHtml(matchedFields.map(f =>
-      safeHtml`<button type="button" data-action="openFieldInGoogleMaps" data-arg="${f.id}" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 font-semibold text-[11px] hover:bg-emerald-500/25" title="Googleマップでこの圃場を表示">📍${f.name}(${f.area}a)</button>`
-    ).join(' '));
+    const fBadges = matchedFields.length > 0
+      ? rawHtml(matchedFields.map(f =>
+        safeHtml`<button type="button" data-action="openFieldInGoogleMaps" data-arg="${f.id}" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 font-semibold text-[11px] hover:bg-emerald-500/25" title="Googleマップでこの圃場を表示">📍${f.name}(${f.area}a)</button>`
+      ).join(' '))
+      : rawHtml('<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-500/15 text-slate-600 dark:text-slate-300 font-semibold text-[11px]">📝 全体日誌（圃場指定なし）</span>');
+    const areaBadge = Number(l.totalArea) > 0 ? ` (計${l.totalArea}a)` : '';
     const weatherStr = formatWeatherSummary_(l);
     const memoBlock = l.memo
       ? rawHtml(safeHtml`<div class="mt-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-[var(--foreground)]"><span class="font-bold text-amber-700">📔 日誌メモ:</span> ${l.memo}</div>`)
@@ -442,7 +451,7 @@ function renderDiaryTimeline() {
             <span class="text-[var(--muted-foreground)] font-semibold">${weatherStr}</span>
           </div>
           <div class="flex items-center gap-1.5">
-            <span class="font-bold text-emerald-600">${(Number(l.duration) || 0).toFixed(1)}h (計${l.totalArea}a)</span>
+            <span class="font-bold text-emerald-600">${(Number(l.duration) || 0).toFixed(1)}h${areaBadge}</span>
             <button type="button" data-action="editWorkLog" data-arg="${l.id}" class="px-2 py-0.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-semibold hover:opacity-80">✏️ 修正</button>
             <button type="button" data-action="deleteWorkLog" data-arg="${l.id}" class="px-2 py-0.5 rounded-lg border border-red-500/40 bg-red-500/10 text-red-600 font-semibold hover:bg-red-500/20">🗑️ 取消</button>
           </div>

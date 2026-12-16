@@ -43,6 +43,9 @@
         <span id="syncDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
         <span id="syncText">端末保存済・オンライン</span>
       </div>
+      <select id="fiscalYearSelect" data-change="switchFiscalYear" title="年度を切替（年度ごとに作業履歴が完結します）" class="px-2.5 py-2 rounded-xl border border-emerald-500/40 bg-[var(--card)] text-[var(--foreground)] text-xs font-bold shadow-sm">
+        <option value="2026">📅 2026年度</option>
+      </select>
       <button data-action="openVoiceInputModal" data-voice-indicator="true" class="px-3 py-2 rounded-xl bg-rose-600 text-white hover:bg-rose-700 text-xs font-bold transition shadow-sm">
         🎤 音声入力
       </button>
@@ -164,6 +167,9 @@
             <button type="button" data-action="selectFieldGroup" data-arg="all" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 transition">
               全選択
             </button>
+            <button type="button" data-action="selectFieldGroup" data-arg="none" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 transition" title="圃場を選ばずに日誌のみ記録する場合">
+              選択解除(0筆)
+            </button>
           </div>
         </div>
 
@@ -260,7 +266,7 @@
             <button type="button" data-action="resetWorkCategories" class="px-3 py-2 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 font-bold border border-[var(--border)] transition shrink-0">↺ 標準に戻す</button>
           </div>
           <div id="workCatChipList" class="flex flex-wrap gap-1.5"></div>
-          <div class="text-[11px] text-[var(--muted-foreground)]">※「施肥」「農薬散布」「除草剤」「収穫」は専用計算（NPK・農薬安全・反収）と連動しているため削除できません。</div>
+          <div class="text-[11px] text-[var(--muted-foreground)]">※「日誌のみ」「施肥」「農薬散布」「除草剤」「収穫」は専用機能と連動しているため削除できません。</div>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 mb-4" id="workCatButtons">
@@ -1176,7 +1182,7 @@
         <div class="flex justify-between items-start border-b-2 border-slate-800 pb-3 mb-4">
           <div>
             <div class="text-xs font-bold text-slate-600">JA提出・GAP監査対応 標準A4様式（品種・圃場別 面積加重自動集計）</div>
-            <h2 class="text-xl font-bold text-slate-900 mt-0.5">令和8年度 水稲 生産履歴記帳簿（施肥台帳・農薬散布履歴簿）</h2>
+            <h2 class="text-xl font-bold text-slate-900 mt-0.5"><span id="jaReportFiscalYearTitle">令和8年度</span> 水稲 生産履歴記帳簿（施肥台帳・農薬散布履歴簿）</h2>
           </div>
           <div class="text-right text-xs text-slate-700 space-y-0.5">
             <div><span class="font-bold">生産者名：</span>株式会社Advantierモデル農園（代表：佐藤 健一）</div>
@@ -1734,6 +1740,22 @@
             💾 保存
           </button>
         </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-1">
+          <h2 class="text-base font-bold text-[var(--foreground)]">📅 年度管理・次年度繰越（年度ごとに完結）</h2>
+          <span id="settingsFiscalYearBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 text-xs font-bold">2026年度</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mb-3">
+          年度が変わると、前年度の作業履歴はアーカイブへ自動保存され、<strong>新年度は作業内容のみクリアして圃場・資材在庫・農機具・設定をそのまま引き継ぎます</strong>。過去年度もいつでも切替・閲覧できます。
+        </p>
+        <div class="flex flex-wrap items-center gap-2 mb-3">
+          <button type="button" data-action="startNextFiscalYear" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition">
+            🆕 次年度へ繰越（作業履歴をクリアして引継）
+          </button>
+        </div>
+        <div id="fiscalArchiveList" class="flex flex-wrap gap-1.5 text-xs"></div>
       </div>
 
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">

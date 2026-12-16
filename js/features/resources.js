@@ -113,62 +113,38 @@ function addFuelLogRecord() {
   const machId = document.getElementById('fuelMachSelect')?.value || '';
   const dateRaw = document.getElementById('fuelDateInput')?.value || (typeof getTodayIsoDate === 'function' ? getTodayIsoDate() : '');
   const fuelType = document.getElementById('fuelTypeSelect')?.value || '軽油';
-  const liters = Number(document.getElementById('fuelLitersInput')?.value || 0);
-  const unitPriceYen = Math.max(0, Number(document.getElementById('fuelUnitPriceInput')?.value || 0));
-  const hourInputVal = document.getElementById('fuelHourInput')?.value;
-  const syncCheckEl = document.getElementById('fuelSyncHourCheck');
-  const allowForwardSync = syncCheckEl ? syncCheckEl.checked : true;
+  const costYen = Math.round(Number(document.getElementById('fuelCostInput')?.value || 0));
   const memo = (document.getElementById('fuelMemoInput')?.value || '').trim();
 
-  if (!machId || !machines[machId]) {
-    showToast('⚠️ 機材を選択してください', '先に農機具・機材を1台以上登録してください。');
-    return;
-  }
-  if (!Number.isFinite(liters) || liters <= 0) {
-    showToast('⚠️ 燃料使用量を入力してください', '0より大きい数値（L）を入力してください。');
+  if (!Number.isFinite(costYen) || costYen <= 0) {
+    showToast('⚠️ 購入価格を入力してください', '1円以上の購入価格を入力してください。');
     return;
   }
 
-  const m = machines[machId];
-  const hourAtFuel = (hourInputVal !== undefined && hourInputVal !== '' && Number.isFinite(Number(hourInputVal)))
-    ? roundHour1_(hourInputVal)
-    : roundHour1_(m.currentHour);
-  const costYen = Math.round(liters * unitPriceYen);
+  const m = (machId && machines[machId]) ? machines[machId] : null;
   const normDate = dateKey_(dateRaw);
-
-  // 同機材の過去日付記録よりアワーが逆転している場合は注意メッセージ
-  const prevSameMach = (fuelLogs || [])
-    .filter(l => l && l.machineId === machId && String(l.date || '') <= normDate)
-    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
-  const hourWarn = (prevSameMach && Number.isFinite(Number(prevSameMach.hourAtFuel)) && hourAtFuel < Number(prevSameMach.hourAtFuel))
-    ? `（※前回 ${prevSameMach.date} のアワー ${prevSameMach.hourAtFuel}h より小さい値です）`
-    : '';
-
-  const syncRes = applyMachineMeterReading_(m, hourAtFuel, { allowForwardSync });
 
   if (!Array.isArray(fuelLogs)) fuelLogs = [];
   fuelLogs.unshift({
     id: typeof generateUniqueId_ === 'function' ? generateUniqueId_('FL') : ('FL-' + Date.now()),
     date: normDate,
-    machineId: machId,
-    machineName: m.name,
+    machineId: m ? machId : '',
+    machineName: m ? m.name : '共通購入',
     fuelType,
-    liters: Math.round(liters * 10) / 10,
-    unitPriceYen,
+    liters: 0,
+    unitPriceYen: 0,
     costYen,
-    hourAtFuel,
-    hourSynced: syncRes.updated,
-    prevMachineHour: syncRes.prevHour,
+    hourAtFuel: m ? roundHour1_(m.currentHour) : 0,
+    hourSynced: false,
     memo
   });
 
+  if (document.getElementById('fuelCostInput')) document.getElementById('fuelCostInput').value = '';
+  if (document.getElementById('fuelMemoInput')) document.getElementById('fuelMemoInput').value = '';
   commitStateChange_();
-  const syncMsg = syncRes.updated
-    ? ` ／ 機械アワー連動: ${syncRes.prevHour.toFixed(1)}h → ${syncRes.nextHour.toFixed(1)}h (+${syncRes.delta.toFixed(1)}h)`
-    : '';
   showToast(
-    `⛽ ${m.name} の燃料使用（${liters}L / ${hourAtFuel}h）を記録しました`,
-    (costYen > 0 ? `燃料費: ¥${costYen.toLocaleString()}（${fuelType}）` : `${fuelType}として集計に反映しました。`) + syncMsg + hourWarn
+    `⛽ ${fuelType} の購入（¥${costYen.toLocaleString()}）を記録しました`,
+    `購入日: ${normDate}${m ? ` ／ 対象機材: ${m.name}` : ' ／ 共通購入'}`
   );
 }
 
@@ -318,17 +294,25 @@ function renderFuelManagementPanel_() {
   const summary = calcTotalFuelSummary_(fuelLogs);
   const todayIso = typeof getTodayIsoDate === 'function' ? getTodayIsoDate() : '';
   const defaultFuel = selectedMach ? (ensureMachineMaintenanceFields_(selectedMach).fuelType || '軽油') : '軽油';
-  const defaultHour = selectedMach ? roundHour1_(selectedMach.currentHour).toFixed(1) : '0.0';
 
-  const typeChips = Object.keys(summary.byType).length > 0
-    ? Object.entries(summary.byType).map(([k, v]) => safeHtml`
+  const costByType = {};
+  (fuelLogs || []).forEach(l => {
+    if (!l) return;
+    const ft = l.fuelType === '充電(kWh)' ? '電気' : (l.fuelType || '軽油');
+    costByType[ft] = (costByType[ft] || 0) + (Number(l.costYen) || 0);
+  });
+
+  const typeChips = Object.keys(costByType).length > 0
+    ? Object.entries(costByType).map(([k, v]) => safeHtml`
         <span class="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[11px] font-bold">
-          ⛽ ${k}: ${v.toFixed(1)} L
+          ⛽ ${k}: ¥${Math.round(v).toLocaleString()}
         </span>
       `).join('')
-    : '<span class="text-xs text-[var(--muted-foreground)]">まだ燃料記録がありません</span>';
+    : '<span class="text-xs text-[var(--muted-foreground)]">まだ燃料購入記録がありません</span>';
 
-  const machOpts = buildMachineSelectOptions_(machineArr, selectedMach);
+  const curMachVal = document.getElementById('fuelMachSelect')?.value || '';
+  const machOpts = `<option value="">共通購入（機材指定なし）</option>` +
+    machineArr.map(m => safeHtml`<option value="${m.id}"${rawHtml(m.id === curMachVal ? ' selected' : '')}>${m.name}</option>`).join('');
 
   const fuelTypes = ['軽油', 'ガソリン', '混合油', '灯油', '電気'];
   const fuelTypeOpts = fuelTypes.map(ft => safeHtml`<option value="${ft}"${rawHtml(ft === defaultFuel ? ' selected' : '')}>${ft}</option>`).join('');
@@ -341,55 +325,50 @@ function renderFuelManagementPanel_() {
 
   const logRows = recentLogs.length > 0
     ? recentLogs.map(l => {
-        const mName = machines[l.machineId]?.name || l.machineName || l.machineId;
+        const mName = l.machineId ? (machines[l.machineId]?.name || l.machineName || l.machineId) : (l.machineName || '共通購入');
+        const ftLabel = l.fuelType === '充電(kWh)' ? '電気' : (l.fuelType || '軽油');
         const unit = (l.fuelType === '電気' || l.fuelType === '充電(kWh)') ? 'kWh' : 'L';
-        const syncBadge = l.hourSynced
-          ? safeHtml`<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">🔄 メーター連動</span>`
-          : '';
+        const legacyQty = Number(l.liters) > 0 ? `（旧記録: ${Number(l.liters).toFixed(1)}${unit}）` : '';
         return safeHtml`
           <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-2 text-xs">
             <div class="min-w-0">
               <div class="font-bold text-[var(--foreground)] truncate">
-                ${l.date} ／ ${mName}
-                <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px]">${l.fuelType} ${Number(l.liters).toFixed(1)}${unit}</span>
-                ${rawHtml(syncBadge)}
+                📅 ${l.date}
+                <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px]">${ftLabel}</span>
+                <span class="ml-1.5 text-amber-700 dark:text-amber-300">¥${Number(l.costYen || 0).toLocaleString()}</span>
               </div>
               <div class="text-[11px] text-[var(--muted-foreground)]">
-                ${l.costYen > 0 ? `¥${Number(l.costYen).toLocaleString()} (@${l.unitPriceYen}円)` : '金額未入力'}
-                ${Number.isFinite(Number(l.hourAtFuel)) ? ` ／ アワー ${Number(l.hourAtFuel).toFixed(1)}h` : ''}
-                ${l.memo ? ` ／ ${l.memo}` : ''}
+                🚜 ${mName}${legacyQty}${l.memo ? ` ／ ${l.memo}` : ''}
               </div>
             </div>
             <button type="button" data-action="deleteFuelLogRecord" data-arg="${l.id}" class="px-2 py-1 rounded-lg border border-red-500/30 bg-red-500/10 text-red-600 text-[11px] font-bold shrink-0">🗑️</button>
           </div>
         `;
       }).join('') + (fuelRemain > 0 ? `<button type="button" data-action="loadMoreFuelLogs" class="w-full py-2 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-bold hover:opacity-80">▼ もっと見る（残り ${fuelRemain}件）</button>` : '')
-    : '<div class="text-xs text-[var(--muted-foreground)] text-center py-2">給油・燃料使用の履歴はまだありません。</div>';
+    : '<div class="text-xs text-[var(--muted-foreground)] text-center py-2">燃料の購入履歴はまだありません。</div>';
 
   host.innerHTML = safeHtml`
     <div class="flex items-center justify-between flex-wrap gap-2 mb-2.5">
       <div>
-        <h3 class="text-base font-bold text-[var(--foreground)]">⛽ 燃料使用量・給油管理</h3>
-        <p class="text-[11px] text-[var(--muted-foreground)]">機材ごとの燃料使用量・燃費(L/h)を記録し、実測アワーを機械メーターへ自動連動します。</p>
+        <h3 class="text-base font-bold text-[var(--foreground)]">⛽ 燃料購入管理（購入日・購入価格）</h3>
+        <p class="text-[11px] text-[var(--muted-foreground)]">燃料を買った日付と購入価格を記録し、累計燃料費および経営原価へ自動集計します。</p>
       </div>
       <div class="text-right">
-        <div class="text-xs font-bold text-amber-700 dark:text-amber-300">累計燃料費: ¥${summary.totalCostYen.toLocaleString()}</div>
+        <div class="text-xs font-bold text-amber-700 dark:text-amber-300">累計購入費: ¥${summary.totalCostYen.toLocaleString()}</div>
         <div class="text-[11px] text-[var(--muted-foreground)]">記録 ${summary.count}件</div>
       </div>
     </div>
     <div class="flex flex-wrap gap-1.5 mb-3">${rawHtml(typeChips)}</div>
 
     <div class="p-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-xs space-y-2.5 mb-3">
-      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
         <div>
-          <label class="block font-bold mb-1">給油日</label>
+          <label class="block font-bold mb-1">買った日付（購入日）</label>
           <input type="date" id="fuelDateInput" value="${todayIso}" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
         </div>
-        <div class="col-span-2 sm:col-span-2">
-          <label class="block font-bold mb-1">対象機材</label>
-          <select id="fuelMachSelect" data-change="syncFuelFormDefaultsForMachine" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] font-semibold">
-            ${rawHtml(machOpts)}
-          </select>
+        <div>
+          <label class="block font-bold mb-1">購入価格 (円)</label>
+          <input type="number" step="10" min="1" id="fuelCostInput" placeholder="例: 3200" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] font-bold">
         </div>
         <div>
           <label class="block font-bold mb-1">燃料種別</label>
@@ -398,31 +377,16 @@ function renderFuelManagementPanel_() {
           </select>
         </div>
         <div>
-          <label class="block font-bold mb-1">使用量 (L)</label>
-          <input type="number" step="0.5" min="0.1" id="fuelLitersInput" value="10" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] font-bold">
-        </div>
-        <div>
-          <label class="block font-bold mb-1">単価 (円/L)</label>
-          <input type="number" step="1" min="0" id="fuelUnitPriceInput" value="160" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
-        </div>
-        <div>
-          <label class="flex items-center justify-between font-bold mb-1">
-            <span>給油時アワー (h)</span>
-            <span id="fuelCurrentHourHint" class="text-[10px] font-semibold text-emerald-600">現在 ${defaultHour}h</span>
-          </label>
-          <input type="number" step="0.5" min="0" id="fuelHourInput" value="${defaultHour}" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] font-bold">
-        </div>
-        <div class="col-span-2 flex items-end pb-1">
-          <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--muted-foreground)] cursor-pointer select-none">
-            <input type="checkbox" id="fuelSyncHourCheck" checked class="rounded border-[var(--border)] text-emerald-600">
-            <span>🔄 入力アワーが現在値を超えたら機械メーターを自動更新</span>
-          </label>
+          <label class="block font-bold mb-1">対象機材（任意）</label>
+          <select id="fuelMachSelect" data-change="syncFuelFormDefaultsForMachine" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] font-semibold">
+            ${rawHtml(machOpts)}
+          </select>
         </div>
       </div>
       <div class="flex gap-2">
-        <input type="text" id="fuelMemoInput" placeholder="メモ（任意：携行缶・JAスタンドなど）" class="flex-1 px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        <input type="text" id="fuelMemoInput" placeholder="メモ（任意：JAスタンド・携行缶・レシート番号など）" class="flex-1 px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
         <button type="button" data-action="addFuelLogRecord" class="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold shrink-0 transition">
-          ＋ 燃料を記録
+          ＋ 購入を記録
         </button>
       </div>
     </div>

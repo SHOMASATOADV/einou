@@ -32,6 +32,7 @@ function renderTabView_(tabName) {
   } else if (tabName === 'settings') {
     if (typeof renderFamicSyncStatus === 'function') renderFamicSyncStatus();
     if (typeof renderMachineCategorySelects_ === 'function') renderMachineCategorySelects_();
+    renderFiscalYearUi_();
   }
   refreshInteractiveMaps_();
 }
@@ -119,6 +120,8 @@ function initApp() {
   }
   applyOutdoorModeFromStorage_();
   applyFontSizeFromStorage_();
+  checkAutoFiscalYearRollover_();
+  renderFiscalYearUi_();
 
   // TSK-020: IndexedDB から大容量データを非同期ハイドレーション（初回は localStorage から自動移行）
   if (typeof loadStateFromStorageAsync === 'function') {
@@ -131,6 +134,8 @@ function initApp() {
         if (fieldsData.length > 0 && selectedFieldIds.length === 0) {
           selectedFieldIds = fieldsData.slice(0, 3).map(f => f.id);
         }
+        checkAutoFiscalYearRollover_();
+        renderFiscalYearUi_();
         refreshAllViews();
       }
       updateStorageInfoBadge();
@@ -231,6 +236,8 @@ registerActionHandlers({
   toggleOutdoorMode: () => toggleOutdoorMode(),
   cycleFontSize: () => cycleFontSize(),
   setFontSizeMode: (el) => setFontSizeMode(el.dataset.arg),
+  switchFiscalYear: (el) => switchFiscalYear(Number(el.value || el.dataset.arg)),
+  startNextFiscalYear: () => startNextFiscalYear(),
   quickSubmitFromBottomBar: () => quickSubmitFromBottomBar(),
   closeModalOnBackdrop: (el, ev) => {
     if (ev.target === el) ModalManager.close(el.id);
@@ -446,6 +453,141 @@ function cycleFontSize() {
   else if (document.documentElement.classList.contains('font-size-large')) cur = 'large';
   const next = cur === 'normal' ? 'large' : (cur === 'large' ? 'xlarge' : 'normal');
   setFontSizeMode(next);
+}
+
+// =========================================================================
+// 📅 年度管理・自動年度繰越エンジン（年度ごとに完結・作業履歴クリア＆マスタ引継）
+// =========================================================================
+function formatReiwaYear_(year) {
+  const y = Number(year) || new Date().getFullYear();
+  const reiwa = y - 2018;
+  return reiwa >= 1 ? `令和${reiwa}年度 (${y})` : `${y}年度`;
+}
+
+function resetFieldAnnualProgress_(targetYear) {
+  const yStr = String(targetYear);
+  (fieldsData || []).forEach(f => {
+    f.doneCats = [];
+    f.nPer10a = 0;
+    f.pPer10a = 0;
+    f.kPer10a = 0;
+    f.pestCount = {};
+    f.stage = '未着手';
+    f.alerts = [];
+    f.baseline = makeEmptyBaseline();
+    if (f.headingDate) f.headingDate = String(f.headingDate).replace(/^\d{4}/, yStr);
+    if (f.harvest) f.harvest = String(f.harvest).replace(/^\d{4}/, yStr);
+  });
+}
+
+function renderFiscalYearUi_() {
+  const curY = Number(currentFiscalYear) || new Date().getFullYear();
+  const realY = new Date().getFullYear();
+  const yearSet = new Set([curY, realY, curY + 1]);
+  Object.keys(fiscalArchives || {}).forEach(k => {
+    const n = Number(k);
+    if (Number.isFinite(n) && n >= 2000) yearSet.add(n);
+  });
+  const sortedYears = Array.from(yearSet).sort((a, b) => b - a);
+
+  const sel = document.getElementById('fiscalYearSelect');
+  if (sel) {
+    sel.innerHTML = sortedYears.map(y => {
+      const arch = fiscalArchives?.[String(y)];
+      const tag = y === curY
+        ? `📅 ${y}年度（表示中）`
+        : (arch ? `📦 ${y}年度（記録 ${(arch.workLogs || []).length}件）` : `🆕 ${y}年度（新年度）`);
+      return `<option value="${y}"${y === curY ? ' selected' : ''}>${tag}</option>`;
+    }).join('');
+    sel.value = String(curY);
+  }
+
+  const jaTitle = document.getElementById('jaReportFiscalYearTitle');
+  if (jaTitle) jaTitle.textContent = formatReiwaYear_(curY);
+
+  const badge = document.getElementById('settingsFiscalYearBadge');
+  if (badge) badge.textContent = `${curY}年度（${formatReiwaYear_(curY)}）`;
+
+  const listEl = document.getElementById('fiscalArchiveList');
+  if (listEl) {
+    listEl.innerHTML = sortedYears.map(y => {
+      const isCur = y === curY;
+      const cnt = isCur ? (workLogs || []).length : ((fiscalArchives?.[String(y)]?.workLogs) || []).length;
+      const cls = isCur
+        ? 'px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold shadow-sm'
+        : 'px-3 py-1.5 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-semibold hover:opacity-80';
+      return `<button type="button" data-action="switchFiscalYear" data-arg="${y}" class="${cls}">${isCur ? '● ' : ''}${y}年度（日誌 ${cnt}件）</button>`;
+    }).join('');
+  }
+}
+
+function switchFiscalYear(targetYear, options = {}) {
+  const nextY = Number(targetYear);
+  const curY = Number(currentFiscalYear) || new Date().getFullYear();
+  if (!Number.isFinite(nextY) || nextY < 2000 || nextY === curY) {
+    renderFiscalYearUi_();
+    return;
+  }
+
+  if (!fiscalArchives || typeof fiscalArchives !== 'object') fiscalArchives = {};
+  // 現在年度の作業内容をアーカイブ保存
+  fiscalArchives[String(curY)] = {
+    workLogs: JSON.parse(JSON.stringify(workLogs || [])),
+    workOrders: JSON.parse(JSON.stringify(workOrders || [])),
+    archivedAt: new Date().toISOString()
+  };
+
+  currentFiscalYear = nextY;
+  const targetArchive = fiscalArchives[String(nextY)];
+  if (targetArchive) {
+    workLogs = JSON.parse(JSON.stringify(targetArchive.workLogs || []));
+    workOrders = JSON.parse(JSON.stringify(targetArchive.workOrders || []));
+  } else {
+    // 新年度：作業内容のみクリアし、圃場・資材・農機具・設定はすべて引き継ぐ
+    workLogs = [];
+    workOrders = [];
+  }
+
+  resetFieldAnnualProgress_(nextY);
+  recalculateFieldStats();
+  if (editingLogId) cancelEditMode(true);
+  commitStateChange_({ forceAll: true });
+  renderFiscalYearUi_();
+
+  if (options.auto) {
+    showToast(
+      `📅 ${nextY}年度へ自動繰越しました`,
+      `${curY}年度の作業履歴はアーカイブへ保存し、作業内容をクリアして圃場・資材・農機具マスタを引き継ぎました。`
+    );
+  } else if (targetArchive) {
+    showToast(
+      `📅 ${nextY}年度の記録へ切り替えました`,
+      `保存済みの作業日誌 ${workLogs.length}件・帳票を表示しています（${curY}年度も自動保存済）。`
+    );
+  } else {
+    showToast(
+      `🆕 ${nextY}年度を開始しました（作業履歴クリア＆マスタ引継）`,
+      `${curY}年度の履歴はアーカイブへ退避し、圃場・資材在庫・農機具・設定をそのまま引き継ぎました。`
+    );
+  }
+}
+
+function startNextFiscalYear() {
+  const curY = Number(currentFiscalYear) || new Date().getFullYear();
+  const nextY = curY + 1;
+  const ok = typeof window.confirm === 'function'
+    ? window.confirm(`${curY}年度の作業履歴をアーカイブ保存し、${nextY}年度へ繰り越しますか？\n\n・作業日誌・作業指示・圃場進捗：クリア（${curY}年度アーカイブに保存）\n・圃場・資材在庫・農機具・各種設定：そのまま引き継ぎ`)
+    : true;
+  if (!ok) return;
+  switchFiscalYear(nextY);
+}
+
+function checkAutoFiscalYearRollover_() {
+  const realY = new Date().getFullYear();
+  const curY = Number(currentFiscalYear) || realY;
+  if (realY > curY) {
+    switchFiscalYear(realY, { auto: true });
+  }
 }
 
 function quickSubmitFromBottomBar() {
