@@ -277,6 +277,7 @@ function exportFullBackupJson() {
     pesticides,
     machines,
     workCategories,
+    machineCategories,
     workLogs,
     workOrders,
     fuelLogs,

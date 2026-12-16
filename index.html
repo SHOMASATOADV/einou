@@ -930,10 +930,18 @@
               <option value="トラクター">トラクター</option>
               <option value="コンバイン">コンバイン</option>
               <option value="田植機">田植機</option>
-              <option value="乗用モア・草刈機">乗用モア・草刈機</option>
-              <option value="ドローン・防除機">ドローン・防除機</option>
-              <option value="乾燥機・その他">乾燥機・その他</option>
+              <option value="草刈り機">草刈り機</option>
+              <option value="散布機">散布機</option>
+              <option value="米調整機">米調整機</option>
+              <option value="その他">その他</option>
             </select>
+          </div>
+          <div class="sm:col-span-3 p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <input type="text" id="quickMachCatNewInput" placeholder="新しい分類を作成（例: 軽トラ、運搬車、溝切機）" class="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
+              <button type="button" data-action="addCustomMachineCategory" data-arg="quick" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shrink-0 transition">＋ 分類を追加</button>
+            </div>
+            <div id="quickMachCatChipList" class="flex flex-wrap gap-1.5"></div>
           </div>
           <div>
             <label class="block font-bold mb-1">現在アワー (h)</label>
@@ -1638,10 +1646,18 @@
               <option value="トラクター">トラクター</option>
               <option value="コンバイン">コンバイン</option>
               <option value="田植機">田植機</option>
-              <option value="乗用モア・草刈機">乗用モア・草刈機</option>
-              <option value="ドローン・防除機">ドローン・防除機</option>
-              <option value="乾燥機・その他">乾燥機・その他</option>
+              <option value="草刈り機">草刈り機</option>
+              <option value="散布機">散布機</option>
+              <option value="米調整機">米調整機</option>
+              <option value="その他">その他</option>
             </select>
+          </div>
+          <div class="col-span-2 sm:col-span-3 p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <input type="text" id="newMachCatNewInput" placeholder="新しい分類を作成（例: 軽トラ、運搬車、溝切機）" class="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs">
+              <button type="button" data-action="addCustomMachineCategory" data-arg="settings" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shrink-0 transition">＋ 分類を追加</button>
+            </div>
+            <div id="newMachCatChipList" class="flex flex-wrap gap-1.5"></div>
           </div>
           <div>
             <label class="block font-bold mb-1">現在アワー(h)</label>

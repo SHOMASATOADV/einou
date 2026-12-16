@@ -6,6 +6,7 @@ const AppState = {
   pesticides: {},
   machines: {},
   workCategories: typeof DEFAULT_WORK_CATEGORIES !== 'undefined' ? DEFAULT_WORK_CATEGORIES.map(c => ({ ...c })) : [],
+  machineCategories: typeof DEFAULT_MACHINE_CATEGORIES !== 'undefined' ? [...DEFAULT_MACHINE_CATEGORIES] : [],
   costSettings: { hourlyWageYen: 1500, ricePricePerTawaraYen: 18500, wasteRicePricePerKgYen: 50, limitedRiceMaxIngredientCount: 10 },
   workLogs: [],
   workOrders: [],
@@ -216,6 +217,7 @@ function getPersistPayload_() {
     pesticides,
     machines,
     workCategories,
+    machineCategories,
     costSettings,
     workLogs,
     workOrders,
@@ -453,6 +455,25 @@ function applyParsedState_(parsed) {
     workCategories = cleaned;
   } else {
     workCategories = (def.workCategories || []).map(c => ({ ...c }));
+  }
+  if (Array.isArray(parsed.machineCategories) && parsed.machineCategories.length > 0) {
+    const renameMap = {
+      '乗用モア・草刈機': '草刈り機',
+      'ドローン・防除機': '散布機',
+      '乾燥機・その他': '米調整機'
+    };
+    const seenM = new Set();
+    const cleanedM = [];
+    parsed.machineCategories.forEach(raw => {
+      const s = renameMap[String(raw || '').trim()] || String(raw || '').trim();
+      if (!s || seenM.has(s)) return;
+      seenM.add(s);
+      cleanedM.push(s);
+    });
+    if (!seenM.has('その他')) cleanedM.push('その他');
+    machineCategories = cleanedM;
+  } else {
+    machineCategories = Array.isArray(def.machineCategories) ? [...def.machineCategories] : ['トラクター', 'コンバイン', '田植機', '草刈り機', '散布機', '米調整機', 'その他'];
   }
   workLogs = Array.isArray(safeParsed.workLogs) ? safeParsed.workLogs : def.workLogs;
   workOrders = Array.isArray(safeParsed.workOrders) ? safeParsed.workOrders : (def.workOrders || []);

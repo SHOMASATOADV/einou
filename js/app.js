@@ -31,6 +31,7 @@ function renderTabView_(tabName) {
     renderReportsTab();
   } else if (tabName === 'settings') {
     if (typeof renderFamicSyncStatus === 'function') renderFamicSyncStatus();
+    if (typeof renderMachineCategorySelects_ === 'function') renderMachineCategorySelects_();
   }
   refreshInteractiveMaps_();
 }
@@ -179,6 +180,8 @@ registerActionHandlers({
   addNewFertilizerMaster: (el) => addNewFertilizerMaster(el.dataset.arg),
   addNewPesticideMaster: (el) => addNewPesticideMaster(el.dataset.arg),
   addNewMachineMaster: (el) => addNewMachineMaster(el.dataset.arg),
+  addCustomMachineCategory: (el) => addCustomMachineCategory(el.dataset.arg),
+  deleteCustomMachineCategory: (el) => deleteCustomMachineCategory(el.dataset.arg),
   addNewFieldMaster: () => addNewFieldMaster(),
   deleteFieldMaster: (el) => deleteFieldMaster(el.dataset.arg === 'current' ? currentInspectedFieldId : el.dataset.arg),
   deleteMachineMaster: (el) => deleteMachineMaster(el.dataset.arg),

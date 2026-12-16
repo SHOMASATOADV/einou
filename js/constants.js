@@ -28,6 +28,16 @@ const HERBICIDE_SUBTYPES = [
   { id: '中期', label: '中期（中後期剤）', icon: '🌿' }
 ];
 
+const DEFAULT_MACHINE_CATEGORIES = [
+  'トラクター',
+  'コンバイン',
+  '田植機',
+  '草刈り機',
+  '散布機',
+  '米調整機',
+  'その他'
+];
+
 // 初期デフォルトデータ定義（空の初期状態）
 const DEFAULT_STATE = {
   schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -36,6 +46,7 @@ const DEFAULT_STATE = {
   pesticides: {},
   machines: {},
   workCategories: DEFAULT_WORK_CATEGORIES.map(c => ({ ...c })),
+  machineCategories: [...DEFAULT_MACHINE_CATEGORIES],
   costSettings: {
     hourlyWageYen: 1500,
     ricePricePerTawaraYen: 18500,

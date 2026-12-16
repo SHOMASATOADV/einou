@@ -574,6 +574,7 @@ function renderRepairHistoryPanel_() {
 }
 
 function renderResourcesTab() {
+  renderMachineCategorySelects_();
   const mList = document.getElementById('machineCardList');
   const machValues = Object.values(machines || {});
   if (machValues.length === 0) {
@@ -980,6 +981,72 @@ function addNewPesticideMaster(source) {
   if (isQuick) toggleQuickAddPanel('quickPestForm', false);
   commitStateChange_();
   showToast(`✅ 新規農薬「${name}（有効成分: ${activeIngredient}）」を追加しました`, `使用上限${maxUse}回・収穫前${phiDays}日(PHI)の安全基準チェックへ連動しました。`);
+}
+
+function getMachineCategories_() {
+  if (Array.isArray(machineCategories) && machineCategories.length > 0) return machineCategories;
+  return typeof DEFAULT_MACHINE_CATEGORIES !== 'undefined'
+    ? [...DEFAULT_MACHINE_CATEGORIES]
+    : ['トラクター', 'コンバイン', '田植機', '草刈り機', '散布機', '米調整機', 'その他'];
+}
+
+function renderMachineCategorySelects_(selectValue) {
+  const cats = getMachineCategories_();
+  ['quickMachCat', 'newMachCat'].forEach(selId => {
+    const sel = document.getElementById(selId);
+    if (!sel) return;
+    const prev = selectValue || sel.value;
+    sel.innerHTML = cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    sel.value = cats.includes(prev) ? prev : cats[0];
+  });
+
+  const chipHtml = cats.map(c => {
+    const delBtn = cats.length > 1 && c !== 'その他'
+      ? `<button type="button" data-action="deleteCustomMachineCategory" data-arg="${escapeHtml(c)}" class="ml-1 px-1 rounded bg-red-500/15 hover:bg-red-500/30 text-red-600 font-bold" title="この分類を削除">✕</button>`
+      : '';
+    return `<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold">${escapeHtml(c)}${delBtn}</span>`;
+  }).join('');
+
+  ['quickMachCatChipList', 'newMachCatChipList'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = chipHtml;
+  });
+}
+
+function addCustomMachineCategory(source) {
+  const isQuick = source === 'quick';
+  const inputEl = document.getElementById(isQuick ? 'quickMachCatNewInput' : 'newMachCatNewInput');
+  const raw = (inputEl?.value || '').trim();
+  if (!raw) {
+    showToast('⚠️ 入力確認', '追加する農機具の分類名を入力してください（例：軽トラ、運搬車、溝切機）。');
+    return;
+  }
+  const cats = getMachineCategories_();
+  if (cats.includes(raw)) {
+    showToast('⚠️ 重複エラー', `分類「${raw}」はすでに登録されています。`);
+    renderMachineCategorySelects_(raw);
+    return;
+  }
+  // 「その他」がある場合はその直前に挿入して見やすくする
+  const otherIdx = cats.indexOf('その他');
+  const nextCats = [...cats];
+  if (otherIdx >= 0) nextCats.splice(otherIdx, 0, raw);
+  else nextCats.push(raw);
+  machineCategories = nextCats;
+  if (inputEl) inputEl.value = '';
+  commitStateChange_();
+  renderMachineCategorySelects_(raw);
+  showToast(`✅ 農機具の分類「${raw}」を追加しました`, 'そのまま分類プルダウンに選択済みです。');
+}
+
+function deleteCustomMachineCategory(catName) {
+  if (!catName || catName === 'その他') return;
+  const cats = getMachineCategories_();
+  if (cats.length <= 1 || !cats.includes(catName)) return;
+  machineCategories = cats.filter(c => c !== catName);
+  commitStateChange_();
+  renderMachineCategorySelects_();
+  showToast(`🗑️ 農機具の分類「${catName}」を削除しました`, 'すでに登録済みの機材データはそのまま保持されます。');
 }
 
 function addNewMachineMaster(source) {
