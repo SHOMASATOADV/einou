@@ -35,6 +35,7 @@ const UiState = {
   selectedFieldIds: [],
   currentWorkCat: '\u65bd\u80a5',
   currentFertType: '\u521d\u671f',
+  currentPestSubType: '\u30ab\u30e1\u30e0\u30b7',
   currentDuration: 2.0,
   currentBags: 10,
   currentHarvestBags: 180,
@@ -430,14 +431,19 @@ function applyParsedState_(parsed) {
     const cleaned = [];
     parsed.workCategories.forEach(c => {
       if (!c || typeof c !== 'object') return;
-      const id = String(c.id || c.label || '').trim();
+      let id = String(c.id || c.label || '').trim();
+      let label = String(c.label || id).trim();
+      if (id === '防除') {
+        id = '農薬散布';
+        label = '農薬散布';
+      }
       if (!id || seenCat.has(id)) return;
       seenCat.add(id);
-      const locked = id === '施肥' || id === '防除' || id === '収穫';
-      cleaned.push({ id, label: String(c.label || id).trim(), icon: String(c.icon || '🛠️').trim(), ...(locked ? { locked: true } : {}) });
+      const locked = id === '施肥' || id === '農薬散布' || id === '除草剤' || id === '収穫';
+      cleaned.push({ id, label, icon: String(c.icon || '🛠️').trim(), ...(locked ? { locked: true } : {}) });
     });
-    // 必須コア3種（施肥・防除・収穫）を保証
-    ['施肥', '防除', '収穫'].forEach(coreId => {
+    // 必須コア4種（施肥・農薬散布・除草剤・収穫）を保証
+    ['施肥', '農薬散布', '除草剤', '収穫'].forEach(coreId => {
       if (!seenCat.has(coreId)) {
         const coreDef = (def.workCategories || []).find(x => x.id === coreId);
         if (coreDef) cleaned.push({ ...coreDef });

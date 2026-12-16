@@ -237,11 +237,12 @@ function renderJaPesticideTable_(targetFieldIds) {
     const snapMap = logSafetySnapshotMap[l.id] || {};
     const pids = getLogPesticideIds(l);
 
+    const pestTypeTag = l.pestSubType ? `[${l.pestSubType}] ` : (l.cat === '除草剤' ? '[除草剤] ' : '');
     if (pids.length > 1) {
       pids.forEach((pid, idx) => {
         const pObj = pesticides[pid];
         const snap = snapMap[pid] || { maxIngAtLog: 1, status: l.safetyOk === false ? 'ng' : (pObj ? 'ok' : 'unverified') };
-        const pLabel = pObj ? `${pObj.name} (${pObj.regNo} / 成分:${pObj.activeIngredient || '-'}) [混用${idx + 1}]` : `${pid} [混用${idx + 1}]`;
+        const pLabel = pObj ? `${pestTypeTag}${pObj.name} (${pObj.regNo} / 成分:${pObj.activeIngredient || '-'}) [混用${idx + 1}]` : `${pestTypeTag}${pid} [混用${idx + 1}]`;
         const ingCnt = pObj ? `成分${snap.maxIngAtLog}回目 / 上限${pObj.maxUse}回` : (l.useCountLabel || '未設定');
         pestRows.push(safeHtml`
           <tr>
@@ -262,8 +263,8 @@ function renderJaPesticideTable_(targetFieldIds) {
       const pObj = pid ? pesticides[pid] : null;
       const snap = snapMap[pid] || { maxIngAtLog: 1, status: l.safetyOk === false ? 'ng' : ((pObj || l.safetyOk === true) ? 'ok' : 'unverified') };
       const pLabel = pObj && pObj.activeIngredient
-        ? `${pObj.name} (${pObj.regNo} / 成分:${pObj.activeIngredient})`
-        : (l.pestName || l.materialSummary || '移行農薬');
+        ? `${pestTypeTag}${pObj.name} (${pObj.regNo} / 成分:${pObj.activeIngredient})`
+        : `${pestTypeTag}${l.pestName || l.materialSummary || '移行農薬'}`;
       const countLabel = pObj ? `${snap.maxIngAtLog}回目 / 上限${pObj.maxUse}回` : (l.useCountLabel || '未判定');
       pestRows.push(safeHtml`
         <tr>

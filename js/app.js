@@ -167,6 +167,7 @@ registerActionHandlers({
   deleteCustomWorkCat: (el) => deleteCustomWorkCat(el.dataset.arg),
   resetWorkCategories: () => resetWorkCategories(),
   selectFertType: (el) => selectFertType(el.dataset.arg),
+  selectPestSubType: (el) => selectPestSubType(el.dataset.arg),
   toggleWeatherDetailPanel: () => toggleWeatherDetailPanel(),
   adjustDuration: (el) => adjustDuration(Number(el.dataset.arg)),
   adjustBags: (el) => adjustBags(Number(el.dataset.arg)),

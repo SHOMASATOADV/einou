@@ -10,7 +10,7 @@ const AI_MEMO_KEYWORDS = [
   { key: 'water', label: '💧 水管理・水漏れ', cat: '草刈り', weight: 30, re: /(水漏れ|漏水|落水|水口|水尻|渇水|干割れ|中干し)/ },
   { key: 'animal', label: '🐗 獣害・畦畔損傷', cat: '草刈り', weight: 35, re: /(獣害|イノシシ|猪|シカ|鹿|掘り|侵入|畦畔崩)/ },
   { key: 'weed', label: '🌿 雑草・ヒエ・畦畔草', cat: '草刈り', weight: 25, re: /(雑草|ヒエ|稗|草丈高|草伸び|草刈|畦畔)/ },
-  { key: 'pest', label: '🐛 病害虫・斑点米', cat: '防除', weight: 35, re: /(いもち|カメムシ|ウンカ|虫|病害|変色|防除)/ },
+  { key: 'pest', label: '🐛 病害虫・斑点米', cat: '農薬散布', weight: 35, re: /(いもち|カメムシ|ウンカ|虫|病害|変色|防除|農薬)/ },
   { key: 'fert', label: '🧪 葉色・追肥・倒伏', cat: '施肥', weight: 25, re: /(葉色|追肥|穂肥|倒伏|生育遅|窒素|肥料)/ },
   { key: 'handover', label: '📌 引き継ぎ事項', cat: '草刈り', weight: 20, re: /(引き継ぎ|引継ぎ|要確認|次回|至急|注意)/ }
 ];
@@ -155,7 +155,7 @@ function generateWeeklyAiTasks(fields = [], logs = [], weatherData = null) {
         title: `重点圃場：${targetPest}の検討`,
         reason: `${pest.blast.level === 'danger' ? pest.blast.badge : pest.stinkBug.badge} ／ ${windNote}`,
         fieldIds: allIds.slice(0, 3),
-        suggestedCat: '防除',
+        suggestedCat: '農薬散布',
         suggestedMemo: `気象AI予察に基づく${targetPest}`
       });
     }

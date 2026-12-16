@@ -108,7 +108,7 @@ function parseAndPreviewMigrationText() {
     pendingMigrationItems = parsedRows.slice(1).map((cols, rowIdx) => {
       const areaA = haIdx !== -1 ? Math.round(Number(cols[haIdx] || 0.3) * 100) : Number(cols[aIdx] || 30);
       const catRaw = cols[catIdx] || '耕起';
-      const cat = catRaw.includes('肥') ? '施肥' : (catRaw.includes('防除') || catRaw.includes('散布') ? '防除' : catRaw);
+      const cat = catRaw.includes('肥') ? '施肥' : (catRaw.includes('除草') ? '除草剤' : (catRaw.includes('防除') || catRaw.includes('農薬') || catRaw.includes('散布') ? '農薬散布' : catRaw));
       const matName = matIdx !== -1 && cols[matIdx] !== '-' ? cols[matIdx] : '';
       const totalKg = qtyIdx !== -1 ? Number(cols[qtyIdx] || 0) : 0;
       const nPct = nIdx !== -1 ? Number(cols[nIdx] || 0) : 0;

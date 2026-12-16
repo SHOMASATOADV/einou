@@ -118,6 +118,9 @@ function editWorkLog(logId) {
     const dilSel = document.getElementById('dilutionSelect');
     const opt = [...dilSel.options].find(o => o.value.split('_')[0] === String(log.dilutionRate));
     if (opt) dilSel.value = opt.value;
+    if (typeof selectPestSubType === 'function' && (log.pestSubType === 'カメムシ' || log.pestSubType === '殺菌剤')) {
+      selectPestSubType(log.pestSubType);
+    }
   } else if (log.type === 'harvest') {
     currentHarvestBags = Number(log.harvestBags) || Math.max(10, Math.round((Number(log.totalKg) || 0) / 30));
     document.getElementById('harvestBagValue').textContent = currentHarvestBags;
@@ -244,8 +247,10 @@ function applyPesticidePayload_(newLog, totalArea) {
   });
 
   const summaryNames = selectedPests.map(p => p.name).join('＋');
+  const pestSubType = newLog.cat === '除草剤' ? '除草剤' : (currentPestSubType || 'カメムシ');
   Object.assign(newLog, {
     type: 'pesticide',
+    pestSubType,
     materialId: selectedPestIds.join(','),
     materialIds: selectedPestIds,
     inputQty: primaryUnitInfo.qty,
@@ -262,7 +267,7 @@ function applyPesticidePayload_(newLog, totalArea) {
     chemAmount: `${Math.round(totalChemMl).toLocaleString()} mL`,
     useCountLabel: selectedPests.map(p => `${p.activeIngredient || p.name}:上限${p.maxUse}回`).join(' / '),
     safetyOk: true,
-    materialSummary: `${summaryNames} (${dilRate}倍${selectedPests.length > 1 ? `・${selectedPests.length}剤混用` : ''} / 液量${totalWaterL}L)`
+    materialSummary: `[${pestSubType}] ${summaryNames} (${dilRate}倍${selectedPests.length > 1 ? `・${selectedPests.length}剤混用` : ''} / 液量${totalWaterL}L)`
   });
 }
 
@@ -317,6 +322,8 @@ function applyHarvestPayload_(newLog, totalArea) {
 
 const SUBMIT_PAYLOAD_BUILDERS = {
   '施肥': applyFertilizerPayload_,
+  '農薬散布': applyPesticidePayload_,
+  '除草剤': applyPesticidePayload_,
   '防除': applyPesticidePayload_,
   '収穫': applyHarvestPayload_
 };
@@ -336,7 +343,7 @@ function submitUnifiedWorkLog() {
   const abort = () => { restoreWorkLog_(editingBackup); };
 
   try {
-    if (currentWorkCat === '防除') {
+    if (currentWorkCat === '農薬散布' || currentWorkCat === '除草剤' || currentWorkCat === '防除') {
       const safety = evaluatePesticideSafety_(selectedFields, getSelectedPesticideIdsFromUi_(), workDateRaw);
       if (!safety.ok) {
         abort();

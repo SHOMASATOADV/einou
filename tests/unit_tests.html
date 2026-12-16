@@ -398,10 +398,13 @@
 
         const r2 = w.parseVoiceCommand('昨日 上山田A ドローン 1時間 引き継ぎ 入口水漏れ', mockFields, mockMachines);
         assertEqual(r2.fieldIds.join(','), 'F05', 'named field matched');
-        assertEqual(r2.cat, '防除', 'drone implies 防除');
+        assertEqual(r2.cat, '農薬散布', 'drone implies 農薬散布');
         assertEqual(r2.dateOffset, -1, 'yesterday offset');
         assertEqual(r2.machineId, 'M03', 'drone machine matched');
         assertEqual(r2.memo, '【引き継ぎ】入口水漏れ', 'handover memo prefixed');
+
+        const r3 = w.parseVoiceCommand('上山田A 除草剤 1時間', mockFields, mockMachines);
+        assertEqual(r3.cat, '除草剤', 'herbicide parsed as separate category 除草剤');
 
         const beforeOutdoor = doc.body.classList.contains('outdoor-mode');
         w.toggleOutdoorMode();

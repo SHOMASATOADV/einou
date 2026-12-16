@@ -7,7 +7,8 @@ const DEFAULT_WORK_CATEGORIES = [
   { id: '代かき', label: '代かき', icon: '🌊' },
   { id: '田植え', label: '田植え', icon: '🌱' },
   { id: '施肥', label: '施肥', icon: '🧪', locked: true },
-  { id: '防除', label: '防除', icon: '🛡️', locked: true },
+  { id: '農薬散布', label: '農薬散布', icon: '🛡️', locked: true },
+  { id: '除草剤', label: '除草剤', icon: '🌿', locked: true },
   { id: '収穫', label: '収穫・刈取', icon: '🌾', locked: true }
 ];
 
@@ -15,6 +16,11 @@ const FERTILIZER_SUBTYPES = [
   { id: '初期', label: '初期（基肥）', icon: '🌱' },
   { id: '追肥', label: '追肥', icon: '🌾' },
   { id: '土壌改良剤', label: '土壌改良剤', icon: '🪨' }
+];
+
+const PESTICIDE_SUBTYPES = [
+  { id: 'カメムシ', label: 'カメムシ', icon: '🪲' },
+  { id: '殺菌剤', label: '殺菌剤', icon: '🦠' }
 ];
 
 // 初期デフォルトデータ定義（空の初期状態）

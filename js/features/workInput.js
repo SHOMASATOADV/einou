@@ -65,6 +65,7 @@ function renderSelectOptions() {
 
   renderWorkCatUi_();
   renderFertTypeButtons_();
+  renderPestSubTypeButtons_();
 }
 
 function getWorkCategories_() {
@@ -130,8 +131,8 @@ function addCustomWorkCat() {
 
 function deleteCustomWorkCat(catId) {
   if (!catId) return;
-  if (catId === '施肥' || catId === '防除' || catId === '収穫') {
-    showToast('🔒 削除できません', '「施肥」「防除」「収穫」は専用計算（NPK・農薬安全・反収）と連動しているため削除できません。');
+  if (catId === '施肥' || catId === '農薬散布' || catId === '除草剤' || catId === '収穫') {
+    showToast('🔒 削除できません', '「施肥」「農薬散布」「除草剤」「収穫」は専用計算（NPK・農薬安全・反収）と連動しているため削除できません。');
     return;
   }
   const cats = getWorkCategories_();
@@ -173,6 +174,26 @@ function selectFertType(fertType) {
   const valid = ['初期', '追肥', '土壌改良剤'];
   currentFertType = valid.includes(fertType) ? fertType : '初期';
   renderFertTypeButtons_();
+  recalculatePreview();
+}
+
+function renderPestSubTypeButtons_() {
+  const active = currentPestSubType || 'カメムシ';
+  ['カメムシ', '殺菌剤'].forEach(t => {
+    const btn = document.getElementById('pestSubTypeBtn-' + t);
+    if (!btn) return;
+    if (t === active) {
+      btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow-sm transition';
+    } else {
+      btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] transition';
+    }
+  });
+}
+
+function selectPestSubType(subType) {
+  const valid = ['カメムシ', '殺菌剤'];
+  currentPestSubType = valid.includes(subType) ? subType : 'カメムシ';
+  renderPestSubTypeButtons_();
   recalculatePreview();
 }
 
@@ -243,10 +264,10 @@ function renderInputFieldGrid() {
 
 
 function applyPreset(presetType) {
-  const catMap = { fertilizer: '施肥', pesticide: '防除', tillage: '耕起' };
+  const catMap = { fertilizer: '施肥', pesticide: '農薬散布', tillage: '耕起' };
   const targetCat = catMap[presetType] || '施肥';
   const sortedLogs = [...workLogs].sort((a, b) => dateKey_(b.date).localeCompare(dateKey_(a.date)));
-  const latestLog = sortedLogs.find(l => l.cat === targetCat);
+  const latestLog = sortedLogs.find(l => l.cat === targetCat || (targetCat === '農薬散布' && l.cat === '防除'));
 
   const validFieldIds = (ids) => {
     const filtered = (ids || []).filter(id => fieldsData.some(f => f.id === id));
@@ -288,7 +309,10 @@ function applyPreset(presetType) {
     } else if (dilSel) {
       dilSel.value = '8_0.8';
     }
-    selectWorkCat('防除');
+    if (latestLog?.pestSubType && (latestLog.pestSubType === 'カメムシ' || latestLog.pestSubType === '殺菌剤')) {
+      selectPestSubType(latestLog.pestSubType);
+    }
+    selectWorkCat('農薬散布');
   } else if (presetType === 'tillage') {
     selectedFieldIds = validFieldIds(latestLog?.fieldIds || fieldsData.slice(0, 3).map(f => f.id));
     currentDuration = Number(latestLog?.duration) || 2.0;
@@ -307,9 +331,10 @@ function applyPreset(presetType) {
 }
 
 function selectWorkCat(cat) {
-  currentWorkCat = cat;
+  const normalizedCat = cat === '防除' ? '農薬散布' : cat;
+  currentWorkCat = normalizedCat;
   document.querySelectorAll('.work-cat-btn').forEach(btn => {
-    if (btn.dataset.cat === cat) {
+    if (btn.dataset.cat === normalizedCat) {
       btn.className = 'work-cat-btn py-2.5 px-2 rounded-xl border text-xs font-bold transition bg-emerald-600 text-white border-emerald-600 shadow-sm';
     } else {
       btn.className = 'work-cat-btn py-2.5 px-2 rounded-xl border text-xs font-bold transition bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]';
@@ -318,6 +343,7 @@ function selectWorkCat(cat) {
 
   const fertPanel = document.getElementById('fertilizerPanel');
   const pestPanel = document.getElementById('pesticidePanel');
+  const pestSubBar = document.getElementById('pestSubTypeBar');
   const harvPanel = document.getElementById('harvestPanel');
   const nonePanel = document.getElementById('noMaterialPanel');
   const secTitle = document.getElementById('materialSectionTitle');
@@ -327,19 +353,26 @@ function selectWorkCat(cat) {
   if (harvPanel) harvPanel.classList.add('hidden');
   nonePanel.classList.add('hidden');
 
-  if (cat === '施肥') {
+  if (normalizedCat === '施肥') {
     fertPanel.classList.remove('hidden');
     secTitle.textContent = '使用肥料・NPK自動積算（袋数を入れるだけで成分量を自動計算）';
-  } else if (cat === '防除') {
+  } else if (normalizedCat === '農薬散布') {
     pestPanel.classList.remove('hidden');
-    secTitle.textContent = '使用農薬（混用対応）・希釈逆算 ＆ 有効成分別安全基準チェック';
+    if (pestSubBar) pestSubBar.classList.remove('hidden');
+    renderPestSubTypeButtons_();
+    secTitle.textContent = '使用農薬（カメムシ／殺菌剤・混用対応）・希釈逆算 ＆ 安全基準チェック';
     toggleWeatherDetailPanel(true);
-  } else if (cat === '収穫') {
+  } else if (normalizedCat === '除草剤') {
+    pestPanel.classList.remove('hidden');
+    if (pestSubBar) pestSubBar.classList.add('hidden');
+    secTitle.textContent = '使用除草剤・希釈逆算 ＆ 安全基準（有効成分回数・PHI）チェック';
+    toggleWeatherDetailPanel(true);
+  } else if (normalizedCat === '収穫') {
     if (harvPanel) harvPanel.classList.remove('hidden');
     secTitle.textContent = '収穫・刈取記録（袋数・屑米を入れるだけで10a反収［俵/kg］と圃場別収量を自動按分）';
   } else {
     nonePanel.classList.remove('hidden');
-    secTitle.textContent = `使用資材（${cat}：資材消費なし）`;
+    secTitle.textContent = `使用資材（${normalizedCat}：資材消費なし）`;
   }
   recalculatePreview();
 }
@@ -474,6 +507,32 @@ function computePesticidePreview_(selectedFields, totalArea, weatherInfo) {
   return { selectedPests, totalWaterL, totalChemMl };
 }
 
+const PESTICIDE_PREVIEW_HANDLER_ = {
+  header: '按分散布液量 (薬量)',
+  formatCell: (ratio, ctx) => {
+    const fWater = ctx.pestPreview.totalWaterL * ratio;
+    const fChem = ctx.pestPreview.totalChemMl * ratio;
+    const mixSuffix = ctx.pestPreview.selectedPests.length > 1 ? `×${ctx.pestPreview.selectedPests.length}剤` : '';
+    return rawHtml(`${fWater.toFixed(1)}L <span class="text-sky-600 font-semibold">(${Math.round(fChem)}mL${mixSuffix})</span>`);
+  },
+  stockSummary: (ctx) => {
+    const tag = currentWorkCat === '除草剤' ? '[除草剤] ' : `[${currentPestSubType || 'カメムシ'}] `;
+    return ctx.pestPreview.selectedPests.length > 0
+      ? tag + ctx.pestPreview.selectedPests.map(p => {
+        const unitInfo = calcPesticideUnitQty(p, ctx.totalArea, ctx.pestPreview.totalChemMl);
+        if (unitInfo.isLiquid) {
+          const curMl = Math.round(Number(p.stockMl) || 0);
+          const nextMl = Math.max(0, curMl - unitInfo.neededMl);
+          return `${p.name}: 残${curMl.toLocaleString()}mL → ${nextMl.toLocaleString()}mL (-${unitInfo.neededMl.toLocaleString()}mL)`;
+        }
+        const curKg = Math.round((Number(p.stockKg) || 0) * 10) / 10;
+        const nextKg = Math.max(0, Math.round((curKg - unitInfo.neededKg) * 10) / 10);
+        return `${p.name}: 残${curKg}kg → ${nextKg}kg (-${unitInfo.neededKg}kg)`;
+      }).join(' ／ ')
+      : '農薬・除草剤マスタ未登録（＋追加 または 資源タブから登録してください）';
+  }
+};
+
 const PREVIEW_HANDLERS = {
   '施肥': {
     header: '按分施肥量 (N成分)',
@@ -486,28 +545,9 @@ const PREVIEW_HANDLERS = {
       ? `[${currentFertType || '初期'}] ${ctx.fertPreview.fert.name}: 現在庫 ${ctx.fertPreview.fert.stock}袋 → 登録後 ${Math.max(0, ctx.fertPreview.fert.stock - currentBags)}袋`
       : '肥料マスタ未登録（＋追加 または 資源タブから登録してください）'
   },
-  '防除': {
-    header: '按分散布液量 (薬量)',
-    formatCell: (ratio, ctx) => {
-      const fWater = ctx.pestPreview.totalWaterL * ratio;
-      const fChem = ctx.pestPreview.totalChemMl * ratio;
-      const mixSuffix = ctx.pestPreview.selectedPests.length > 1 ? `×${ctx.pestPreview.selectedPests.length}剤` : '';
-      return rawHtml(`${fWater.toFixed(1)}L <span class="text-sky-600 font-semibold">(${Math.round(fChem)}mL${mixSuffix})</span>`);
-    },
-    stockSummary: (ctx) => ctx.pestPreview.selectedPests.length > 0
-      ? ctx.pestPreview.selectedPests.map(p => {
-        const unitInfo = calcPesticideUnitQty(p, ctx.totalArea, ctx.pestPreview.totalChemMl);
-        if (unitInfo.isLiquid) {
-          const curMl = Math.round(Number(p.stockMl) || 0);
-          const nextMl = Math.max(0, curMl - unitInfo.neededMl);
-          return `${p.name}: 残${curMl.toLocaleString()}mL → ${nextMl.toLocaleString()}mL (-${unitInfo.neededMl.toLocaleString()}mL)`;
-        }
-        const curKg = Math.round((Number(p.stockKg) || 0) * 10) / 10;
-        const nextKg = Math.max(0, Math.round((curKg - unitInfo.neededKg) * 10) / 10);
-        return `${p.name}: 残${curKg}kg → ${nextKg}kg (-${unitInfo.neededKg}kg)`;
-      }).join(' ／ ')
-      : '農薬マスタ未登録（＋追加 または 資源タブから登録してください）'
-  },
+  '農薬散布': PESTICIDE_PREVIEW_HANDLER_,
+  '除草剤': PESTICIDE_PREVIEW_HANDLER_,
+  '防除': PESTICIDE_PREVIEW_HANDLER_,
   '収穫': {
     header: '按分収量 (反収)',
     formatCell: (ratio, ctx) => {
@@ -586,7 +626,9 @@ function recalculatePreview() {
     windDir: weatherInfo.windDirVal,
     windSpeedMs: weatherInfo.windSpeedVal
   });
-  const catLabel = currentWorkCat === '施肥' ? `施肥（${currentFertType || '初期'}）` : currentWorkCat;
+  const catLabel = currentWorkCat === '施肥'
+    ? `施肥（${currentFertType || '初期'}）`
+    : (currentWorkCat === '農薬散布' ? `農薬散布（${currentPestSubType || 'カメムシ'}）` : currentWorkCat);
   document.getElementById('previewDiarySummary').textContent =
     `天候: ${weatherSummary} / 作業者: ${workerName} / 分類: ${catLabel} / 合計: ${currentDuration.toFixed(1)}h (${selectedFields.length}筆へ按分)${memoPreview}`;
 

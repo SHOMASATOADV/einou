@@ -270,7 +270,7 @@ function applyScannedMaterialToForm(slot = 'primary') {
     const sel = document.getElementById('fertilizerSelect');
     if (sel) sel.value = m.id;
   } else if (m.type === 'pesticide') {
-    selectWorkCat('防除');
+    selectWorkCat('農薬散布');
     if (slot === 'mix') {
       const mixSel = document.getElementById('pesticideMixSelect');
       if (mixSel) mixSel.value = m.id;
@@ -283,7 +283,7 @@ function applyScannedMaterialToForm(slot = 'primary') {
   closeBarcodeScanModal();
   showToast(
     `✅ ${m.item.name} を${slot === 'mix' ? '第2農薬（混用）' : '使用資材'}にセットしました`,
-    `作業分類を「${m.type === 'fertilizer' ? '施肥' : '防除'}」へ自動切替しました。`
+    `作業分類を「${m.type === 'fertilizer' ? '施肥' : '農薬散布'}」へ自動切替しました。`
   );
 }
 

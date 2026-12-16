@@ -128,7 +128,7 @@
             <div class="text-xs text-[var(--muted-foreground)] truncate">くみあいオール14 / ブロードキャスタ</div>
           </button>
           <button data-action="applyPreset" data-arg="pesticide" class="text-left p-2.5 rounded-xl border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 transition">
-            <div class="text-xs font-bold text-sky-600">🚁 ドローン防除</div>
+            <div class="text-xs font-bold text-sky-600">🚁 ドローン農薬散布</div>
             <div class="text-xs text-[var(--muted-foreground)] truncate">アミスター8倍 / DJI T30</div>
           </button>
           <button data-action="applyPreset" data-arg="tillage" class="text-left p-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 transition">
@@ -257,10 +257,10 @@
             <button type="button" data-action="resetWorkCategories" class="px-3 py-2 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 font-bold border border-[var(--border)] transition shrink-0">↺ 標準に戻す</button>
           </div>
           <div id="workCatChipList" class="flex flex-wrap gap-1.5"></div>
-          <div class="text-[11px] text-[var(--muted-foreground)]">※「施肥」「防除」「収穫」は専用計算（NPK・農薬安全・反収）と連動しているため削除できません。</div>
+          <div class="text-[11px] text-[var(--muted-foreground)]">※「施肥」「農薬散布」「除草剤」「収穫」は専用計算（NPK・農薬安全・反収）と連動しているため削除できません。</div>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mb-4" id="workCatButtons">
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 mb-4" id="workCatButtons">
           <!-- JS(renderWorkCatUi_)で動的描画 -->
         </div>
 
@@ -408,8 +408,16 @@
           </div>
         </div>
 
-        <!-- 防除（農薬希釈逆算・混用対応＆有効成分安全基準チェック）モードUI -->
+        <!-- 農薬散布・除草剤（農薬希釈逆算・混用対応＆有効成分安全基準チェック）モードUI -->
         <div id="pesticidePanel" class="hidden">
+          <!-- 農薬散布の目的選択（カメムシ・殺菌剤）※「農薬散布」選択時のみ表示 -->
+          <div id="pestSubTypeBar" class="flex items-center justify-between flex-wrap gap-2 mb-3 p-2.5 rounded-xl bg-[var(--card)] border border-sky-500/40">
+            <span class="text-xs font-bold text-sky-700 dark:text-sky-300">🛡️ 農薬散布の区分（カメムシ・殺菌剤）</span>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" data-action="selectPestSubType" data-arg="カメムシ" id="pestSubTypeBtn-カメムシ" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow-sm transition">🪲 カメムシ</button>
+              <button type="button" data-action="selectPestSubType" data-arg="殺菌剤" id="pestSubTypeBtn-殺菌剤" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] transition">🦠 殺菌剤</button>
+            </div>
+          </div>
           <div class="flex items-center justify-between flex-wrap gap-2 mb-3 p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
             <span class="text-xs font-bold text-[var(--muted-foreground)]">🏷️ 農薬カテゴリー絞込（誤散布防止）</span>
             <div class="flex items-center gap-1.5 flex-wrap" id="inputPestCategoryBar">
@@ -656,7 +664,8 @@
           <select id="diaryCatFilter" data-change="renderDiaryTimeline" class="px-2.5 py-1.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
             <option value="ALL">すべての分類</option>
             <option value="施肥">🧪 施肥</option>
-            <option value="防除">🛡️ 防除</option>
+            <option value="農薬散布">🛡️ 農薬散布</option>
+            <option value="除草剤">🌿 除草剤</option>
             <option value="耕起">🚜 耕起</option>
             <option value="代かき">🌊 代かき</option>
             <option value="田植え">🌱 田植え</option>
@@ -685,7 +694,8 @@
           <button data-action="setHeatmapLayer" data-arg="all" id="heatBtn-all" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white">全体進捗</button>
           <button data-action="setHeatmapLayer" data-arg="耕起" id="heatBtn-耕起" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">耕起</button>
           <button data-action="setHeatmapLayer" data-arg="施肥" id="heatBtn-施肥" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">施肥</button>
-          <button data-action="setHeatmapLayer" data-arg="防除" id="heatBtn-防除" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">防除</button>
+          <button data-action="setHeatmapLayer" data-arg="農薬散布" id="heatBtn-農薬散布" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">農薬散布</button>
+          <button data-action="setHeatmapLayer" data-arg="除草剤" id="heatBtn-除草剤" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">除草剤</button>
           <button data-action="setHeatmapLayer" data-arg="temp" id="heatBtn-temp" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">🌡️ 積算温度・刈取適期</button>
         </div>
       </div>
