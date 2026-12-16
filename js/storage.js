@@ -9,6 +9,7 @@ const AppState = {
   machines: {},
   workCategories: typeof DEFAULT_WORK_CATEGORIES !== 'undefined' ? DEFAULT_WORK_CATEGORIES.map(c => ({ ...c })) : [],
   machineCategories: typeof DEFAULT_MACHINE_CATEGORIES !== 'undefined' ? [...DEFAULT_MACHINE_CATEGORIES] : [],
+  workers: typeof DEFAULT_WORKERS !== 'undefined' ? [...DEFAULT_WORKERS] : ['佐藤 健一'],
   costSettings: { hourlyWageYen: 1500, ricePricePerTawaraYen: 18500, wasteRicePricePerKgYen: 50, limitedRiceMaxIngredientCount: 10 },
   workLogs: [],
   workOrders: [],
@@ -222,6 +223,7 @@ function getPersistPayload_() {
     machines,
     workCategories,
     machineCategories,
+    workers,
     costSettings,
     workLogs,
     workOrders,
@@ -488,6 +490,19 @@ function applyParsedState_(parsed) {
     machineCategories = cleanedM;
   } else {
     machineCategories = Array.isArray(def.machineCategories) ? [...def.machineCategories] : ['トラクター', 'コンバイン', '田植機', '草刈り機', '散布機', '米調整機', 'その他'];
+  }
+  if (Array.isArray(parsed.workers) && parsed.workers.length > 0) {
+    const seenW = new Set();
+    const cleanedW = [];
+    parsed.workers.forEach(w => {
+      const s = String(w || '').trim();
+      if (!s || seenW.has(s)) return;
+      seenW.add(s);
+      cleanedW.push(s);
+    });
+    workers = cleanedW.length > 0 ? cleanedW : ['佐藤 健一'];
+  } else {
+    workers = Array.isArray(def.workers) && def.workers.length > 0 ? [...def.workers] : ['佐藤 健一'];
   }
   workLogs = Array.isArray(safeParsed.workLogs) ? safeParsed.workLogs : def.workLogs;
   workOrders = Array.isArray(safeParsed.workOrders) ? safeParsed.workOrders : (def.workOrders || []);

@@ -39,6 +39,10 @@ const DEFAULT_MACHINE_CATEGORIES = [
   'その他'
 ];
 
+const DEFAULT_WORKERS = [
+  '佐藤 健一'
+];
+
 // 初期デフォルトデータ定義（空の初期状態）
 const DEFAULT_STATE = {
   schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -50,6 +54,7 @@ const DEFAULT_STATE = {
   machines: {},
   workCategories: DEFAULT_WORK_CATEGORIES.map(c => ({ ...c })),
   machineCategories: [...DEFAULT_MACHINE_CATEGORIES],
+  workers: [...DEFAULT_WORKERS],
   costSettings: {
     hourlyWageYen: 1500,
     ricePricePerTawaraYen: 18500,

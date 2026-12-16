@@ -32,6 +32,7 @@ function renderTabView_(tabName) {
   } else if (tabName === 'settings') {
     if (typeof renderFamicSyncStatus === 'function') renderFamicSyncStatus();
     if (typeof renderMachineCategorySelects_ === 'function') renderMachineCategorySelects_();
+    if (typeof renderWorkerSelectUi_ === 'function') renderWorkerSelectUi_();
     renderFiscalYearUi_();
   }
   refreshInteractiveMaps_();
@@ -187,6 +188,8 @@ registerActionHandlers({
   addNewMachineMaster: (el) => addNewMachineMaster(el.dataset.arg),
   addCustomMachineCategory: (el) => addCustomMachineCategory(el.dataset.arg),
   deleteCustomMachineCategory: (el) => deleteCustomMachineCategory(el.dataset.arg),
+  addCustomWorker: (el) => addCustomWorker(el.dataset.arg),
+  deleteCustomWorker: (el) => deleteCustomWorker(el.dataset.arg),
   addNewFieldMaster: () => addNewFieldMaster(),
   deleteFieldMaster: (el) => deleteFieldMaster(el.dataset.arg === 'current' ? currentInspectedFieldId : el.dataset.arg),
   deleteMachineMaster: (el) => deleteMachineMaster(el.dataset.arg),

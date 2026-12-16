@@ -271,7 +271,12 @@ function renderTeamDispatchPanel() {
                 `<option value="${escapeHtml(c.id)}">${escapeHtml(c.icon || '🛠️')} ${escapeHtml(c.label || c.id)}</option>`
               ).join(''))}
             </select>
-            <input type="text" id="dispatchAssigneeInput" placeholder="担当（例: 高橋 誠）" class="px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs">
+            <select id="dispatchAssigneeInput" class="px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold">
+              <option value="全員">👥 全員</option>
+              ${rawHtml((typeof getWorkers_ === 'function' ? getWorkers_() : ['佐藤 健一']).map(w =>
+                `<option value="${escapeHtml(w)}">👤 ${escapeHtml(w)}</option>`
+              ).join(''))}
+            </select>
             <input type="text" id="dispatchNoteInput" placeholder="指示メモ（例: 午前中に水口確認）" class="px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs">
             <button type="button" data-action="createTeamWorkOrder" class="col-span-2 sm:col-span-1 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold shadow-sm">📢 指示を発行</button>
           </div>

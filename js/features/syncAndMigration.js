@@ -280,6 +280,7 @@ function exportFullBackupJson() {
     machines,
     workCategories,
     machineCategories,
+    workers,
     workLogs,
     workOrders,
     fuelLogs,

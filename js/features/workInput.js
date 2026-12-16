@@ -67,6 +67,73 @@ function renderSelectOptions() {
   renderFertTypeButtons_();
   renderPestSubTypeButtons_();
   renderHerbSubTypeButtons_();
+  renderWorkerSelectUi_();
+}
+
+function getWorkers_() {
+  if (Array.isArray(workers) && workers.length > 0) return workers;
+  return typeof DEFAULT_WORKERS !== 'undefined' && DEFAULT_WORKERS.length > 0 ? [...DEFAULT_WORKERS] : ['佐藤 健一'];
+}
+
+function renderWorkerSelectUi_(selectName) {
+  const list = getWorkers_();
+  const sel = document.getElementById('workerNameInput');
+  if (sel) {
+    const prev = selectName || sel.value;
+    const opts = [...list];
+    if (prev && !opts.includes(prev)) opts.push(prev);
+    sel.innerHTML = opts.map(w => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`).join('');
+    sel.value = opts.includes(prev) ? prev : opts[0];
+  }
+
+  const chipHtml = list.map(w => {
+    const delBtn = list.length > 1
+      ? `<button type="button" data-action="deleteCustomWorker" data-arg="${escapeHtml(w)}" class="ml-1 px-1.5 py-0.5 rounded bg-red-500/15 hover:bg-red-500/30 text-red-600 font-bold" title="この作業者を削除">✕</button>`
+      : '';
+    return `<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] text-xs font-semibold">👤 ${escapeHtml(w)}${delBtn}</span>`;
+  }).join('');
+
+  ['quickWorkerChipList', 'settingsWorkerChipList'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = chipHtml;
+  });
+}
+
+function addCustomWorker(source) {
+  const isQuick = source === 'quick';
+  const inputEl = document.getElementById(isQuick ? 'quickWorkerNewInput' : 'settingsWorkerNewInput');
+  const name = (inputEl?.value || '').trim();
+  if (!name) {
+    showToast('⚠️ 入力確認', '登録する作業者名を入力してください（例：高橋 誠）。');
+    return;
+  }
+  const list = getWorkers_();
+  if (list.includes(name)) {
+    showToast('⚠️ 重複エラー', `作業者「${name}」はすでにリストに登録されています。`);
+    renderWorkerSelectUi_(name);
+    recalculatePreview();
+    return;
+  }
+  workers = [...list, name];
+  if (inputEl) inputEl.value = '';
+  commitStateChange_();
+  renderWorkerSelectUi_(name);
+  recalculatePreview();
+  showToast(`✅ 作業者「${name}」をリストに追加しました`, 'プルダウンからすぐに選択できます。');
+}
+
+function deleteCustomWorker(workerName) {
+  const list = getWorkers_();
+  if (list.length <= 1) {
+    showToast('⚠️ 削除不可', '最低1名の作業者が必要です。');
+    return;
+  }
+  if (!list.includes(workerName)) return;
+  workers = list.filter(w => w !== workerName);
+  commitStateChange_();
+  renderWorkerSelectUi_();
+  recalculatePreview();
+  showToast(`🗑️ 作業者「${workerName}」をリストから削除しました`, '過去の日誌履歴の作業者名はそのまま保持されます。');
 }
 
 function getWorkCategories_() {

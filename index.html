@@ -111,11 +111,27 @@
           <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">FIELD FIRST PWA</span>
           <h2 class="text-lg font-bold text-[var(--foreground)]">現場1アクション同時登録（日報 × 圃場履歴）</h2>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
           <input type="date" id="workDateInput" value="" data-change="recalculatePreview" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
           <button type="button" data-action="setTodayWorkDate" class="px-2 py-1.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs font-bold text-[var(--secondary-foreground)] hover:opacity-80" title="本日の日付をセット">📅 今日</button>
-          <input type="text" id="workerNameInput" value="佐藤 健一" data-input="recalculatePreview" placeholder="作業者名" class="w-28 px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+          <select id="workerNameInput" data-change="recalculatePreview" title="作業者を選択" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)] min-w-[110px]">
+            <option value="佐藤 健一">佐藤 健一</option>
+          </select>
+          <button type="button" data-action="toggleQuickAddPanel" data-arg="quickWorkerPanel" class="px-2 py-1.5 rounded-lg bg-emerald-600/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/25 text-xs font-bold transition" title="作業者リストを追加・編集">👤＋</button>
         </div>
+      </div>
+
+      <!-- 作業者リスト クイック登録・管理パネル -->
+      <div id="quickWorkerPanel" class="hidden mb-4 p-3.5 rounded-2xl bg-[var(--background)] border-2 border-emerald-500/40 text-xs space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-emerald-700 dark:text-emerald-300">👤 作業者リストを登録・管理（プルダウンへ即時反映）</span>
+          <button type="button" data-action="toggleQuickAddPanel" data-arg="quickWorkerPanel" data-arg2="false" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-bold">✕ 閉じる</button>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <input type="text" id="quickWorkerNewInput" placeholder="作業者名を入力（例: 高橋 誠、鈴木 花子）" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] font-semibold">
+          <button type="button" data-action="addCustomWorker" data-arg="quick" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition shrink-0">＋ 作業者を追加</button>
+        </div>
+        <div id="quickWorkerChipList" class="flex flex-wrap gap-1.5"></div>
       </div>
 
       <!-- STEP 0: 「前回と同じ」ワンタップ呼び出しバー ＆ 音声一括入力 -->
@@ -1740,6 +1756,21 @@
             💾 保存
           </button>
         </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-1">
+          <h2 class="text-base font-bold text-[var(--foreground)]">👤 作業者リスト管理（プルダウン登録）</h2>
+          <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 text-[11px] font-bold">端末保存</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mb-3">
+          よく作業するスタッフ・家族を登録しておくと、現場入力やチーム作業指示のプルダウンから1タップで選択できます。
+        </p>
+        <div class="flex items-center gap-2 mb-3">
+          <input type="text" id="settingsWorkerNewInput" placeholder="作業者名（例: 高橋 誠、鈴木 花子）" class="flex-1 px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-semibold">
+          <button type="button" data-action="addCustomWorker" data-arg="settings" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shrink-0 transition">＋ 追加</button>
+        </div>
+        <div id="settingsWorkerChipList" class="flex flex-wrap gap-1.5"></div>
       </div>
 
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">

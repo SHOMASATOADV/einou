@@ -77,7 +77,11 @@ function editWorkLog(logId) {
   editingLogId = logId;
 
   document.getElementById('workDateInput').value = dateKey_(log.date).replace(/\//g, '-');
-  document.getElementById('workerNameInput').value = log.worker || '';
+  if (typeof renderWorkerSelectUi_ === 'function') {
+    renderWorkerSelectUi_(log.worker || '');
+  } else {
+    document.getElementById('workerNameInput').value = log.worker || '';
+  }
   if (document.getElementById('workWeatherSelect')) {
     document.getElementById('workWeatherSelect').value = log.weather || '☀️ 晴れ';
   }
