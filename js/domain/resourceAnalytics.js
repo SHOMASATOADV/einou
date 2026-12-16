@@ -152,7 +152,7 @@ function enrichRepairLogsWithIntervals_(logs = [], filterMachId = 'ALL') {
 function getDefaultFuelTypeForMachine_(m) {
   const cat = String(m?.cat || '');
   const name = String(m?.name || '');
-  if (/ドローン|バッテリー|電動/.test(cat + name)) return '充電(kWh)';
+  if (/ドローン|バッテリー|電動/.test(cat + name)) return '電気';
   if (/刈払|2スト|チェーンソー/.test(cat + name)) return '混合油';
   if (/モア|草刈|田植|管理機|運搬/.test(cat + name)) return 'ガソリン';
   if (/乾燥/.test(cat + name)) return '灯油';

@@ -330,7 +330,7 @@ function renderFuelManagementPanel_() {
 
   const machOpts = buildMachineSelectOptions_(machineArr, selectedMach);
 
-  const fuelTypes = ['軽油', 'ガソリン', '混合油', '灯油', '充電(kWh)'];
+  const fuelTypes = ['軽油', 'ガソリン', '混合油', '灯油', '電気'];
   const fuelTypeOpts = fuelTypes.map(ft => safeHtml`<option value="${ft}"${rawHtml(ft === defaultFuel ? ' selected' : '')}>${ft}</option>`).join('');
 
   const sortedFuelLogs = [...(fuelLogs || [])]
@@ -342,7 +342,7 @@ function renderFuelManagementPanel_() {
   const logRows = recentLogs.length > 0
     ? recentLogs.map(l => {
         const mName = machines[l.machineId]?.name || l.machineName || l.machineId;
-        const unit = l.fuelType === '充電(kWh)' ? 'kWh' : 'L';
+        const unit = (l.fuelType === '電気' || l.fuelType === '充電(kWh)') ? 'kWh' : 'L';
         const syncBadge = l.hourSynced
           ? safeHtml`<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">🔄 メーター連動</span>`
           : '';
@@ -591,7 +591,7 @@ function renderResourcesTab() {
         : safeHtml`<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600">正常（次回まで ${remain}h）</span>`;
 
       const fuelStats = calcMachineFuelStats_(m.id, fuelByMach.get(m.id) || []);
-      const fuelUnit = m.fuelType === '充電(kWh)' ? 'kWh' : 'L';
+      const fuelUnit = (m.fuelType === '電気' || m.fuelType === '充電(kWh)') ? 'kWh' : 'L';
       const fuelBadge = fuelStats.count > 0
         ? `⛽ ${m.fuelType}: 累計 ${fuelStats.totalLiters.toFixed(1)}${fuelUnit}（¥${fuelStats.totalCostYen.toLocaleString()}${fuelStats.avgLitersPerHour !== null ? ` / 燃費 ${fuelStats.avgLitersPerHour}${fuelUnit}/h` : ''}）`
         : `⛽ 燃料: ${m.fuelType}（未記録）`;
@@ -632,7 +632,7 @@ function renderResourcesTab() {
         <div class="p-4 rounded-2xl bg-[var(--background)] border border-[var(--border)] space-y-2.5">
           <div class="flex items-center justify-between flex-wrap gap-2">
             <div>
-              <span class="text-[11px] font-bold text-emerald-600">[${m.cat || '農機具'}] 稼働単価: ${(Number(m.hourlyCostYen) || 2500).toLocaleString()}円/h</span>
+              <span class="text-[11px] font-bold text-emerald-600">[${m.cat || '農機具'}] 使用燃料: ${m.fuelType === '充電(kWh)' ? '電気' : (m.fuelType || '軽油')}</span>
               <div class="font-bold text-sm text-[var(--foreground)]">${m.name}</div>
             </div>
             <div class="flex items-center gap-1.5">
@@ -1056,7 +1056,7 @@ function addNewMachineMaster(source) {
   const cat = document.getElementById(isQuick ? 'quickMachCat' : 'newMachCat')?.value || 'トラクター';
   const currentHour = Math.max(0, Number(document.getElementById(isQuick ? 'quickMachHour' : 'newMachHour')?.value || 0));
   const interval = Math.max(10, Number(document.getElementById(isQuick ? 'quickMachInterval' : 'newMachInterval')?.value || 50));
-  const hourlyCostYen = Math.max(0, Number(document.getElementById(isQuick ? 'quickMachCost' : 'newMachCost')?.value || 2500));
+  const hourlyCostYen = 0;
 
   if (!name) {
     showToast('⚠️ 入力確認', '機材・農機具名称を入力してください。');
