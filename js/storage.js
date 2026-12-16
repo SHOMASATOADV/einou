@@ -36,6 +36,7 @@ const UiState = {
   currentWorkCat: '\u65bd\u80a5',
   currentFertType: '\u521d\u671f',
   currentPestSubType: '\u30ab\u30e1\u30e0\u30b7',
+  currentHerbSubType: '\u521d\u671f',
   currentDuration: 2.0,
   currentBags: 10,
   currentHarvestBags: 180,

@@ -418,6 +418,14 @@
               <button type="button" data-action="selectPestSubType" data-arg="殺菌剤" id="pestSubTypeBtn-殺菌剤" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] transition">🦠 殺菌剤</button>
             </div>
           </div>
+          <!-- 除草剤の区分選択（初期・中期）※「除草剤」選択時のみ表示 -->
+          <div id="herbSubTypeBar" class="hidden flex items-center justify-between flex-wrap gap-2 mb-3 p-2.5 rounded-xl bg-[var(--card)] border border-emerald-500/40">
+            <span class="text-xs font-bold text-emerald-700 dark:text-emerald-300">🌿 除草剤の区分（初期・中期）</span>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" data-action="selectHerbSubType" data-arg="初期" id="herbSubTypeBtn-初期" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition">🌱 初期（初期剤）</button>
+              <button type="button" data-action="selectHerbSubType" data-arg="中期" id="herbSubTypeBtn-中期" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] transition">🌿 中期（中後期剤）</button>
+            </div>
+          </div>
           <div class="flex items-center justify-between flex-wrap gap-2 mb-3 p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
             <span class="text-xs font-bold text-[var(--muted-foreground)]">🏷️ 農薬カテゴリー絞込（誤散布防止）</span>
             <div class="flex items-center gap-1.5 flex-wrap" id="inputPestCategoryBar">

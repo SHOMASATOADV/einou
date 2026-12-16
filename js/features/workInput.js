@@ -66,6 +66,7 @@ function renderSelectOptions() {
   renderWorkCatUi_();
   renderFertTypeButtons_();
   renderPestSubTypeButtons_();
+  renderHerbSubTypeButtons_();
 }
 
 function getWorkCategories_() {
@@ -194,6 +195,26 @@ function selectPestSubType(subType) {
   const valid = ['カメムシ', '殺菌剤'];
   currentPestSubType = valid.includes(subType) ? subType : 'カメムシ';
   renderPestSubTypeButtons_();
+  recalculatePreview();
+}
+
+function renderHerbSubTypeButtons_() {
+  const active = currentHerbSubType || '初期';
+  ['初期', '中期'].forEach(t => {
+    const btn = document.getElementById('herbSubTypeBtn-' + t);
+    if (!btn) return;
+    if (t === active) {
+      btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition';
+    } else {
+      btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] transition';
+    }
+  });
+}
+
+function selectHerbSubType(subType) {
+  const valid = ['初期', '中期'];
+  currentHerbSubType = valid.includes(subType) ? subType : '初期';
+  renderHerbSubTypeButtons_();
   recalculatePreview();
 }
 
@@ -344,6 +365,7 @@ function selectWorkCat(cat) {
   const fertPanel = document.getElementById('fertilizerPanel');
   const pestPanel = document.getElementById('pesticidePanel');
   const pestSubBar = document.getElementById('pestSubTypeBar');
+  const herbSubBar = document.getElementById('herbSubTypeBar');
   const harvPanel = document.getElementById('harvestPanel');
   const nonePanel = document.getElementById('noMaterialPanel');
   const secTitle = document.getElementById('materialSectionTitle');
@@ -359,13 +381,16 @@ function selectWorkCat(cat) {
   } else if (normalizedCat === '農薬散布') {
     pestPanel.classList.remove('hidden');
     if (pestSubBar) pestSubBar.classList.remove('hidden');
+    if (herbSubBar) herbSubBar.classList.add('hidden');
     renderPestSubTypeButtons_();
     secTitle.textContent = '使用農薬（カメムシ／殺菌剤・混用対応）・希釈逆算 ＆ 安全基準チェック';
     toggleWeatherDetailPanel(true);
   } else if (normalizedCat === '除草剤') {
     pestPanel.classList.remove('hidden');
     if (pestSubBar) pestSubBar.classList.add('hidden');
-    secTitle.textContent = '使用除草剤・希釈逆算 ＆ 安全基準（有効成分回数・PHI）チェック';
+    if (herbSubBar) herbSubBar.classList.remove('hidden');
+    renderHerbSubTypeButtons_();
+    secTitle.textContent = '使用除草剤（初期／中期）・希釈逆算 ＆ 安全基準（有効成分回数・PHI）チェック';
     toggleWeatherDetailPanel(true);
   } else if (normalizedCat === '収穫') {
     if (harvPanel) harvPanel.classList.remove('hidden');
@@ -516,7 +541,9 @@ const PESTICIDE_PREVIEW_HANDLER_ = {
     return rawHtml(`${fWater.toFixed(1)}L <span class="text-sky-600 font-semibold">(${Math.round(fChem)}mL${mixSuffix})</span>`);
   },
   stockSummary: (ctx) => {
-    const tag = currentWorkCat === '除草剤' ? '[除草剤] ' : `[${currentPestSubType || 'カメムシ'}] `;
+    const tag = currentWorkCat === '除草剤'
+      ? `[除草剤・${currentHerbSubType || '初期'}] `
+      : `[${currentPestSubType || 'カメムシ'}] `;
     return ctx.pestPreview.selectedPests.length > 0
       ? tag + ctx.pestPreview.selectedPests.map(p => {
         const unitInfo = calcPesticideUnitQty(p, ctx.totalArea, ctx.pestPreview.totalChemMl);
@@ -628,7 +655,9 @@ function recalculatePreview() {
   });
   const catLabel = currentWorkCat === '施肥'
     ? `施肥（${currentFertType || '初期'}）`
-    : (currentWorkCat === '農薬散布' ? `農薬散布（${currentPestSubType || 'カメムシ'}）` : currentWorkCat);
+    : (currentWorkCat === '農薬散布'
+      ? `農薬散布（${currentPestSubType || 'カメムシ'}）`
+      : (currentWorkCat === '除草剤' ? `除草剤（${currentHerbSubType || '初期'}）` : currentWorkCat));
   document.getElementById('previewDiarySummary').textContent =
     `天候: ${weatherSummary} / 作業者: ${workerName} / 分類: ${catLabel} / 合計: ${currentDuration.toFixed(1)}h (${selectedFields.length}筆へ按分)${memoPreview}`;
 

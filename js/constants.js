@@ -23,6 +23,11 @@ const PESTICIDE_SUBTYPES = [
   { id: '殺菌剤', label: '殺菌剤', icon: '🦠' }
 ];
 
+const HERBICIDE_SUBTYPES = [
+  { id: '初期', label: '初期（初期剤）', icon: '🌱' },
+  { id: '中期', label: '中期（中後期剤）', icon: '🌿' }
+];
+
 // 初期デフォルトデータ定義（空の初期状態）
 const DEFAULT_STATE = {
   schemaVersion: CURRENT_SCHEMA_VERSION,

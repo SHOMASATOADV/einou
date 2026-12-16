@@ -168,6 +168,7 @@ registerActionHandlers({
   resetWorkCategories: () => resetWorkCategories(),
   selectFertType: (el) => selectFertType(el.dataset.arg),
   selectPestSubType: (el) => selectPestSubType(el.dataset.arg),
+  selectHerbSubType: (el) => selectHerbSubType(el.dataset.arg),
   toggleWeatherDetailPanel: () => toggleWeatherDetailPanel(),
   adjustDuration: (el) => adjustDuration(Number(el.dataset.arg)),
   adjustBags: (el) => adjustBags(Number(el.dataset.arg)),
