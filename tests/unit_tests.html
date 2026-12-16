@@ -403,8 +403,8 @@
         assertEqual(r2.machineId, 'M03', 'drone machine matched');
         assertEqual(r2.memo, '【引き継ぎ】入口水漏れ', 'handover memo prefixed');
 
-        const r3 = w.parseVoiceCommand('上山田A 除草剤 1時間', mockFields, mockMachines);
-        assertEqual(r3.cat, '除草剤', 'herbicide parsed as separate category 除草剤');
+        const r3 = w.parseVoiceCommand('上山田A 除草 1時間', mockFields, mockMachines);
+        assertEqual(r3.cat, '除草', 'herbicide parsed as separate category 除草');
 
         const beforeOutdoor = doc.body.classList.contains('outdoor-mode');
         w.toggleOutdoorMode();

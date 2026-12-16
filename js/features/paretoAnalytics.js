@@ -14,7 +14,7 @@ const PARETO_DEMO_LOGS = [
   { date: '2026/05/22', cat: '草刈り', duration: 12.0, machineId: 'M02' },
   { date: '2026/06/14', cat: '草刈り', duration: 15.5, machineId: 'M02' },
   { date: '2026/06/26', cat: '農薬散布', duration: 5.0, machineId: 'M03' },
-  { date: '2026/07/09', cat: '除草剤', duration: 16.5, machineId: 'M02' },
+  { date: '2026/07/09', cat: '除草', duration: 16.5, machineId: 'M02' },
   { date: '2026/07/20', cat: '施肥', duration: 6.0, machineId: 'M01' },
   { date: '2026/08/05', cat: '農薬散布', duration: 5.5, machineId: 'M03' },
   { date: '2026/08/15', cat: '草刈り', duration: 14.0, machineId: 'M02' },

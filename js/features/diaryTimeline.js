@@ -125,7 +125,7 @@ function editWorkLog(logId) {
     if (typeof selectPestSubType === 'function' && (log.pestSubType === 'カメムシ' || log.pestSubType === '殺菌剤')) {
       selectPestSubType(log.pestSubType);
     }
-    if (typeof selectHerbSubType === 'function' && log.cat === '除草剤') {
+    if (typeof selectHerbSubType === 'function' && (log.cat === '除草' || log.cat === '除草剤')) {
       const hSub = log.herbSubType || (String(log.pestSubType || '').includes('中期') ? '中期' : '初期');
       selectHerbSubType(hSub);
     }
@@ -255,9 +255,9 @@ function applyPesticidePayload_(newLog, totalArea) {
   });
 
   const summaryNames = selectedPests.map(p => p.name).join('＋');
-  const isHerb = newLog.cat === '除草剤';
+  const isHerb = newLog.cat === '除草' || newLog.cat === '除草剤';
   const herbSubType = isHerb ? (currentHerbSubType || '初期') : undefined;
-  const pestSubType = isHerb ? `除草剤・${herbSubType}` : (currentPestSubType || 'カメムシ');
+  const pestSubType = isHerb ? `除草・${herbSubType}` : (currentPestSubType || 'カメムシ');
   Object.assign(newLog, {
     type: 'pesticide',
     pestSubType,
@@ -334,6 +334,7 @@ function applyHarvestPayload_(newLog, totalArea) {
 const SUBMIT_PAYLOAD_BUILDERS = {
   '施肥': applyFertilizerPayload_,
   '農薬散布': applyPesticidePayload_,
+  '除草': applyPesticidePayload_,
   '除草剤': applyPesticidePayload_,
   '防除': applyPesticidePayload_,
   '収穫': applyHarvestPayload_
@@ -343,7 +344,7 @@ function submitUnifiedWorkLog() {
   const selectedFields = fieldsData.filter(f => selectedFieldIds.includes(f.id));
   const totalArea = selectedFields.reduce((sum, f) => sum + f.area, 0);
   const workDateRaw = document.getElementById('workDateInput').value || getTodayIsoDate();
-  const requiresField = currentWorkCat === '施肥' || currentWorkCat === '農薬散布' || currentWorkCat === '除草剤' || currentWorkCat === '防除' || currentWorkCat === '収穫';
+  const requiresField = currentWorkCat === '施肥' || currentWorkCat === '農薬散布' || currentWorkCat === '除草' || currentWorkCat === '除草剤' || currentWorkCat === '防除' || currentWorkCat === '収穫';
 
   if (requiresField && (selectedFields.length === 0 || totalArea <= 0)) {
     showToast('⚠️ 入力確認', `「${currentWorkCat}」は面積按分のため圃場を1筆以上選択してください（圃場なしでメモだけ残す場合は「📝 日誌のみ」を選んでください）。`);
@@ -355,7 +356,7 @@ function submitUnifiedWorkLog() {
   const abort = () => { restoreWorkLog_(editingBackup); };
 
   try {
-    if (currentWorkCat === '農薬散布' || currentWorkCat === '除草剤' || currentWorkCat === '防除') {
+    if (currentWorkCat === '農薬散布' || currentWorkCat === '除草' || currentWorkCat === '除草剤' || currentWorkCat === '防除') {
       const safety = evaluatePesticideSafety_(selectedFields, getSelectedPesticideIdsFromUi_(), workDateRaw);
       if (!safety.ok) {
         abort();

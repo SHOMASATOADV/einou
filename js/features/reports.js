@@ -237,7 +237,7 @@ function renderJaPesticideTable_(targetFieldIds) {
     const snapMap = logSafetySnapshotMap[l.id] || {};
     const pids = getLogPesticideIds(l);
 
-    const pestTypeTag = l.pestSubType ? `[${l.pestSubType}] ` : (l.cat === '除草剤' ? '[除草剤] ' : '');
+    const pestTypeTag = l.pestSubType ? `[${l.pestSubType}] ` : ((l.cat === '除草' || l.cat === '除草剤') ? '[除草] ' : '');
     if (pids.length > 1) {
       pids.forEach((pid, idx) => {
         const pObj = pesticides[pid];
@@ -283,7 +283,7 @@ function renderJaPesticideTable_(targetFieldIds) {
   });
 
   document.getElementById('jaReportPesticideBody').innerHTML =
-    pestRows.join('') || `<tr><td colspan="9" class="border border-slate-400 p-3 text-center text-slate-500">該当する農薬散布・除草剤履歴はありません</td></tr>`;
+    pestRows.join('') || `<tr><td colspan="9" class="border border-slate-400 p-3 text-center text-slate-500">該当する農薬散布・除草履歴はありません</td></tr>`;
 }
 
 function renderDailyWorkReport_() {

@@ -9,7 +9,7 @@ const DEFAULT_WORK_CATEGORIES = [
   { id: '田植え', label: '田植え', icon: '🌱' },
   { id: '施肥', label: '施肥', icon: '🧪', locked: true },
   { id: '農薬散布', label: '農薬散布', icon: '🛡️', locked: true },
-  { id: '除草剤', label: '除草剤', icon: '🌿', locked: true },
+  { id: '除草', label: '除草', icon: '🌿', locked: true },
   { id: '収穫', label: '収穫・刈取', icon: '🌾', locked: true }
 ];
 

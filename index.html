@@ -282,7 +282,7 @@
             <button type="button" data-action="resetWorkCategories" class="px-3 py-2 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 font-bold border border-[var(--border)] transition shrink-0">↺ 標準に戻す</button>
           </div>
           <div id="workCatChipList" class="flex flex-wrap gap-1.5"></div>
-          <div class="text-[11px] text-[var(--muted-foreground)]">※「日誌のみ」「施肥」「農薬散布」「除草剤」「収穫」は専用機能と連動しているため削除できません。</div>
+          <div class="text-[11px] text-[var(--muted-foreground)]">※「日誌のみ」「施肥」「農薬散布」「除草」「収穫」は専用機能と連動しているため削除できません。</div>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 mb-4" id="workCatButtons">
@@ -433,7 +433,7 @@
           </div>
         </div>
 
-        <!-- 農薬散布・除草剤（農薬希釈逆算・混用対応＆有効成分安全基準チェック）モードUI -->
+        <!-- 農薬散布・除草（農薬希釈逆算・混用対応＆有効成分安全基準チェック）モードUI -->
         <div id="pesticidePanel" class="hidden">
           <!-- 農薬散布の目的選択（カメムシ・殺菌剤）※「農薬散布」選択時のみ表示 -->
           <div id="pestSubTypeBar" class="flex items-center justify-between flex-wrap gap-2 mb-3 p-2.5 rounded-xl bg-[var(--card)] border border-sky-500/40">
@@ -443,9 +443,9 @@
               <button type="button" data-action="selectPestSubType" data-arg="殺菌剤" id="pestSubTypeBtn-殺菌剤" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] transition">🦠 殺菌剤</button>
             </div>
           </div>
-          <!-- 除草剤の区分選択（初期・中期）※「除草剤」選択時のみ表示 -->
+          <!-- 除草の区分選択（初期・中期）※「除草」選択時のみ表示 -->
           <div id="herbSubTypeBar" class="hidden flex items-center justify-between flex-wrap gap-2 mb-3 p-2.5 rounded-xl bg-[var(--card)] border border-emerald-500/40">
-            <span class="text-xs font-bold text-emerald-700 dark:text-emerald-300">🌿 除草剤の区分（初期・中期）</span>
+            <span class="text-xs font-bold text-emerald-700 dark:text-emerald-300">🌿 除草の区分（初期・中期）</span>
             <div class="flex items-center gap-1.5 flex-wrap">
               <button type="button" data-action="selectHerbSubType" data-arg="初期" id="herbSubTypeBtn-初期" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition">🌱 初期（初期剤）</button>
               <button type="button" data-action="selectHerbSubType" data-arg="中期" id="herbSubTypeBtn-中期" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] transition">🌿 中期（中後期剤）</button>
@@ -698,7 +698,7 @@
             <option value="ALL">すべての分類</option>
             <option value="施肥">🧪 施肥</option>
             <option value="農薬散布">🛡️ 農薬散布</option>
-            <option value="除草剤">🌿 除草剤</option>
+            <option value="除草">🌿 除草</option>
             <option value="耕起">🚜 耕起</option>
             <option value="代かき">🌊 代かき</option>
             <option value="田植え">🌱 田植え</option>
@@ -728,7 +728,7 @@
           <button data-action="setHeatmapLayer" data-arg="耕起" id="heatBtn-耕起" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">耕起</button>
           <button data-action="setHeatmapLayer" data-arg="施肥" id="heatBtn-施肥" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">施肥</button>
           <button data-action="setHeatmapLayer" data-arg="農薬散布" id="heatBtn-農薬散布" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">農薬散布</button>
-          <button data-action="setHeatmapLayer" data-arg="除草剤" id="heatBtn-除草剤" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">除草剤</button>
+          <button data-action="setHeatmapLayer" data-arg="除草" id="heatBtn-除草" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">除草</button>
           <button data-action="setHeatmapLayer" data-arg="temp" id="heatBtn-temp" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">🌡️ 積算温度・刈取適期</button>
         </div>
       </div>
@@ -1231,7 +1231,7 @@
         </div>
 
         <h3 class="text-sm font-bold bg-slate-100 border-l-4 border-sky-600 px-3 py-1.5 mb-2 text-slate-900">
-          【2】農薬散布・除草剤履歴簿（農薬登録番号・希釈倍率・10a薬量・安全基準チェック済）
+          【2】農薬散布・除草履歴簿（農薬登録番号・希釈倍率・10a薬量・安全基準チェック済）
         </h3>
         <div class="overflow-x-auto">
           <table class="w-full border-collapse border border-slate-400 text-xs text-slate-900">
@@ -1315,7 +1315,7 @@
             <h2 class="text-xl font-bold text-slate-900 mt-0.5">令和8年度 圃場別「反収 × 投入NPK × 労働時間 × 10a原価・粗利」総括分析表</h2>
           </div>
           <div class="text-right text-xs text-slate-700">
-            <div><span class="font-bold">自動集計：</span>面積按分された施肥・農薬散布・除草剤・作業時間・機械費・収穫データより算出</div>
+            <div><span class="font-bold">自動集計：</span>面積按分された施肥・農薬散布・除草・作業時間・機械費・収穫データより算出</div>
           </div>
         </div>
         <div class="overflow-x-auto">
@@ -2063,7 +2063,7 @@
             <li><strong>作業分類・数量・天候を入力</strong>：
               <ul class="list-disc list-inside ml-4 mt-1 space-y-1 text-xs text-[var(--muted-foreground)]">
                 <li><strong>🧪 施肥</strong>：総袋数を入れるだけで10aあたり N-P-K 成分量を自動計算</li>
-                <li><strong>🛡️ 農薬散布（カメムシ／殺菌剤）・🌿 除草剤</strong>：2剤混用対応。<strong>🌾一般米／⭐限定米（特別栽培米等）の誤散布ブロック・有効成分使用回数上限・収穫前日数(PHI)</strong>と風速を自動チェック</li>
+                <li><strong>🛡️ 農薬散布（カメムシ／殺菌剤）・🌿 除草（初期／中期）</strong>：2剤混用対応。<strong>🌾一般米／⭐限定米（特別栽培米等）の誤散布ブロック・有効成分使用回数上限・収穫前日数(PHI)</strong>と風速を自動チェック</li>
                 <li><strong>🌾 収穫</strong>：袋数・<strong>屑米(kg)</strong>・水分・等級を入力（食味計・伝票は<strong>無料ローカルOCR「📸 写真から自動入力」</strong>対応）</li>
               </ul>
             </li>

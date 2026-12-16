@@ -372,7 +372,7 @@ function parseAndPreviewMigrationText() {
         : (aIdx !== -1 ? parseAreaToAre_(cols[aIdx], headers[aIdx]) : { area: 30 });
       const areaA = areaParsed.area !== null ? areaParsed.area : 30;
       const catRaw = cols[catIdx] || '耕起';
-      const cat = catRaw.includes('肥') ? '施肥' : (catRaw.includes('除草') ? '除草剤' : (catRaw.includes('防除') || catRaw.includes('農薬') || catRaw.includes('散布') ? '農薬散布' : catRaw));
+      const cat = catRaw.includes('肥') ? '施肥' : (catRaw.includes('除草') ? '除草' : (catRaw.includes('防除') || catRaw.includes('農薬') || catRaw.includes('散布') ? '農薬散布' : catRaw));
       const matName = matIdx !== -1 && cols[matIdx] !== '-' ? cols[matIdx] : '';
       const totalKg = qtyIdx !== -1 ? (parseNumericLoose_(cols[qtyIdx]) || 0) : 0;
       const nPct = nIdx !== -1 ? (parseNumericLoose_(cols[nIdx]) || 0) : 0;

@@ -199,8 +199,8 @@ function addCustomWorkCat() {
 
 function deleteCustomWorkCat(catId) {
   if (!catId) return;
-  if (catId === '日誌のみ' || catId === '施肥' || catId === '農薬散布' || catId === '除草剤' || catId === '収穫') {
-    showToast('🔒 削除できません', '「日誌のみ」「施肥」「農薬散布」「除草剤」「収穫」は専用機能と連動しているため削除できません。');
+  if (catId === '日誌のみ' || catId === '施肥' || catId === '農薬散布' || catId === '除草' || catId === '収穫') {
+    showToast('🔒 削除できません', '「日誌のみ」「施肥」「農薬散布」「除草」「収穫」は専用機能と連動しているため削除できません。');
     return;
   }
   const cats = getWorkCategories_();
@@ -419,7 +419,7 @@ function applyPreset(presetType) {
 }
 
 function selectWorkCat(cat) {
-  const normalizedCat = cat === '防除' ? '農薬散布' : cat;
+  const normalizedCat = cat === '防除' ? '農薬散布' : (cat === '除草剤' ? '除草' : cat);
   currentWorkCat = normalizedCat;
   document.querySelectorAll('.work-cat-btn').forEach(btn => {
     if (btn.dataset.cat === normalizedCat) {
@@ -452,7 +452,7 @@ function selectWorkCat(cat) {
     renderPestSubTypeButtons_();
     secTitle.textContent = '使用農薬（カメムシ／殺菌剤・混用対応）・希釈逆算 ＆ 安全基準チェック';
     toggleWeatherDetailPanel(true);
-  } else if (normalizedCat === '除草剤') {
+  } else if (normalizedCat === '除草') {
     pestPanel.classList.remove('hidden');
     if (pestSubBar) pestSubBar.classList.add('hidden');
     if (herbSubBar) herbSubBar.classList.remove('hidden');
@@ -613,8 +613,8 @@ const PESTICIDE_PREVIEW_HANDLER_ = {
     return rawHtml(`${fWater.toFixed(1)}L <span class="text-sky-600 font-semibold">(${Math.round(fChem)}mL${mixSuffix})</span>`);
   },
   stockSummary: (ctx) => {
-    const tag = currentWorkCat === '除草剤'
-      ? `[除草剤・${currentHerbSubType || '初期'}] `
+    const tag = (currentWorkCat === '除草' || currentWorkCat === '除草剤')
+      ? `[除草・${currentHerbSubType || '初期'}] `
       : `[${currentPestSubType || 'カメムシ'}] `;
     return ctx.pestPreview.selectedPests.length > 0
       ? tag + ctx.pestPreview.selectedPests.map(p => {
@@ -645,6 +645,7 @@ const PREVIEW_HANDLERS = {
       : '肥料マスタ未登録（＋追加 または 資源タブから登録してください）'
   },
   '農薬散布': PESTICIDE_PREVIEW_HANDLER_,
+  '除草': PESTICIDE_PREVIEW_HANDLER_,
   '除草剤': PESTICIDE_PREVIEW_HANDLER_,
   '防除': PESTICIDE_PREVIEW_HANDLER_,
   '収穫': {
@@ -702,7 +703,7 @@ function recalculatePreview() {
   document.getElementById('allocColHeader').textContent = handler ? handler.header : '更新ステータス';
   const previewBody = document.getElementById('allocationPreviewBody');
   if (selectedFields.length === 0) {
-    const needsField = currentWorkCat === '施肥' || currentWorkCat === '農薬散布' || currentWorkCat === '除草剤' || currentWorkCat === '収穫';
+    const needsField = currentWorkCat === '施肥' || currentWorkCat === '農薬散布' || currentWorkCat === '除草' || currentWorkCat === '除草剤' || currentWorkCat === '収穫';
     previewBody.innerHTML = needsField
       ? `<tr><td colspan="5" class="p-3 text-center text-xs text-amber-600 font-bold">⚠️ 「${escapeHtml(currentWorkCat)}」は面積按分のため圃場を1筆以上選択してください（メモだけ残す場合は「📝 日誌のみ」を選択）</td></tr>`
       : `<tr><td colspan="5" class="p-3 text-center text-xs text-emerald-700 dark:text-emerald-300 font-semibold">📝 圃場指定なし（全体日誌・見回り・メモとしてそのまま登録できます）</td></tr>`;
@@ -737,7 +738,7 @@ function recalculatePreview() {
     ? `施肥（${currentFertType || '初期'}）`
     : (currentWorkCat === '農薬散布'
       ? `農薬散布（${currentPestSubType || 'カメムシ'}）`
-      : (currentWorkCat === '除草剤' ? `除草剤（${currentHerbSubType || '初期'}）` : currentWorkCat));
+      : ((currentWorkCat === '除草' || currentWorkCat === '除草剤') ? `除草（${currentHerbSubType || '初期'}）` : currentWorkCat));
   const fieldCountNote = selectedFields.length > 0 ? `${selectedFields.length}筆へ按分` : '圃場指定なし・全体日誌';
   document.getElementById('previewDiarySummary').textContent =
     `天候: ${weatherSummary} / 作業者: ${workerName} / 分類: ${catLabel} / 合計: ${currentDuration.toFixed(1)}h (${fieldCountNote})${memoPreview}`;

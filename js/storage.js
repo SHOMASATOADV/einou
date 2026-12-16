@@ -451,18 +451,21 @@ function applyParsedState_(parsed) {
       if (id === '防除') {
         id = '農薬散布';
         label = '農薬散布';
+      } else if (id === '除草剤') {
+        id = '除草';
+        label = '除草';
       }
       if (!id || seenCat.has(id)) return;
       seenCat.add(id);
-      const locked = id === '日誌のみ' || id === '施肥' || id === '農薬散布' || id === '除草剤' || id === '収穫';
+      const locked = id === '日誌のみ' || id === '施肥' || id === '農薬散布' || id === '除草' || id === '収穫';
       cleaned.push({ id, label, icon: String(c.icon || '🛠️').trim(), ...(locked ? { locked: true } : {}) });
     });
-    // 必須コア5種（日誌のみ・施肥・農薬散布・除草剤・収穫）を保証
+    // 必須コア5種（日誌のみ・施肥・農薬散布・除草・収穫）を保証
     if (!seenCat.has('日誌のみ')) {
       const diaryDef = (def.workCategories || []).find(x => x.id === '日誌のみ');
       if (diaryDef) cleaned.unshift({ ...diaryDef });
     }
-    ['施肥', '農薬散布', '除草剤', '収穫'].forEach(coreId => {
+    ['施肥', '農薬散布', '除草', '収穫'].forEach(coreId => {
       if (!seenCat.has(coreId)) {
         const coreDef = (def.workCategories || []).find(x => x.id === coreId);
         if (coreDef) cleaned.push({ ...coreDef });
