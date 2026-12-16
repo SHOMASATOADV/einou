@@ -117,6 +117,7 @@ function initApp() {
     renderFamicSyncStatus();
   }
   applyOutdoorModeFromStorage_();
+  applyFontSizeFromStorage_();
 
   // TSK-020: IndexedDB から大容量データを非同期ハイドレーション（初回は localStorage から自動移行）
   if (typeof loadStateFromStorageAsync === 'function') {
@@ -225,6 +226,8 @@ registerActionHandlers({
   applyTasteOcrToHarvestForm: () => applyTasteOcrToHarvestForm(),
   handleTasteImageSelect: (el, ev) => handleTasteImageSelect(ev),
   toggleOutdoorMode: () => toggleOutdoorMode(),
+  cycleFontSize: () => cycleFontSize(),
+  setFontSizeMode: (el) => setFontSizeMode(el.dataset.arg),
   quickSubmitFromBottomBar: () => quickSubmitFromBottomBar(),
   closeModalOnBackdrop: (el, ev) => {
     if (ev.target === el) ModalManager.close(el.id);
@@ -393,6 +396,53 @@ function toggleOutdoorMode() {
     next ? '☀️ 屋外ハイコントラストモード ON' : '🌤️ 通常表示モードに戻しました',
     next ? '直射日光下でも見やすい高コントラスト配色・太字枠・大きめ文字に切り替えました。' : '標準のライト／ダーク配色に戻しました。'
   );
+}
+
+const FONT_SIZE_LABELS_ = { normal: '標準', large: '大', xlarge: '特大' };
+
+function applyFontSizeFromStorage_() {
+  let mode = 'normal';
+  try {
+    const saved = localStorage.getItem('rakuraku_font_size');
+    if (saved === 'large' || saved === 'xlarge' || saved === 'normal') mode = saved;
+  } catch (e) {}
+  document.documentElement.classList.toggle('font-size-large', mode === 'large');
+  document.documentElement.classList.toggle('font-size-xlarge', mode === 'xlarge');
+
+  const cycleBtn = document.getElementById('fontSizeCycleBtn');
+  if (cycleBtn) {
+    cycleBtn.textContent = `🔤 文字：${FONT_SIZE_LABELS_[mode]}`;
+    cycleBtn.className = mode === 'normal'
+      ? 'px-3 py-2 rounded-xl border border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 text-xs font-bold transition shadow-sm'
+      : 'px-3 py-2 rounded-xl border-2 border-indigo-600 bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-extrabold transition shadow-sm';
+  }
+
+  ['normal', 'large', 'xlarge'].forEach((k) => {
+    const btn = document.getElementById('fontSizeBtn-' + k);
+    if (!btn) return;
+    const sizeCls = k === 'xlarge' ? ' text-base' : (k === 'large' ? ' text-sm' : ' text-xs');
+    btn.className = (k === mode
+      ? 'py-2.5 px-3 rounded-xl bg-indigo-600 text-white font-bold shadow-sm transition'
+      : 'py-2.5 px-3 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] font-bold border border-[var(--border)] transition') + sizeCls;
+  });
+}
+
+function setFontSizeMode(mode) {
+  const valid = (mode === 'large' || mode === 'xlarge') ? mode : 'normal';
+  try { localStorage.setItem('rakuraku_font_size', valid); } catch (e) {}
+  applyFontSizeFromStorage_();
+  showToast(
+    `🔤 文字サイズを「${FONT_SIZE_LABELS_[valid]}」に変更しました`,
+    valid === 'normal' ? '標準サイズ（100%）に戻しました。' : '画面全体のフォントを見やすく拡大しました（A4印刷時は自動で標準に戻ります）。'
+  );
+}
+
+function cycleFontSize() {
+  let cur = 'normal';
+  if (document.documentElement.classList.contains('font-size-xlarge')) cur = 'xlarge';
+  else if (document.documentElement.classList.contains('font-size-large')) cur = 'large';
+  const next = cur === 'normal' ? 'large' : (cur === 'large' ? 'xlarge' : 'normal');
+  setFontSizeMode(next);
 }
 
 function quickSubmitFromBottomBar() {

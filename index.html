@@ -49,6 +49,9 @@
       <button data-action="toggleOutdoorMode" id="outdoorModeBtn" class="px-3 py-2 rounded-xl border border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-500/25 text-xs font-bold transition shadow-sm" title="直射日光下で見やすい高コントラスト・大きめ文字モードに切替">
         ☀️ 屋外高視認
       </button>
+      <button data-action="cycleFontSize" id="fontSizeCycleBtn" class="px-3 py-2 rounded-xl border border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 text-xs font-bold transition shadow-sm" title="画面の文字サイズを 標準 → 大 → 特大 で切替">
+        🔤 文字：標準
+      </button>
       <button data-action="toggleUserManualModal" data-arg="true" class="px-3 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 text-xs font-bold transition shadow-sm">
         📖 使い方・説明書
       </button>
@@ -1711,6 +1714,27 @@
           <input type="password" id="tasteOcrApiKeyInput" autocomplete="off" placeholder="AIzaSy..." class="flex-1 px-3 py-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs">
           <button type="button" data-action="saveTasteOcrSettings" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shrink-0">
             💾 保存
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-1">
+          <h2 class="text-base font-bold text-[var(--foreground)]">🔤 表示文字サイズ（フォントサイズ）設定</h2>
+          <span class="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-600 text-[11px] font-bold">端末保存</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mb-3">
+          スマホや屋外作業で見やすい文字サイズを選択できます（A4印刷時は自動で標準サイズに調整されます）。画面右上の「🔤 文字」ボタンからも1タップで切替可能です。
+        </p>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-action="setFontSizeMode" data-arg="normal" id="fontSizeBtn-normal" class="py-2.5 px-3 rounded-xl bg-indigo-600 text-white font-bold text-xs shadow-sm transition">
+            標準 (100%)
+          </button>
+          <button type="button" data-action="setFontSizeMode" data-arg="large" id="fontSizeBtn-large" class="py-2.5 px-3 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] font-bold text-sm border border-[var(--border)] transition">
+            大 (113%)
+          </button>
+          <button type="button" data-action="setFontSizeMode" data-arg="xlarge" id="fontSizeBtn-xlarge" class="py-2.5 px-3 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] font-bold text-base border border-[var(--border)] transition">
+            特大 (125%)
           </button>
         </div>
       </div>

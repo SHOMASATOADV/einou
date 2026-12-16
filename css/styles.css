@@ -31,6 +31,10 @@
 }
 
 @media print {
+  html.font-size-large,
+  html.font-size-xlarge {
+    font-size: 16px !important;
+  }
   :root {
     --background: #ffffff;
     --foreground: #0f172a;
@@ -141,6 +145,27 @@ body.outdoor-mode textarea {
 body.outdoor-mode :focus-visible {
   outline: 3px solid #0284c7 !important;
   outline-offset: 2px;
+}
+
+/* ==========================================================================
+ * フォントサイズ拡大設定（標準 / 大 / 特大）
+ * ========================================================================== */
+html.font-size-large {
+  font-size: 18px;
+}
+
+html.font-size-xlarge {
+  font-size: 20px;
+}
+
+html.font-size-large .text-\[10px\],
+html.font-size-large .text-\[11px\] {
+  font-size: 13px !important;
+}
+
+html.font-size-xlarge .text-\[10px\],
+html.font-size-xlarge .text-\[11px\] {
+  font-size: 15px !important;
 }
 
 @keyframes voicePulseRing {
