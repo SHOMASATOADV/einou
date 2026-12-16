@@ -283,7 +283,7 @@ function renderJaPesticideTable_(targetFieldIds) {
   });
 
   document.getElementById('jaReportPesticideBody').innerHTML =
-    pestRows.join('') || `<tr><td colspan="9" class="border border-slate-400 p-3 text-center text-slate-500">該当する防除履歴はありません</td></tr>`;
+    pestRows.join('') || `<tr><td colspan="9" class="border border-slate-400 p-3 text-center text-slate-500">該当する農薬散布・除草剤履歴はありません</td></tr>`;
 }
 
 function renderDailyWorkReport_() {

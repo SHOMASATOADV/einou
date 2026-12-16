@@ -314,7 +314,7 @@ function updateFieldRiceCategory(cat) {
   commitStateChange_();
   showToast(
     `🏷️ ${f.name} を「${f.riceCategory === 'limited' ? '⭐ 限定米' : '🌾 一般米'}」に設定しました`,
-    f.riceCategory === 'limited' ? '防除入力時、一般米専用農薬の誤散布を自動ブロックします。' : '一般米（慣行栽培）区分として管理します。'
+    f.riceCategory === 'limited' ? '農薬散布・除草剤入力時、一般米専用農薬の誤散布を自動ブロックします。' : '一般米（慣行栽培）区分として管理します。'
   );
 }
 
