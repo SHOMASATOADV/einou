@@ -5,6 +5,7 @@ const AppState = {
   fertilizers: {},
   pesticides: {},
   machines: {},
+  workCategories: typeof DEFAULT_WORK_CATEGORIES !== 'undefined' ? DEFAULT_WORK_CATEGORIES.map(c => ({ ...c })) : [],
   costSettings: { hourlyWageYen: 1500, ricePricePerTawaraYen: 18500, wasteRicePricePerKgYen: 50, limitedRiceMaxIngredientCount: 10 },
   workLogs: [],
   workOrders: [],
@@ -33,6 +34,7 @@ function getFarmProfile_() {
 const UiState = {
   selectedFieldIds: [],
   currentWorkCat: '\u65bd\u80a5',
+  currentFertType: '\u521d\u671f',
   currentDuration: 2.0,
   currentBags: 10,
   currentHarvestBags: 180,
@@ -211,6 +213,7 @@ function getPersistPayload_() {
     fertilizers,
     pesticides,
     machines,
+    workCategories,
     costSettings,
     workLogs,
     workOrders,
@@ -422,6 +425,28 @@ function applyParsedState_(parsed) {
   });
 
   costSettings = { ...def.costSettings, ...(parsed.costSettings || {}) };
+  if (Array.isArray(parsed.workCategories) && parsed.workCategories.length > 0) {
+    const seenCat = new Set();
+    const cleaned = [];
+    parsed.workCategories.forEach(c => {
+      if (!c || typeof c !== 'object') return;
+      const id = String(c.id || c.label || '').trim();
+      if (!id || seenCat.has(id)) return;
+      seenCat.add(id);
+      const locked = id === '施肥' || id === '防除' || id === '収穫';
+      cleaned.push({ id, label: String(c.label || id).trim(), icon: String(c.icon || '🛠️').trim(), ...(locked ? { locked: true } : {}) });
+    });
+    // 必須コア3種（施肥・防除・収穫）を保証
+    ['施肥', '防除', '収穫'].forEach(coreId => {
+      if (!seenCat.has(coreId)) {
+        const coreDef = (def.workCategories || []).find(x => x.id === coreId);
+        if (coreDef) cleaned.push({ ...coreDef });
+      }
+    });
+    workCategories = cleaned;
+  } else {
+    workCategories = (def.workCategories || []).map(c => ({ ...c }));
+  }
   workLogs = Array.isArray(safeParsed.workLogs) ? safeParsed.workLogs : def.workLogs;
   workOrders = Array.isArray(safeParsed.workOrders) ? safeParsed.workOrders : (def.workOrders || []);
   fuelLogs = Array.isArray(safeParsed.fuelLogs) ? safeParsed.fuelLogs : (def.fuelLogs || []);

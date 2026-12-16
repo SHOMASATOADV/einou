@@ -2,6 +2,21 @@
 const STORAGE_KEY = 'rakuraku_einou_next_pwa_state_v1';
 const CURRENT_SCHEMA_VERSION = 2;
 
+const DEFAULT_WORK_CATEGORIES = [
+  { id: '耕起', label: '耕起', icon: '🚜' },
+  { id: '代かき', label: '代かき', icon: '🌊' },
+  { id: '田植え', label: '田植え', icon: '🌱' },
+  { id: '施肥', label: '施肥', icon: '🧪', locked: true },
+  { id: '防除', label: '防除', icon: '🛡️', locked: true },
+  { id: '収穫', label: '収穫・刈取', icon: '🌾', locked: true }
+];
+
+const FERTILIZER_SUBTYPES = [
+  { id: '初期', label: '初期（基肥）', icon: '🌱' },
+  { id: '追肥', label: '追肥', icon: '🌾' },
+  { id: '土壌改良剤', label: '土壌改良剤', icon: '🪨' }
+];
+
 // 初期デフォルトデータ定義（空の初期状態）
 const DEFAULT_STATE = {
   schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -9,6 +24,7 @@ const DEFAULT_STATE = {
   fertilizers: {},
   pesticides: {},
   machines: {},
+  workCategories: DEFAULT_WORK_CATEGORIES.map(c => ({ ...c })),
   costSettings: {
     hourlyWageYen: 1500,
     ricePricePerTawaraYen: 18500,

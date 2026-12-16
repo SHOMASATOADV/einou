@@ -106,6 +106,7 @@ function editWorkLog(logId) {
     document.getElementById('fertilizerSelect').value = log.materialId;
     currentBags = Number(log.inputQty) || 1;
     document.getElementById('bagCountValue').textContent = currentBags;
+    if (typeof selectFertType === 'function') selectFertType(log.fertType || '初期');
   } else if (log.type === 'pesticide') {
     const pids = getLogPesticideIds(log);
     if (pids[0] && pesticides[pids[0]]) {
@@ -192,9 +193,11 @@ function applyFertilizerPayload_(newLog, totalArea) {
   if (!fert) throw new Error('有効な肥料マスタが選択されていません。');
   const totalKg = currentBags * fert.unitKg;
   const per10aKg = totalKg / (totalArea / 10);
+  const fertType = currentFertType || '初期';
 
   Object.assign(newLog, {
     type: 'fertilizer',
+    fertType,
     materialId: fert.id || fertId,
     inputQty: currentBags,
     stockDeducted: Math.min(fert.stock, currentBags),
@@ -206,7 +209,7 @@ function applyFertilizerPayload_(newLog, totalArea) {
     n10a: per10aKg * (fert.n / 100),
     p10a: per10aKg * (fert.p / 100),
     k10a: per10aKg * (fert.k / 100),
-    materialSummary: `${fert.name} (${currentBags}袋 / ${totalKg}kg)`
+    materialSummary: `[${fertType}] ${fert.name} (${currentBags}袋 / ${totalKg}kg)`
   });
 }
 

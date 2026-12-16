@@ -62,6 +62,118 @@ function renderSelectOptions() {
       }).join('');
     pMixSel.value = pestVals.some(p => p.id === curMix) ? curMix : 'NONE';
   }
+
+  renderWorkCatUi_();
+  renderFertTypeButtons_();
+}
+
+function getWorkCategories_() {
+  if (Array.isArray(workCategories) && workCategories.length > 0) return workCategories;
+  return typeof DEFAULT_WORK_CATEGORIES !== 'undefined' ? DEFAULT_WORK_CATEGORIES : [];
+}
+
+function renderWorkCatUi_() {
+  const cats = getWorkCategories_();
+  const btnWrap = document.getElementById('workCatButtons');
+  if (btnWrap) {
+    if (!cats.some(c => c.id === currentWorkCat) && cats.length > 0) {
+      currentWorkCat = cats.find(c => c.id === '施肥')?.id || cats[0].id;
+    }
+    btnWrap.innerHTML = cats.map(c => {
+      const isAct = c.id === currentWorkCat;
+      const cls = isAct
+        ? 'work-cat-btn py-2.5 px-2 rounded-xl border text-xs font-bold transition bg-emerald-600 text-white border-emerald-600 shadow-sm'
+        : 'work-cat-btn py-2.5 px-2 rounded-xl border text-xs font-bold transition bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]';
+      return `<button type="button" data-action="selectWorkCat" data-arg="${escapeHtml(c.id)}" data-cat="${escapeHtml(c.id)}" class="${cls}">${escapeHtml(c.icon || '🛠️')} ${escapeHtml(c.label || c.id)}</button>`;
+    }).join('');
+  }
+
+  const chipWrap = document.getElementById('workCatChipList');
+  if (chipWrap) {
+    chipWrap.innerHTML = cats.map(c => {
+      const delBtn = c.locked
+        ? `<span class="text-[10px] text-[var(--muted-foreground)] ml-1" title="専用計算と連動しているため固定">🔒</span>`
+        : `<button type="button" data-action="deleteCustomWorkCat" data-arg="${escapeHtml(c.id)}" class="ml-1 px-1.5 py-0.5 rounded bg-red-500/15 hover:bg-red-500/30 text-red-600 font-bold" title="この作業内容を削除">✕</button>`;
+      return `<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-semibold text-[var(--foreground)]">${escapeHtml(c.icon || '🛠️')} ${escapeHtml(c.label || c.id)}${delBtn}</span>`;
+    }).join('');
+  }
+
+  const filterSel = document.getElementById('diaryCatFilter');
+  if (filterSel) {
+    const prev = filterSel.value || 'ALL';
+    filterSel.innerHTML = `<option value="ALL">すべての分類</option>` +
+      cats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.icon || '🛠️')} ${escapeHtml(c.label || c.id)}</option>`).join('');
+    filterSel.value = [...filterSel.options].some(o => o.value === prev) ? prev : 'ALL';
+  }
+}
+
+function addCustomWorkCat() {
+  const nameEl = document.getElementById('newWorkCatName');
+  const iconEl = document.getElementById('newWorkCatIcon');
+  const rawName = (nameEl?.value || '').trim();
+  const icon = (iconEl?.value || '🛠️').trim();
+  if (!rawName) {
+    showToast('⚠️ 入力確認', '追加する作業内容名を入力してください（例：水管理、中干し、溝切り）。');
+    return;
+  }
+  const cats = getWorkCategories_();
+  if (cats.some(c => c.id === rawName || c.label === rawName)) {
+    showToast('⚠️ 重複エラー', `「${rawName}」はすでに登録されています。`);
+    return;
+  }
+  workCategories = [...cats, { id: rawName, label: rawName, icon }];
+  if (nameEl) nameEl.value = '';
+  commitStateChange_();
+  selectWorkCat(rawName);
+  showToast(`✅ 作業内容「${icon} ${rawName}」を追加しました`, 'すぐに日誌入力・タイムライン絞り込み・チーム作業指示で使えます。');
+}
+
+function deleteCustomWorkCat(catId) {
+  if (!catId) return;
+  if (catId === '施肥' || catId === '防除' || catId === '収穫') {
+    showToast('🔒 削除できません', '「施肥」「防除」「収穫」は専用計算（NPK・農薬安全・反収）と連動しているため削除できません。');
+    return;
+  }
+  const cats = getWorkCategories_();
+  if (!cats.some(c => c.id === catId)) return;
+  workCategories = cats.filter(c => c.id !== catId);
+  if (currentWorkCat === catId) {
+    currentWorkCat = '施肥';
+  }
+  commitStateChange_();
+  selectWorkCat(currentWorkCat);
+  showToast(`🗑️ 作業内容「${catId}」を削除しました`, '過去の作業履歴はそのまま保持されます。');
+}
+
+function resetWorkCategories() {
+  if (typeof DEFAULT_WORK_CATEGORIES === 'undefined') return;
+  workCategories = DEFAULT_WORK_CATEGORIES.map(c => ({ ...c }));
+  if (!workCategories.some(c => c.id === currentWorkCat)) {
+    currentWorkCat = '施肥';
+  }
+  commitStateChange_();
+  selectWorkCat(currentWorkCat);
+  showToast('↺ 作業内容を標準設定に戻しました', workCategories.map(c => c.label).join('・'));
+}
+
+function renderFertTypeButtons_() {
+  const active = currentFertType || '初期';
+  ['初期', '追肥', '土壌改良剤'].forEach(t => {
+    const btn = document.getElementById('fertTypeBtn-' + t);
+    if (!btn) return;
+    if (t === active) {
+      btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition';
+    } else {
+      btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] transition';
+    }
+  });
+}
+
+function selectFertType(fertType) {
+  const valid = ['初期', '追肥', '土壌改良剤'];
+  currentFertType = valid.includes(fertType) ? fertType : '初期';
+  renderFertTypeButtons_();
+  recalculatePreview();
 }
 
 function setInputPestCategoryFilter(cat) {
@@ -131,7 +243,7 @@ function renderInputFieldGrid() {
 
 
 function applyPreset(presetType) {
-  const catMap = { fertilizer: '施肥', pesticide: '防除', mowing: '草刈り' };
+  const catMap = { fertilizer: '施肥', pesticide: '防除', tillage: '耕起' };
   const targetCat = catMap[presetType] || '施肥';
   const sortedLogs = [...workLogs].sort((a, b) => dateKey_(b.date).localeCompare(dateKey_(a.date)));
   const latestLog = sortedLogs.find(l => l.cat === targetCat);
@@ -155,6 +267,7 @@ function applyPreset(presetType) {
       ? latestLog.materialId
       : (fertilizers['F01'] ? 'F01' : Object.keys(fertilizers)[0] || '');
     if (fertId) document.getElementById('fertilizerSelect').value = fertId;
+    selectFertType(latestLog?.fertType || '初期');
     selectWorkCat('施肥');
   } else if (presetType === 'pesticide') {
     selectedFieldIds = validFieldIds(latestLog?.fieldIds || ['F01', 'F02', 'F03']);
@@ -176,12 +289,12 @@ function applyPreset(presetType) {
       dilSel.value = '8_0.8';
     }
     selectWorkCat('防除');
-  } else if (presetType === 'mowing') {
-    const yamaDefault = fieldsData.filter(f => f.group === 'yama').map(f => f.id);
-    selectedFieldIds = validFieldIds(latestLog?.fieldIds || (yamaDefault.length > 0 ? yamaDefault : ['F05', 'F06', 'F07']));
-    currentDuration = Number(latestLog?.duration) || 2.5;
-    document.getElementById('machineSelect').value = validMachId(latestLog?.machineId, 'M02');
-    selectWorkCat('草刈り');
+  } else if (presetType === 'tillage') {
+    selectedFieldIds = validFieldIds(latestLog?.fieldIds || fieldsData.slice(0, 3).map(f => f.id));
+    currentDuration = Number(latestLog?.duration) || 2.0;
+    document.getElementById('machineSelect').value = validMachId(latestLog?.machineId, 'M01');
+    const fallbackCat = getWorkCategories_().some(c => c.id === '耕起') ? '耕起' : (getWorkCategories_()[0]?.id || '施肥');
+    selectWorkCat(fallbackCat);
   }
   document.getElementById('durationValue').textContent = currentDuration.toFixed(1);
   document.getElementById('bagCountValue').textContent = currentBags;
@@ -196,11 +309,10 @@ function applyPreset(presetType) {
 function selectWorkCat(cat) {
   currentWorkCat = cat;
   document.querySelectorAll('.work-cat-btn').forEach(btn => {
-    const spanCls = btn.dataset.cat === '収穫' ? ' col-span-2 sm:col-span-1' : '';
     if (btn.dataset.cat === cat) {
-      btn.className = 'work-cat-btn py-2.5 px-2 rounded-xl border text-xs font-bold transition bg-emerald-600 text-white border-emerald-600 shadow-sm' + spanCls;
+      btn.className = 'work-cat-btn py-2.5 px-2 rounded-xl border text-xs font-bold transition bg-emerald-600 text-white border-emerald-600 shadow-sm';
     } else {
-      btn.className = 'work-cat-btn py-2.5 px-2 rounded-xl border text-xs font-bold transition bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]' + spanCls;
+      btn.className = 'work-cat-btn py-2.5 px-2 rounded-xl border text-xs font-bold transition bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]';
     }
   });
 
@@ -371,7 +483,7 @@ const PREVIEW_HANDLERS = {
       return rawHtml(`${fKg.toFixed(1)}kg <span class="text-emerald-600 font-semibold">(N:${fN.toFixed(1)}kg)</span>`);
     },
     stockSummary: (ctx) => ctx.fertPreview.rawFert
-      ? `${ctx.fertPreview.fert.name}: 現在庫 ${ctx.fertPreview.fert.stock}袋 → 登録後 ${Math.max(0, ctx.fertPreview.fert.stock - currentBags)}袋`
+      ? `[${currentFertType || '初期'}] ${ctx.fertPreview.fert.name}: 現在庫 ${ctx.fertPreview.fert.stock}袋 → 登録後 ${Math.max(0, ctx.fertPreview.fert.stock - currentBags)}袋`
       : '肥料マスタ未登録（＋追加 または 資源タブから登録してください）'
   },
   '防除': {
@@ -474,8 +586,9 @@ function recalculatePreview() {
     windDir: weatherInfo.windDirVal,
     windSpeedMs: weatherInfo.windSpeedVal
   });
+  const catLabel = currentWorkCat === '施肥' ? `施肥（${currentFertType || '初期'}）` : currentWorkCat;
   document.getElementById('previewDiarySummary').textContent =
-    `天候: ${weatherSummary} / 作業者: ${workerName} / 分類: ${currentWorkCat} / 合計: ${currentDuration.toFixed(1)}h (${selectedFields.length}筆へ按分)${memoPreview}`;
+    `天候: ${weatherSummary} / 作業者: ${workerName} / 分類: ${catLabel} / 合計: ${currentDuration.toFixed(1)}h (${selectedFields.length}筆へ按分)${memoPreview}`;
 
   const machId = document.getElementById('machineSelect').value;
   if (machId !== 'NONE' && machines[machId]) {

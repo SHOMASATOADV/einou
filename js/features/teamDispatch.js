@@ -38,7 +38,7 @@ function createTeamWorkOrder() {
   const noteEl = document.getElementById('dispatchNoteInput');
 
   const targetDate = (dateEl && dateEl.value) ? dateEl.value.replace(/-/g, '/') : getTodayIsoDate().replace(/-/g, '/');
-  const cat = catEl ? catEl.value : '草刈り';
+  const cat = catEl ? catEl.value : '施肥';
   const assignee = (assigneeEl && assigneeEl.value.trim()) ? assigneeEl.value.trim() : '全員';
   const note = noteEl ? noteEl.value.trim() : '';
 
@@ -113,7 +113,7 @@ function jumpToInputFromWorkOrder(orderId) {
 
   if (typeof switchMainTab === 'function') switchMainTab('input');
   selectedFieldIds = (order.fieldIds || []).filter(id => fieldsData.some(f => f.id === id));
-  if (typeof selectWorkCat === 'function') selectWorkCat(order.cat || '草刈り');
+  if (typeof selectWorkCat === 'function') selectWorkCat(order.cat || '施肥');
   if (order.assignee && order.assignee !== '全員') {
     const wEl = document.getElementById('workerNameInput');
     if (wEl) wEl.value = order.assignee;
@@ -267,13 +267,9 @@ function renderTeamDispatchPanel() {
           <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
             <input type="date" id="dispatchDateInput" value="${todayIso}" class="px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold">
             <select id="dispatchCatSelect" class="px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold">
-              <option value="草刈り">🌿 草刈り</option>
-              <option value="施肥">🧪 施肥</option>
-              <option value="防除">🛡️ 防除</option>
-              <option value="耕起">🚜 耕起</option>
-              <option value="代かき">🌊 代かき</option>
-              <option value="田植え">🌱 田植え</option>
-              <option value="収穫">🌾 収穫</option>
+              ${rawHtml((typeof getWorkCategories_ === 'function' ? getWorkCategories_() : []).map(c =>
+                `<option value="${escapeHtml(c.id)}">${escapeHtml(c.icon || '🛠️')} ${escapeHtml(c.label || c.id)}</option>`
+              ).join(''))}
             </select>
             <input type="text" id="dispatchAssigneeInput" placeholder="担当（例: 高橋 誠）" class="px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs">
             <input type="text" id="dispatchNoteInput" placeholder="指示メモ（例: 午前中に水口確認）" class="px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs">

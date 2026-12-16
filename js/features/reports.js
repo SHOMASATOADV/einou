@@ -112,12 +112,13 @@ function renderJaFertilizerTable_(targetFields, targetFieldIds, targetTotalArea)
     weightedPTotalKg += l.p10a * (matchedArea / 10);
     weightedKTotalKg += l.k10a * (matchedArea / 10);
 
+    const fertTypeBadge = l.fertType ? `[${l.fertType}] ` : '';
     return safeHtml`
       <tr>
         <td class="border border-slate-400 p-2">${l.date}</td>
         <td class="border border-slate-400 p-2">${matchedFieldsInLog.map(f => f.name).join('、')}</td>
         <td class="border border-slate-400 p-2 text-right">${matchedArea} a</td>
-        <td class="border border-slate-400 p-2 font-semibold">${l.fertName}</td>
+        <td class="border border-slate-400 p-2 font-semibold">${fertTypeBadge}${l.fertName}</td>
         <td class="border border-slate-400 p-2 text-center">${l.npkLabel}</td>
         <td class="border border-slate-400 p-2 text-right">${allocatedKg} kg</td>
         <td class="border border-slate-400 p-2 text-right font-bold">${l.per10aKg.toFixed(1)} kg</td>

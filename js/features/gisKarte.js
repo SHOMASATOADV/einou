@@ -1,7 +1,7 @@
 // Feature: GIS SVG Heatmap, Field Karte, GDD & Patrol Alerts (RF-21B)
 function setHeatmapLayer(layer) {
   currentHeatmapLayer = layer;
-  ['all', '耕起', '草刈り', '施肥', '防除', 'temp'].forEach(l => {
+  ['all', '耕起', '施肥', '防除', 'temp'].forEach(l => {
     const btn = document.getElementById('heatBtn-' + l);
     if (!btn) return;
     if (l === layer) {

@@ -131,9 +131,9 @@
             <div class="text-xs font-bold text-sky-600">🚁 ドローン防除</div>
             <div class="text-xs text-[var(--muted-foreground)] truncate">アミスター8倍 / DJI T30</div>
           </button>
-          <button data-action="applyPreset" data-arg="mowing" class="text-left p-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 transition">
-            <div class="text-xs font-bold text-amber-600">🌿 畦畔草刈り（昨日の続き）</div>
-            <div class="text-xs text-[var(--muted-foreground)] truncate">乗用モア RM983 / 山間飛び地</div>
+          <button data-action="applyPreset" data-arg="tillage" class="text-left p-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 transition">
+            <div class="text-xs font-bold text-amber-600">🚜 耕起（昨日の続き）</div>
+            <div class="text-xs text-[var(--muted-foreground)] truncate">直近の耕起履歴から呼び出し</div>
           </button>
         </div>
       </div>
@@ -223,19 +223,45 @@
 
       <!-- STEP 2: 作業内容・作業時間・機械の選択 -->
       <div class="mb-5 bg-[var(--background)] border border-[var(--border)] rounded-2xl p-4">
-        <div class="flex items-center gap-2 mb-3">
-          <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">2</span>
-          <h3 class="text-sm font-bold text-[var(--foreground)]">作業内容・時間・使用機械（片手タップ入力）</h3>
+        <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">2</span>
+            <h3 class="text-sm font-bold text-[var(--foreground)]">作業内容・時間・使用機械（片手タップ入力）</h3>
+          </div>
+          <button type="button" data-action="toggleQuickAddPanel" data-arg="workCatEditorPanel" class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 text-xs font-bold border border-[var(--border)] transition">
+            ⚙️ 作業内容を設定（追加・削除）
+          </button>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 mb-4" id="workCatButtons">
-          <button data-action="selectWorkCat" data-arg="耕起" data-cat="耕起" class="work-cat-btn py-2.5 px-2 rounded-xl border text-xs font-bold transition">🚜 耕起</button>
-          <button data-action="selectWorkCat" data-arg="代かき" data-cat="代かき" class="work-cat-btn py-2.5 px-2 rounded-xl border text-xs font-bold transition">🌊 代かき</button>
-          <button data-action="selectWorkCat" data-arg="田植え" data-cat="田植え" class="work-cat-btn py-2.5 px-2 rounded-xl border text-xs font-bold transition">🌱 田植え</button>
-          <button data-action="selectWorkCat" data-arg="草刈り" data-cat="草刈り" class="work-cat-btn py-2.5 px-2 rounded-xl border text-xs font-bold transition">🌿 草刈り</button>
-          <button data-action="selectWorkCat" data-arg="施肥" data-cat="施肥" class="work-cat-btn py-2.5 px-2 rounded-xl border text-xs font-bold transition">🧪 施肥</button>
-          <button data-action="selectWorkCat" data-arg="防除" data-cat="防除" class="work-cat-btn py-2.5 px-2 rounded-xl border text-xs font-bold transition">🛡️ 防除</button>
-          <button data-action="selectWorkCat" data-arg="収穫" data-cat="収穫" class="work-cat-btn py-2.5 px-2 rounded-xl border text-xs font-bold transition col-span-2 sm:col-span-1">🌾 収穫・刈取</button>
+        <!-- 作業内容のカスタマイズパネル（自由に追加・削除可能） -->
+        <div id="workCatEditorPanel" class="hidden mb-4 p-3.5 rounded-2xl bg-[var(--card)] border-2 border-emerald-500/40 text-xs space-y-3">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <span class="font-bold text-emerald-700 dark:text-emerald-300">⚙️ 作業内容を自分で設定（例：水管理・中干し・溝切り・畦塗り・見回り）</span>
+            <button type="button" data-action="toggleQuickAddPanel" data-arg="workCatEditorPanel" data-arg2="false" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-bold">✕ 閉じる</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="newWorkCatIcon" class="px-2.5 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] font-bold">
+              <option value="🛠️">🛠️</option>
+              <option value="💧">💧</option>
+              <option value="🌾">🌾</option>
+              <option value="🚜">🚜</option>
+              <option value="🌱">🌱</option>
+              <option value="🌊">🌊</option>
+              <option value="🔍">🔍</option>
+              <option value="📋">📋</option>
+              <option value="✂️">✂️</option>
+              <option value="🚧">🚧</option>
+            </select>
+            <input type="text" id="newWorkCatName" placeholder="新しい作業内容名（例: 水管理、中干し、溝切り）" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] font-semibold">
+            <button type="button" data-action="addCustomWorkCat" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition shrink-0">＋ 追加する</button>
+            <button type="button" data-action="resetWorkCategories" class="px-3 py-2 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 font-bold border border-[var(--border)] transition shrink-0">↺ 標準に戻す</button>
+          </div>
+          <div id="workCatChipList" class="flex flex-wrap gap-1.5"></div>
+          <div class="text-[11px] text-[var(--muted-foreground)]">※「施肥」「防除」「収穫」は専用計算（NPK・農薬安全・反収）と連動しているため削除できません。</div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mb-4" id="workCatButtons">
+          <!-- JS(renderWorkCatUi_)で動的描画 -->
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -329,6 +355,16 @@
 
         <!-- 施肥モードUI -->
         <div id="fertilizerPanel">
+          <!-- 施肥区分選択（初期・追肥・土壌改良剤） -->
+          <div class="flex items-center justify-between flex-wrap gap-2 mb-3 p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+            <span class="text-xs font-bold text-[var(--muted-foreground)]">🌱 施肥区分（初期・追肥・土壌改良剤）</span>
+            <div class="flex items-center gap-1.5 flex-wrap" id="fertTypeButtonBar">
+              <button type="button" data-action="selectFertType" data-arg="初期" id="fertTypeBtn-初期" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition">🌱 初期（基肥）</button>
+              <button type="button" data-action="selectFertType" data-arg="追肥" id="fertTypeBtn-追肥" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] transition">🌾 追肥</button>
+              <button type="button" data-action="selectFertType" data-arg="土壌改良剤" id="fertTypeBtn-土壌改良剤" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] transition">🪨 土壌改良剤</button>
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3">
             <div>
               <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1.5">使用する肥料銘柄（在庫連動）</label>
@@ -621,7 +657,6 @@
             <option value="ALL">すべての分類</option>
             <option value="施肥">🧪 施肥</option>
             <option value="防除">🛡️ 防除</option>
-            <option value="草刈り">🌿 草刈り</option>
             <option value="耕起">🚜 耕起</option>
             <option value="代かき">🌊 代かき</option>
             <option value="田植え">🌱 田植え</option>
@@ -649,7 +684,6 @@
         <div class="flex flex-wrap gap-1.5">
           <button data-action="setHeatmapLayer" data-arg="all" id="heatBtn-all" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white">全体進捗</button>
           <button data-action="setHeatmapLayer" data-arg="耕起" id="heatBtn-耕起" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">耕起</button>
-          <button data-action="setHeatmapLayer" data-arg="草刈り" id="heatBtn-草刈り" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">草刈り</button>
           <button data-action="setHeatmapLayer" data-arg="施肥" id="heatBtn-施肥" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">施肥</button>
           <button data-action="setHeatmapLayer" data-arg="防除" id="heatBtn-防除" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">防除</button>
           <button data-action="setHeatmapLayer" data-arg="temp" id="heatBtn-temp" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">🌡️ 積算温度・刈取適期</button>
