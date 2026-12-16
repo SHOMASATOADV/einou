@@ -264,7 +264,7 @@ function validateAndSanitizeBackupPayload_(parsed) {
         id,
         name: String(f.name || id).trim(),
         riceCategory: f.riceCategory === 'limited' ? 'limited' : 'general',
-        area: Math.max(1, Number.isFinite(Number(f.area)) && Number(f.area) > 0 ? Number(f.area) : 20),
+        area: Math.max(0.1, Number.isFinite(Number(f.area)) && Number(f.area) > 0 ? Number(f.area) : 20),
         lat: (Number.isFinite(lat) && lat >= -90 && lat <= 90) ? lat : profile.defaultLat,
         lng: (Number.isFinite(lng) && lng >= -180 && lng <= 180) ? lng : profile.defaultLng,
         polygonCoords: (validPoly && validPoly.length >= 3) ? validPoly : null
