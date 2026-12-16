@@ -121,6 +121,7 @@ function initApp() {
   }
   applyOutdoorModeFromStorage_();
   applyFontSizeFromStorage_();
+  if (typeof initJpDatePickers_ === 'function') initJpDatePickers_();
   checkAutoFiscalYearRollover_();
   renderFiscalYearUi_();
 

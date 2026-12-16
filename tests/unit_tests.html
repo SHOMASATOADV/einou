@@ -956,6 +956,22 @@
         assertEqual(wEval(w, 'fuelLogs.length'), 0, 'deleting fuel purchase log removes record');
         assertEqual(wEval(w, 'machines.M1.currentHour'), 100, 'deleting fuel purchase log keeps currentHour at 100');
 
+        // 5. 日本式Datepicker (yyyy/mm/dd) 表示＆カレンダー選択＆値同期の検証
+        const wd = doc.getElementById('workDateInput');
+        const wrap = wd.nextElementSibling;
+        const disp = wrap && wrap.querySelector('input[type="text"]');
+        assert(Boolean(disp), 'jpDatePicker display input rendered');
+        wd.value = '2026-08-15';
+        assertEqual(disp.value, '2026/08/15', 'setting ISO value updates display to yyyy/mm/dd');
+        disp.click();
+        const pop = doc.getElementById('jpDatePickerPopup');
+        assert(pop && !pop.classList.contains('hidden'), 'jpDatePicker popup opened');
+        const dayBtn = pop.querySelector('button[data-iso="2026-08-20"]');
+        assert(Boolean(dayBtn), 'calendar day button 2026-08-20 exists');
+        dayBtn.click();
+        assertEqual(wd.value, '2026-08-20', 'calendar click sets ISO value');
+        assertEqual(disp.value, '2026/08/20', 'calendar click updates display to yyyy/mm/dd');
+
         // 6. enrichRepairLogsWithIntervals_ の単体検証
         const enriched = w.enrichRepairLogsWithIntervals_([
           { id: 'R1', date: '2026/05/01', machineId: 'M1', partName: 'Vベルト', hourAtRepair: 50 },
