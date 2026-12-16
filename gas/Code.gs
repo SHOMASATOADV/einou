@@ -98,8 +98,8 @@ function setupAllSheets() {
   logSheet.clear();
   const logData = [
     ['work_log_id', 'work_date', 'work_category', 'worker_name', 'selected_field_ids', 'total_area_a', 'total_duration_hr', 'machine_id', 'material_id', 'input_qty_bags_or_bottles', 'total_weight_kg', 'dilution_rate', 'water_volume_l', 'calc_n_per10a_kg', 'calc_p_per10a_kg', 'calc_k_per10a_kg', 'notes', 'allocated_flag'],
-    ['WL-20261028-01', '2026-10-28', '草刈り', '佐藤 健一', 'F01,F02,F03,F07', 122, 3.0, 'M02', '', 0, 0, 0, 0, 0, 0, 0, '畦畔・法面草刈り一括実施', 'DONE'],
-    ['WL-20261101-01', '2026-11-01', '施肥', '佐藤 健一', 'F01,F02,F03', 100, 2.0, 'M01', 'F01', 10, 200, 0, 0, 2.80, 2.80, 2.80, '基肥一括散布（オール14・10袋）', 'DONE'],
+    ['WL-20261028-01', '2026-10-28', '草刈り', '担当者', 'F01,F02,F03,F07', 122, 3.0, 'M02', '', 0, 0, 0, 0, 0, 0, 0, '畦畔・法面草刈り一括実施', 'DONE'],
+    ['WL-20261101-01', '2026-11-01', '施肥', '担当者', 'F01,F02,F03', 100, 2.0, 'M01', 'F01', 10, 200, 0, 0, 2.80, 2.80, 2.80, '基肥一括散布（オール14・10袋）', 'DONE'],
     ['WL-20261103-01', '2026-11-03', '防除', '高橋 誠', 'F01,F02,F03', 100, 1.5, 'M03', 'P01', 2, 1.0, 8, 8.0, 0, 0, 0, 'ドローン防除1回目（アミスター8倍）', 'DONE']
   ];
   logSheet.getRange(1, 1, logData.length, logData[0].length).setValues(logData);
@@ -626,7 +626,7 @@ function importExternalAppData() {
         `IMP-WL-${Date.now()}-${i}`,
         r[dateCol],
         r[workCatCol] || '一般作業',
-        workerCol !== -1 ? r[workerCol] : '佐藤 健一',
+        workerCol !== -1 ? r[workerCol] : '担当者',
         fieldNameCol !== -1 ? String(r[fieldNameCol]).replace(/・/g, ',') : 'F01',
         areaA || 30,
         durCol !== -1 ? Number(r[durCol] || 1.0) : 1.0,
@@ -923,7 +923,7 @@ function appendLogsFromPayload_(ss, logs) {
     existingLogIdSet[logId] = true;
     insertedIds.push(logId);
     newLogRows.push(sanitizeSheetRow_([
-      logId, item.date, item.cat, item.worker || '佐藤 健一', (item.fieldIds || []).join(','),
+      logId, item.date, item.cat, item.worker || '担当者', (item.fieldIds || []).join(','),
       item.totalArea || 0, item.duration || 0, item.machineId || '', item.materialId || '',
       item.inputQty || 0, item.totalKg || 0, item.dilutionRate || 0, item.waterL || 0,
       item.n10a || 0, item.p10a || 0, item.k10a || 0, buildCombinedLogNotes_(item), ''

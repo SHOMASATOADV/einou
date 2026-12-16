@@ -333,7 +333,7 @@ function renderFuelManagementPanel_() {
           <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-2 text-xs">
             <div class="min-w-0">
               <div class="font-bold text-[var(--foreground)] truncate">
-                📅 ${l.date}
+                📅 ${typeof formatJapaneseDate_ === 'function' ? formatJapaneseDate_(l.date, true) : l.date}
                 <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px]">${ftLabel}</span>
                 <span class="ml-1.5 text-amber-700 dark:text-amber-300">¥${Number(l.costYen || 0).toLocaleString()}</span>
               </div>
@@ -364,7 +364,7 @@ function renderFuelManagementPanel_() {
       <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
         <div>
           <label class="block font-bold mb-1">買った日付（購入日）</label>
-          <input type="date" id="fuelDateInput" value="${todayIso}" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+          <input type="date" lang="ja-JP" id="fuelDateInput" value="${todayIso}" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
         </div>
         <div>
           <label class="block font-bold mb-1">購入価格 (円)</label>
@@ -485,7 +485,7 @@ function renderRepairHistoryPanel_() {
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
         <div>
           <label class="block font-bold mb-1">修理日</label>
-          <input type="date" id="repairDateInput" value="${todayIso}" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+          <input type="date" lang="ja-JP" id="repairDateInput" value="${todayIso}" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
         </div>
         <div class="col-span-2">
           <label class="block font-bold mb-1">対象機材</label>

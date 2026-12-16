@@ -398,7 +398,7 @@ function parseAndPreviewMigrationText() {
         id: `IMP-WL-${Date.now()}-${rowIdx + 1}-${Math.random().toString(36).slice(2, 5)}`,
         date: dateKey_(cols[dateIdx] || ''),
         cat: cat,
-        worker: workerIdx !== -1 && cols[workerIdx] ? cols[workerIdx] : '佐藤 健一',
+        worker: workerIdx !== -1 && cols[workerIdx] ? cols[workerIdx] : '',
         fieldIds: matchedIds,
         unmatchedFieldNames: unmatchedFieldNames,
         fieldNamesLabel: cols[fieldIdx] || '取込圃場1',

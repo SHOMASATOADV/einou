@@ -43,8 +43,8 @@
         <span id="syncDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
         <span id="syncText">端末保存済・オンライン</span>
       </div>
-      <select id="fiscalYearSelect" data-change="switchFiscalYear" title="年度を切替（年度ごとに作業履歴が完結します）" class="px-2.5 py-2 rounded-xl border border-emerald-500/40 bg-[var(--card)] text-[var(--foreground)] text-xs font-bold shadow-sm">
-        <option value="2026">📅 2026年度</option>
+      <select id="fiscalYearSelect" data-change="switchFiscalYear" title="年を切替（年ごとに作業履歴が完結します）" class="px-2.5 py-2 rounded-xl border border-emerald-500/40 bg-[var(--card)] text-[var(--foreground)] text-xs font-bold shadow-sm">
+        <option value="2026">📅 2026年</option>
       </select>
       <button data-action="openVoiceInputModal" data-voice-indicator="true" class="px-3 py-2 rounded-xl bg-rose-600 text-white hover:bg-rose-700 text-xs font-bold transition shadow-sm">
         🎤 音声入力
@@ -112,10 +112,11 @@
           <h2 class="text-lg font-bold text-[var(--foreground)]">現場1アクション同時登録（日報 × 圃場履歴）</h2>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
-          <input type="date" id="workDateInput" value="" data-change="recalculatePreview" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+          <input type="date" lang="ja-JP" id="workDateInput" value="" data-change="recalculatePreview" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+          <span id="workDateJpLabel" class="text-xs font-bold text-emerald-700 dark:text-emerald-300"></span>
           <button type="button" data-action="setTodayWorkDate" class="px-2 py-1.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs font-bold text-[var(--secondary-foreground)] hover:opacity-80" title="本日の日付をセット">📅 今日</button>
-          <select id="workerNameInput" data-change="recalculatePreview" title="作業者を選択" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)] min-w-[110px]">
-            <option value="佐藤 健一">佐藤 健一</option>
+          <select id="workerNameInput" data-change="recalculatePreview" title="作業者を選択" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)] min-w-[120px]">
+            <option value="">作業者を選択</option>
           </select>
           <button type="button" data-action="toggleQuickAddPanel" data-arg="quickWorkerPanel" class="px-2 py-1.5 rounded-lg bg-emerald-600/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/25 text-xs font-bold transition" title="作業者リストを追加・編集">👤＋</button>
         </div>
@@ -861,7 +862,7 @@
         <div class="flex items-center justify-between gap-2 text-xs mb-2">
           <div class="flex items-center gap-1.5">
             <label for="karteHeadingDateInput" class="text-[var(--muted-foreground)] font-semibold">出穂日:</label>
-            <input type="date" id="karteHeadingDateInput" data-change="updateFieldHeadingDate" class="px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+            <input type="date" lang="ja-JP" id="karteHeadingDateInput" data-change="updateFieldHeadingDate" class="px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
           </div>
           <div class="text-right font-bold text-[var(--foreground)]" id="karteTempText">-</div>
         </div>
@@ -1198,10 +1199,10 @@
         <div class="flex justify-between items-start border-b-2 border-slate-800 pb-3 mb-4">
           <div>
             <div class="text-xs font-bold text-slate-600">JA提出・GAP監査対応 標準A4様式（品種・圃場別 面積加重自動集計）</div>
-            <h2 class="text-xl font-bold text-slate-900 mt-0.5"><span id="jaReportFiscalYearTitle">令和8年度</span> 水稲 生産履歴記帳簿（施肥台帳・農薬散布履歴簿）</h2>
+            <h2 class="text-xl font-bold text-slate-900 mt-0.5"><span id="jaReportFiscalYearTitle">令和8年</span> 水稲 生産履歴記帳簿（施肥台帳・農薬散布履歴簿）</h2>
           </div>
           <div class="text-right text-xs text-slate-700 space-y-0.5">
-            <div><span class="font-bold">生産者名：</span>株式会社Advantierモデル農園（代表：佐藤 健一）</div>
+            <div><span class="font-bold">生産者名：</span>株式会社Advantierモデル農園</div>
             <div><span class="font-bold">対象品種：</span><span id="jaHeaderCropLabel">-</span> ／ <span class="font-bold">対象圃場・面積：</span><span id="jaHeaderAreaLabel">未登録</span></div>
             <div><span class="font-bold">出力日時：</span><span id="jaHeaderDateLabel">-</span>（現場スマホ入力データより自動按分・集計）</div>
           </div>
@@ -1312,7 +1313,7 @@
         <div class="flex justify-between items-start border-b-2 border-slate-800 pb-3 mb-4">
           <div>
             <div class="text-xs font-bold text-slate-600">経営改善・GAP審査・環境保全型農業交付金・採算分析対応 A4標準様式</div>
-            <h2 class="text-xl font-bold text-slate-900 mt-0.5">令和8年度 圃場別「反収 × 投入NPK × 労働時間 × 10a原価・粗利」総括分析表</h2>
+            <h2 class="text-xl font-bold text-slate-900 mt-0.5"><span id="summaryReportYearTitle">令和8年</span> 圃場別「反収 × 投入NPK × 労働時間 × 10a原価・粗利」総括分析表</h2>
           </div>
           <div class="text-right text-xs text-slate-700">
             <div><span class="font-bold">自動集計：</span>面積按分された施肥・農薬散布・除草・作業時間・機械費・収穫データより算出</div>
@@ -1775,15 +1776,15 @@
 
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
         <div class="flex items-center justify-between mb-1">
-          <h2 class="text-base font-bold text-[var(--foreground)]">📅 年度管理・次年度繰越（年度ごとに完結）</h2>
-          <span id="settingsFiscalYearBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 text-xs font-bold">2026年度</span>
+          <h2 class="text-base font-bold text-[var(--foreground)]">📅 年管理・翌年繰越（年ごとに完結）</h2>
+          <span id="settingsFiscalYearBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 text-xs font-bold">2026年</span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)] mb-3">
-          年度が変わると、前年度の作業履歴はアーカイブへ自動保存され、<strong>新年度は作業内容のみクリアして圃場・資材在庫・農機具・設定をそのまま引き継ぎます</strong>。過去年度もいつでも切替・閲覧できます。
+          年が変わると、前年の作業履歴はアーカイブへ自動保存され、<strong>翌年は作業内容のみクリアして圃場・資材在庫・農機具・設定をそのまま引き継ぎます</strong>。過去の年もいつでも切替・閲覧できます。
         </p>
         <div class="flex flex-wrap items-center gap-2 mb-3">
           <button type="button" data-action="startNextFiscalYear" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition">
-            🆕 次年度へ繰越（作業履歴をクリアして引継）
+            🆕 翌年へ繰越（作業履歴をクリアして引継）
           </button>
         </div>
         <div id="fiscalArchiveList" class="flex flex-wrap gap-1.5 text-xs"></div>

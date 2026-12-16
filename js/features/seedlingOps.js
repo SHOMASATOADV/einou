@@ -189,11 +189,11 @@ function renderSeedlingManagementPanel_() {
         </div>
         <div>
           <label class="block font-bold mb-1">播種予定日</label>
-          <input type="date" id="seedlingSeedingDateInput" value="${defaultSeeding}" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+          <input type="date" lang="ja-JP" id="seedlingSeedingDateInput" value="${defaultSeeding}" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
         </div>
         <div>
           <label class="block font-bold mb-1">納品・田植予定日</label>
-          <input type="date" id="seedlingDeliveryDateInput" value="${defaultDelivery}" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+          <input type="date" lang="ja-JP" id="seedlingDeliveryDateInput" value="${defaultDelivery}" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
         </div>
         <div class="col-span-2">
           <label class="block font-bold mb-1">備考（密苗・稚苗・箱施薬剤など）</label>

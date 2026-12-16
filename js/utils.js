@@ -4,6 +4,17 @@ function roundTo_(value, decimals = 1) {
   return Math.round((Number(value) || 0) * factor) / factor;
 }
 
+const JP_WEEKDAYS_ = ['日', '月', '火', '水', '木', '金', '土'];
+
+function formatJapaneseDate_(dateStr, withWeekday = true) {
+  const m = String(dateStr || '').trim().match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+  if (!m) return String(dateStr || '');
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+  const dt = new Date(y, mo - 1, d);
+  const wd = (withWeekday && !isNaN(dt.getTime())) ? `(${JP_WEEKDAYS_[dt.getDay()]})` : '';
+  return `${y}年${mo}月${d}日${wd}`;
+}
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')

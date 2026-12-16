@@ -451,7 +451,7 @@ function renderDiaryTimeline() {
       <div class="p-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-xs space-y-1.5">
         <div class="flex items-center justify-between flex-wrap gap-1">
           <div class="flex items-center gap-2">
-            <span class="font-bold text-sm text-[var(--foreground)]">📅 ${l.date}</span>
+            <span class="font-bold text-sm text-[var(--foreground)]">📅 ${typeof formatJapaneseDate_ === 'function' ? formatJapaneseDate_(l.date, true) : l.date}</span>
             <span class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white font-bold">${l.cat}</span>
             <span class="text-[var(--muted-foreground)] font-semibold">${weatherStr}</span>
           </div>

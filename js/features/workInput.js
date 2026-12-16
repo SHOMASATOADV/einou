@@ -71,27 +71,28 @@ function renderSelectOptions() {
 }
 
 function getWorkers_() {
-  if (Array.isArray(workers) && workers.length > 0) return workers;
-  return typeof DEFAULT_WORKERS !== 'undefined' && DEFAULT_WORKERS.length > 0 ? [...DEFAULT_WORKERS] : ['佐藤 健一'];
+  return Array.isArray(workers) ? workers : [];
 }
 
 function renderWorkerSelectUi_(selectName) {
   const list = getWorkers_();
   const sel = document.getElementById('workerNameInput');
   if (sel) {
-    const prev = selectName || sel.value;
+    const prev = selectName !== undefined ? selectName : sel.value;
     const opts = [...list];
     if (prev && !opts.includes(prev)) opts.push(prev);
-    sel.innerHTML = opts.map(w => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`).join('');
-    sel.value = opts.includes(prev) ? prev : opts[0];
+    sel.innerHTML = opts.length > 0
+      ? opts.map(w => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`).join('')
+      : `<option value="">作業者未登録（👤＋から追加）</option>`;
+    sel.value = opts.includes(prev) ? prev : (opts[0] || '');
   }
 
-  const chipHtml = list.map(w => {
-    const delBtn = list.length > 1
-      ? `<button type="button" data-action="deleteCustomWorker" data-arg="${escapeHtml(w)}" class="ml-1 px-1.5 py-0.5 rounded bg-red-500/15 hover:bg-red-500/30 text-red-600 font-bold" title="この作業者を削除">✕</button>`
-      : '';
-    return `<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] text-xs font-semibold">👤 ${escapeHtml(w)}${delBtn}</span>`;
-  }).join('');
+  const chipHtml = list.length > 0
+    ? list.map(w => {
+        const delBtn = `<button type="button" data-action="deleteCustomWorker" data-arg="${escapeHtml(w)}" class="ml-1 px-1.5 py-0.5 rounded bg-red-500/15 hover:bg-red-500/30 text-red-600 font-bold" title="この作業者を削除">✕</button>`;
+        return `<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] text-xs font-semibold">👤 ${escapeHtml(w)}${delBtn}</span>`;
+      }).join('')
+    : '<span class="text-xs text-[var(--muted-foreground)]">作業者が未登録です。上の入力欄から追加してください。</span>';
 
   ['quickWorkerChipList', 'settingsWorkerChipList'].forEach(id => {
     const el = document.getElementById(id);
@@ -124,14 +125,10 @@ function addCustomWorker(source) {
 
 function deleteCustomWorker(workerName) {
   const list = getWorkers_();
-  if (list.length <= 1) {
-    showToast('⚠️ 削除不可', '最低1名の作業者が必要です。');
-    return;
-  }
   if (!list.includes(workerName)) return;
   workers = list.filter(w => w !== workerName);
   commitStateChange_();
-  renderWorkerSelectUi_();
+  renderWorkerSelectUi_('');
   recalculatePreview();
   showToast(`🗑️ 作業者「${workerName}」をリストから削除しました`, '過去の日誌履歴の作業者名はそのまま保持されます。');
 }
@@ -724,7 +721,13 @@ function recalculatePreview() {
     }).join('');
   }
 
-  const workerName = document.getElementById('workerNameInput').value || '佐藤 健一';
+  const workDateJpEl = document.getElementById('workDateJpLabel');
+  const workDateVal = document.getElementById('workDateInput')?.value || '';
+  if (workDateJpEl && typeof formatJapaneseDate_ === 'function') {
+    workDateJpEl.textContent = workDateVal ? formatJapaneseDate_(workDateVal, true) : '';
+  }
+
+  const workerName = document.getElementById('workerNameInput').value || '未設定';
   const memoVal = (document.getElementById('workDiaryMemoInput')?.value || '').trim();
   const memoPreview = memoVal ? ` ／ 📔メモ: ${memoVal}` : '';
   const weatherSummary = formatWeatherSummary_({

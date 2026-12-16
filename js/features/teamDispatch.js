@@ -265,7 +265,7 @@ function renderTeamDispatchPanel() {
             <span class="font-bold text-sky-700">📢 新しい作業指示を発行（選択中：${targetPreviewNames.length > 0 ? targetPreviewNames.join('・') : 'マップで圃場をタップしてください'}）</span>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-            <input type="date" id="dispatchDateInput" value="${todayIso}" class="px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold">
+            <input type="date" lang="ja-JP" id="dispatchDateInput" value="${todayIso}" class="px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold">
             <select id="dispatchCatSelect" class="px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold">
               ${rawHtml((typeof getWorkCategories_ === 'function' ? getWorkCategories_() : []).map(c =>
                 `<option value="${escapeHtml(c.id)}">${escapeHtml(c.icon || '🛠️')} ${escapeHtml(c.label || c.id)}</option>`
@@ -273,7 +273,7 @@ function renderTeamDispatchPanel() {
             </select>
             <select id="dispatchAssigneeInput" class="px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold">
               <option value="全員">👥 全員</option>
-              ${rawHtml((typeof getWorkers_ === 'function' ? getWorkers_() : ['佐藤 健一']).map(w =>
+              ${rawHtml((typeof getWorkers_ === 'function' ? getWorkers_() : []).map(w =>
                 `<option value="${escapeHtml(w)}">👤 ${escapeHtml(w)}</option>`
               ).join(''))}
             </select>

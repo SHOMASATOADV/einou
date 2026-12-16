@@ -459,12 +459,12 @@ function cycleFontSize() {
 }
 
 // =========================================================================
-// 📅 年度管理・自動年度繰越エンジン（年度ごとに完結・作業履歴クリア＆マスタ引継）
+// 📅 年管理・自動翌年繰越エンジン（年ごとに完結・作業履歴クリア＆マスタ引継）
 // =========================================================================
 function formatReiwaYear_(year) {
   const y = Number(year) || new Date().getFullYear();
   const reiwa = y - 2018;
-  return reiwa >= 1 ? `令和${reiwa}年度 (${y})` : `${y}年度`;
+  return reiwa >= 1 ? `令和${reiwa}年 (${y}年)` : `${y}年`;
 }
 
 function resetFieldAnnualProgress_(targetYear) {
@@ -498,8 +498,8 @@ function renderFiscalYearUi_() {
     sel.innerHTML = sortedYears.map(y => {
       const arch = fiscalArchives?.[String(y)];
       const tag = y === curY
-        ? `📅 ${y}年度（表示中）`
-        : (arch ? `📦 ${y}年度（記録 ${(arch.workLogs || []).length}件）` : `🆕 ${y}年度（新年度）`);
+        ? `📅 ${y}年（表示中）`
+        : (arch ? `📦 ${y}年（記録 ${(arch.workLogs || []).length}件）` : `🆕 ${y}年（新規）`);
       return `<option value="${y}"${y === curY ? ' selected' : ''}>${tag}</option>`;
     }).join('');
     sel.value = String(curY);
@@ -507,9 +507,11 @@ function renderFiscalYearUi_() {
 
   const jaTitle = document.getElementById('jaReportFiscalYearTitle');
   if (jaTitle) jaTitle.textContent = formatReiwaYear_(curY);
+  const sumTitle = document.getElementById('summaryReportYearTitle');
+  if (sumTitle) sumTitle.textContent = formatReiwaYear_(curY);
 
   const badge = document.getElementById('settingsFiscalYearBadge');
-  if (badge) badge.textContent = `${curY}年度（${formatReiwaYear_(curY)}）`;
+  if (badge) badge.textContent = formatReiwaYear_(curY);
 
   const listEl = document.getElementById('fiscalArchiveList');
   if (listEl) {
@@ -519,7 +521,7 @@ function renderFiscalYearUi_() {
       const cls = isCur
         ? 'px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold shadow-sm'
         : 'px-3 py-1.5 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-semibold hover:opacity-80';
-      return `<button type="button" data-action="switchFiscalYear" data-arg="${y}" class="${cls}">${isCur ? '● ' : ''}${y}年度（日誌 ${cnt}件）</button>`;
+      return `<button type="button" data-action="switchFiscalYear" data-arg="${y}" class="${cls}">${isCur ? '● ' : ''}${y}年（日誌 ${cnt}件）</button>`;
     }).join('');
   }
 }
@@ -533,7 +535,7 @@ function switchFiscalYear(targetYear, options = {}) {
   }
 
   if (!fiscalArchives || typeof fiscalArchives !== 'object') fiscalArchives = {};
-  // 現在年度の作業内容をアーカイブ保存
+  // 現在の年の作業内容をアーカイブ保存
   fiscalArchives[String(curY)] = {
     workLogs: JSON.parse(JSON.stringify(workLogs || [])),
     workOrders: JSON.parse(JSON.stringify(workOrders || [])),
@@ -546,7 +548,7 @@ function switchFiscalYear(targetYear, options = {}) {
     workLogs = JSON.parse(JSON.stringify(targetArchive.workLogs || []));
     workOrders = JSON.parse(JSON.stringify(targetArchive.workOrders || []));
   } else {
-    // 新年度：作業内容のみクリアし、圃場・資材・農機具・設定はすべて引き継ぐ
+    // 翌年：作業内容のみクリアし、圃場・資材・農機具・設定はすべて引き継ぐ
     workLogs = [];
     workOrders = [];
   }
@@ -559,18 +561,18 @@ function switchFiscalYear(targetYear, options = {}) {
 
   if (options.auto) {
     showToast(
-      `📅 ${nextY}年度へ自動繰越しました`,
-      `${curY}年度の作業履歴はアーカイブへ保存し、作業内容をクリアして圃場・資材・農機具マスタを引き継ぎました。`
+      `📅 ${nextY}年へ自動繰越しました`,
+      `${curY}年の作業履歴はアーカイブへ保存し、作業内容をクリアして圃場・資材・農機具マスタを引き継ぎました。`
     );
   } else if (targetArchive) {
     showToast(
-      `📅 ${nextY}年度の記録へ切り替えました`,
-      `保存済みの作業日誌 ${workLogs.length}件・帳票を表示しています（${curY}年度も自動保存済）。`
+      `📅 ${nextY}年の記録へ切り替えました`,
+      `保存済みの作業日誌 ${workLogs.length}件・帳票を表示しています（${curY}年も自動保存済）。`
     );
   } else {
     showToast(
-      `🆕 ${nextY}年度を開始しました（作業履歴クリア＆マスタ引継）`,
-      `${curY}年度の履歴はアーカイブへ退避し、圃場・資材在庫・農機具・設定をそのまま引き継ぎました。`
+      `🆕 ${nextY}年を開始しました（作業履歴クリア＆マスタ引継）`,
+      `${curY}年の履歴はアーカイブへ退避し、圃場・資材在庫・農機具・設定をそのまま引き継ぎました。`
     );
   }
 }
@@ -579,7 +581,7 @@ function startNextFiscalYear() {
   const curY = Number(currentFiscalYear) || new Date().getFullYear();
   const nextY = curY + 1;
   const ok = typeof window.confirm === 'function'
-    ? window.confirm(`${curY}年度の作業履歴をアーカイブ保存し、${nextY}年度へ繰り越しますか？\n\n・作業日誌・作業指示・圃場進捗：クリア（${curY}年度アーカイブに保存）\n・圃場・資材在庫・農機具・各種設定：そのまま引き継ぎ`)
+    ? window.confirm(`${curY}年の作業履歴をアーカイブ保存し、${nextY}年へ繰り越しますか？\n\n・作業日誌・作業指示・圃場進捗：クリア（${curY}年アーカイブに保存）\n・圃場・資材在庫・農機具・各種設定：そのまま引き継ぎ`)
     : true;
   if (!ok) return;
   switchFiscalYear(nextY);
