@@ -16,6 +16,10 @@ const AppState = {
   fuelLogs: [],
   repairLogs: [],
   seedlingOrders: [],
+  nurserySupplies: {
+    seedPaddy: { name: '種籾', stockKg: 0, purchasedKg: 0, totalCostYen: 0, purchaseLogs: [] },
+    bedSoil: { name: '培土', stockKg: 0, purchasedKg: 0, totalCostYen: 0, purchaseLogs: [] }
+  },
   deletedLogIds: [],
   farmProfile: {
     farmName: '',
@@ -33,6 +37,33 @@ function getFarmProfile_() {
     ? DEFAULT_STATE.farmProfile
     : { farmName: '', defaultWorker: '', defaultCrop: 'コシヒカリ (BL)', defaultLat: 37.9161, defaultLng: 139.0364 };
   return { ...def, ...(AppState.farmProfile || {}) };
+}
+
+function ensureNurserySupplies_(raw) {
+  const src = (raw && typeof raw === 'object') ? raw : {};
+  const norm = (entry, defName) => {
+    const e = (entry && typeof entry === 'object') ? entry : {};
+    const logs = Array.isArray(e.purchaseLogs)
+      ? e.purchaseLogs.filter(x => x && typeof x === 'object').map(x => ({
+          id: String(x.id || generateUniqueId_('NS')),
+          date: String(x.date || ''),
+          qtyKg: Math.max(0, Number(x.qtyKg) || 0),
+          costYen: Math.max(0, Math.round(Number(x.costYen) || 0)),
+          memo: String(x.memo || '')
+        }))
+      : [];
+    return {
+      name: String(e.name || defName),
+      stockKg: Math.max(0, Math.round((Number(e.stockKg) || 0) * 10) / 10),
+      purchasedKg: Math.max(0, Math.round((Number(e.purchasedKg) || 0) * 10) / 10),
+      totalCostYen: Math.max(0, Math.round(Number(e.totalCostYen) || 0)),
+      purchaseLogs: logs
+    };
+  };
+  return {
+    seedPaddy: norm(src.seedPaddy, '種籾'),
+    bedSoil: norm(src.bedSoil, '培土')
+  };
 }
 
 const UiState = {
@@ -235,6 +266,7 @@ function getPersistPayload_() {
     fuelLogs,
     repairLogs,
     seedlingOrders,
+    nurserySupplies,
     deletedLogIds,
     farmProfile,
     gasWebhookUrl,
@@ -523,6 +555,7 @@ function applyParsedState_(parsed) {
   fuelLogs = Array.isArray(safeParsed.fuelLogs) ? safeParsed.fuelLogs : (def.fuelLogs || []);
   repairLogs = Array.isArray(safeParsed.repairLogs) ? safeParsed.repairLogs : (def.repairLogs || []);
   seedlingOrders = Array.isArray(safeParsed.seedlingOrders) ? safeParsed.seedlingOrders : (def.seedlingOrders || []);
+  nurserySupplies = ensureNurserySupplies_(parsed.nurserySupplies);
   deletedLogIds = Array.isArray(safeParsed.deletedLogIds) ? safeParsed.deletedLogIds : [];
   farmProfile = { ...(def.farmProfile || {}), ...(parsed.farmProfile || {}) };
   workLogs.forEach(l => {

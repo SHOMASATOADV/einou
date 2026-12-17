@@ -843,15 +843,26 @@ function computeNurseryPreview_() {
 
   const variety = (document.getElementById('nurseryVarietyInput')?.value || '').trim() || getFarmProfile_().defaultCrop || 'コシヒカリ (BL)';
   const boxes = Math.max(0, Number(document.getElementById('nurseryBoxesInput')?.value) || 0);
-  const seedGramPerBox = Math.max(0, Number(document.getElementById('nurserySeedGramInput')?.value) || 0);
-  const totalSeedKg = Math.round((boxes * seedGramPerBox) / 100) / 10;
+  const seedUsedKg = Math.max(0, Math.round((Number(document.getElementById('nurserySeedUsedKgInput')?.value) || 0) * 10) / 10);
+  const soilUsedKg = Math.max(0, Math.round((Number(document.getElementById('nurserySoilUsedKgInput')?.value) || 0) * 10) / 10);
+
+  const supplies = typeof ensureNurserySupplies_ === 'function'
+    ? ensureNurserySupplies_(typeof nurserySupplies !== 'undefined' ? nurserySupplies : null)
+    : { seedPaddy: { stockKg: 0, purchasedKg: 0 }, bedSoil: { stockKg: 0, purchasedKg: 0 } };
+  const seedBadge = document.getElementById('nurserySeedStockBadge');
+  const soilBadge = document.getElementById('nurserySoilStockBadge');
+  if (seedBadge) {
+    seedBadge.textContent = `🌾 種籾：現在庫 ${supplies.seedPaddy.stockKg.toFixed(1)}kg（累計購入 ${supplies.seedPaddy.purchasedKg.toFixed(1)}kg）`;
+  }
+  if (soilBadge) {
+    soilBadge.textContent = `🪴 培土：現在庫 ${supplies.bedSoil.stockKg.toFixed(1)}kg（累計購入 ${supplies.bedSoil.purchasedKg.toFixed(1)}kg）`;
+  }
 
   const accumEl = document.getElementById('calcNurseryAccumTemp');
   const pctEl = document.getElementById('calcNurseryProgressPct');
   const barEl = document.getElementById('calcNurseryProgressBar');
   const statusEl = document.getElementById('calcNurseryStatusText');
   const daysHintEl = document.getElementById('calcNurseryDaysDisplay');
-  const totalSeedEl = document.getElementById('calcNurseryTotalSeedKg');
 
   if (accumEl) accumEl.textContent = accumTemp.toFixed(1);
   if (pctEl) pctEl.textContent = `${pct}%`;
@@ -874,9 +885,8 @@ function computeNurseryPreview_() {
       statusEl.className = 'text-xs font-bold text-sky-700 dark:text-sky-300';
     }
   }
-  if (totalSeedEl) totalSeedEl.textContent = totalSeedKg.toFixed(1);
 
-  return { stage, ownership, ownershipLabel, partner, amountYen, soakStart, waterTemp, elapsedDays, accumTemp, targetTemp, pct, remainingTemp, remainingDays, variety, boxes, seedGramPerBox, totalSeedKg };
+  return { stage, ownership, ownershipLabel, partner, amountYen, soakStart, waterTemp, elapsedDays, accumTemp, targetTemp, pct, remainingTemp, remainingDays, variety, boxes, seedUsedKg, soilUsedKg, supplies };
 }
 
 function renderPesticideAlertBox_(selectedFields, selectedPests, safetyResult, weatherInfo) {
@@ -1014,9 +1024,15 @@ const PREVIEW_HANDLERS = {
         return `${ownTag}[催芽] 水温${np.waterTemp.toFixed(1)}℃ × ${np.elapsedDays}日 ＝ 積算${np.accumTemp.toFixed(1)}℃ / 120℃ (${badge})`;
       }
       if (np.stage === '種まき') {
-        return `${ownTag}[種まき] ${np.variety} ${np.boxes}箱（${np.seedGramPerBox}g/箱・総種子量 ${np.totalSeedKg.toFixed(1)}kg）`;
+        const useParts = [];
+        if (np.seedUsedKg > 0) useParts.push(`種籾 ${np.seedUsedKg}kg（残${Math.max(0, Math.round((np.supplies.seedPaddy.stockKg - np.seedUsedKg) * 10) / 10)}kg）`);
+        if (np.soilUsedKg > 0) useParts.push(`培土 ${np.soilUsedKg}kg（残${Math.max(0, Math.round((np.supplies.bedSoil.stockKg - np.soilUsedKg) * 10) / 10)}kg）`);
+        return `${ownTag}[種まき] ${np.variety} ${np.boxes}箱${useParts.length > 0 ? ` ／ ${useParts.join('・')}` : ''}`;
       }
-      return `${ownTag}[育苗管理] ${np.variety} ${np.boxes}箱 ／ 積算温度 ${np.accumTemp.toFixed(1)}℃`;
+      const mParts = [];
+      if (np.seedUsedKg > 0) mParts.push(`種籾 ${np.seedUsedKg}kg`);
+      if (np.soilUsedKg > 0) mParts.push(`培土 ${np.soilUsedKg}kg`);
+      return `${ownTag}[育苗管理] ${np.variety} ${np.boxes}箱${mParts.length > 0 ? ` ／ ${mParts.join('・')}` : ''}${np.accumTemp > 0 ? ` ／ 積算温度 ${np.accumTemp.toFixed(1)}℃` : ''}`;
     }
   }
 };

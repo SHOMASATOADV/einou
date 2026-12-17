@@ -72,6 +72,10 @@ const DEFAULT_STATE = {
   fuelLogs: [],
   repairLogs: [],
   seedlingOrders: [],
+  nurserySupplies: {
+    seedPaddy: { name: '種籾', stockKg: 0, purchasedKg: 0, totalCostYen: 0, purchaseLogs: [] },
+    bedSoil: { name: '培土', stockKg: 0, purchasedKg: 0, totalCostYen: 0, purchaseLogs: [] }
+  },
   deletedLogIds: [],
   farmProfile: {
     farmName: '',

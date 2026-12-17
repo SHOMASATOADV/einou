@@ -1015,22 +1015,49 @@
         assertApprox(saved.nurseryAccumTempC, 120.0, 0.01, 'saved accumTemp is 120°C');
 
         w.selectNurseryStage('種まき');
+        assertEqual(doc.getElementById('nurserySeedGramInput'), null, '播種量 input removed from seeding panel');
+
+        // 種籾・培土の購入(kg)登録 → 資材管理在庫連動のテスト
+        doc.getElementById('quickNurserySupplyType').value = 'seedPaddy';
+        doc.getElementById('quickNurserySupplyKg').value = '40';
+        doc.getElementById('quickNurserySupplyCost').value = '24000';
+        w.addNurserySupplyPurchase('quick');
+        doc.getElementById('quickNurserySupplyType').value = 'bedSoil';
+        doc.getElementById('quickNurserySupplyKg').value = '200';
+        doc.getElementById('quickNurserySupplyCost').value = '30000';
+        w.addNurserySupplyPurchase('quick');
+        assertApprox(w.nurserySupplies.seedPaddy.stockKg, 40, 0.01, 'seedPaddy stock 40kg');
+        assertApprox(w.nurserySupplies.bedSoil.stockKg, 200, 0.01, 'bedSoil stock 200kg');
+
         w.selectNurseryOwnership('entrusted');
         doc.getElementById('nurseryPartnerInput').value = '高橋様';
         doc.getElementById('nurseryAmountInput').value = '80000';
         doc.getElementById('nurseryVarietyInput').value = 'コシヒカリ (BL)';
         doc.getElementById('nurseryBoxesInput').value = '150';
-        doc.getElementById('nurserySeedGramInput').value = '140';
+        doc.getElementById('nurserySeedUsedKgInput').value = '25';
+        doc.getElementById('nurserySoilUsedKgInput').value = '150';
         const seedPrev = w.computeNurseryPreview_();
-        assertApprox(seedPrev.totalSeedKg, 21.0, 0.01, 'total seed kg is 21.0kg');
         assertEqual(seedPrev.ownership, 'entrusted', 'nursery ownership is entrusted');
+        assertApprox(seedPrev.seedUsedKg, 25, 0.01, 'seedUsedKg is 25kg');
+        assertApprox(seedPrev.soilUsedKg, 150, 0.01, 'soilUsedKg is 150kg');
         w.submitUnifiedWorkLog();
-        assertEqual(w.workLogs[0].nurseryStage, '種まき', 'saved seeding stage');
-        assertEqual(w.workLogs[0].nurseryBoxes, 150, 'saved 150 boxes');
-        assertEqual(w.workLogs[0].nurseryOwnership, 'entrusted', 'saved entrusted ownership');
-        assertEqual(w.workLogs[0].nurseryPartner, '高橋様', 'saved partner name');
-        assertEqual(w.workLogs[0].nurseryAmountYen, 80000, 'saved entrusted amount');
-        assert(w.workLogs[0].materialSummary.includes('受託:高橋様'), 'materialSummary includes entrusted partner');
+        const seedLog = w.workLogs[0];
+        assertEqual(seedLog.nurseryStage, '種まき', 'saved seeding stage');
+        assertEqual(seedLog.nurseryBoxes, 150, 'saved 150 boxes');
+        assertEqual(seedLog.nurseryOwnership, 'entrusted', 'saved entrusted ownership');
+        assertEqual(seedLog.nurseryPartner, '高橋様', 'saved partner name');
+        assertEqual(seedLog.nurseryAmountYen, 80000, 'saved entrusted amount');
+        assert(seedLog.materialSummary.includes('種籾 25kg') && seedLog.materialSummary.includes('培土 150kg'), 'materialSummary includes seed & soil kg');
+        assertApprox(w.nurserySupplies.seedPaddy.stockKg, 15, 0.01, 'seedPaddy stock deducted to 15kg');
+        assertApprox(w.nurserySupplies.bedSoil.stockKg, 50, 0.01, 'bedSoil stock deducted to 50kg');
+
+        // 取消時に在庫が元に戻るか検証
+        w.removeWorkLog_(seedLog.id);
+        assertApprox(w.nurserySupplies.seedPaddy.stockKg, 40, 0.01, 'seedPaddy stock rolled back to 40kg');
+        assertApprox(w.nurserySupplies.bedSoil.stockKg, 200, 0.01, 'bedSoil stock rolled back to 200kg');
+        w.deleteNurserySupplyPurchase('seedPaddy', w.nurserySupplies.seedPaddy.purchaseLogs[0].id);
+        w.deleteNurserySupplyPurchase('bedSoil', w.nurserySupplies.bedSoil.purchaseLogs[0].id);
+        assertApprox(w.nurserySupplies.seedPaddy.stockKg, 0, 0.01, 'seedPaddy purchase deleted cleanly');
         w.selectNurseryOwnership('own');
 
         // タブ3 苗生産の受託登録テスト

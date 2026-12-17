@@ -741,8 +741,154 @@ function renderResourcesTab() {
   }).join('');
 
   sList.innerHTML = fertCards + pestCards;
+  renderNurserySuppliesPanel_();
   renderSeedlingManagementPanel_();
   applyResourceSubTabVisibility_();
+}
+
+// =========================================================================
+// 🌾 種籾・育苗培土の購入(kg)・在庫管理（タブ1「育苗・種まき」と自動連動）
+// =========================================================================
+function addNurserySupplyPurchase(source) {
+  const isQuick = source === 'quick';
+  const typeKey = document.getElementById(isQuick ? 'quickNurserySupplyType' : 'resNurserySupplyType')?.value === 'bedSoil'
+    ? 'bedSoil'
+    : 'seedPaddy';
+  const dateRaw = document.getElementById(isQuick ? 'quickNurserySupplyDate' : 'resNurserySupplyDate')?.value || getTodayIsoDate();
+  const qtyKg = Math.round((Number(document.getElementById(isQuick ? 'quickNurserySupplyKg' : 'resNurserySupplyKg')?.value || 0)) * 10) / 10;
+  const costYen = Math.max(0, Math.round(Number(document.getElementById(isQuick ? 'quickNurserySupplyCost' : 'resNurserySupplyCost')?.value || 0)));
+  const memo = (document.getElementById(isQuick ? 'quickNurserySupplyMemo' : 'resNurserySupplyMemo')?.value || '').trim();
+
+  if (!Number.isFinite(qtyKg) || qtyKg <= 0) {
+    showToast('⚠️ 入力確認', '購入量（0より大きいkg数）を入力してください。');
+    return;
+  }
+
+  nurserySupplies = ensureNurserySupplies_(nurserySupplies);
+  const target = nurserySupplies[typeKey];
+  target.purchaseLogs.unshift({
+    id: generateUniqueId_('NS'),
+    date: dateKey_(dateRaw.replace(/-/g, '/')),
+    qtyKg,
+    costYen,
+    memo
+  });
+  target.purchasedKg = Math.round((target.purchasedKg + qtyKg) * 10) / 10;
+  target.stockKg = Math.round((target.stockKg + qtyKg) * 10) / 10;
+  target.totalCostYen = Math.round(target.totalCostYen + costYen);
+
+  const qtyEl = document.getElementById(isQuick ? 'quickNurserySupplyKg' : 'resNurserySupplyKg');
+  const costEl = document.getElementById(isQuick ? 'quickNurserySupplyCost' : 'resNurserySupplyCost');
+  const memoEl = document.getElementById(isQuick ? 'quickNurserySupplyMemo' : 'resNurserySupplyMemo');
+  if (qtyEl) qtyEl.value = '';
+  if (costEl) costEl.value = '';
+  if (memoEl) memoEl.value = '';
+  if (isQuick) toggleQuickAddPanel('quickNurserySupplyForm', false);
+
+  commitStateChange_();
+  showToast(
+    `✅ ${target.name} ${qtyKg}kg の購入を資材管理へ登録しました`,
+    `現在庫: ${target.stockKg}kg（累計購入 ${target.purchasedKg}kg${costYen > 0 ? ` / 今回 ¥${costYen.toLocaleString()}` : ''}）`
+  );
+}
+
+function deleteNurserySupplyPurchase(supplyKey, logId) {
+  nurserySupplies = ensureNurserySupplies_(nurserySupplies);
+  const target = nurserySupplies[supplyKey];
+  if (!target) return;
+  const idx = target.purchaseLogs.findIndex(l => l.id === logId);
+  if (idx === -1) return;
+  const [removed] = target.purchaseLogs.splice(idx, 1);
+  target.purchasedKg = Math.max(0, Math.round((target.purchasedKg - (Number(removed.qtyKg) || 0)) * 10) / 10);
+  target.stockKg = Math.max(0, Math.round((target.stockKg - (Number(removed.qtyKg) || 0)) * 10) / 10);
+  target.totalCostYen = Math.max(0, Math.round(target.totalCostYen - (Number(removed.costYen) || 0)));
+  commitStateChange_();
+  showToast(`🗑️ ${target.name} の購入記録（${removed.qtyKg}kg）を削除しました`, `現在庫: ${target.stockKg}kg`);
+}
+
+function renderNurserySuppliesPanel_() {
+  const host = document.getElementById('nurserySuppliesPanel');
+  if (!host) return;
+  nurserySupplies = ensureNurserySupplies_(nurserySupplies);
+  const seed = nurserySupplies.seedPaddy;
+  const soil = nurserySupplies.bedSoil;
+  const todayIso = getTodayIsoDate();
+
+  const allLogs = [
+    ...seed.purchaseLogs.map(l => ({ ...l, key: 'seedPaddy', label: '🌾 種籾', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' })),
+    ...soil.purchaseLogs.map(l => ({ ...l, key: 'bedSoil', label: '🪴 培土', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' }))
+  ].sort((a, b) => dateKey_(b.date).localeCompare(dateKey_(a.date)));
+
+  const logsHtml = allLogs.length > 0
+    ? allLogs.slice(0, 15).map(l => safeHtml`
+        <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center flex-wrap gap-1.5">
+            <span class="px-2 py-0.5 rounded-md font-bold text-[11px] ${l.cls}">${l.label}</span>
+            <span class="font-bold text-[var(--foreground)]">${typeof formatJapaneseDate_ === 'function' ? formatJapaneseDate_(l.date, false) : l.date}</span>
+            <span class="font-extrabold text-emerald-600">${l.qtyKg} kg</span>
+            ${rawHtml(l.costYen > 0 ? safeHtml`<span class="text-[var(--muted-foreground)]">¥${l.costYen.toLocaleString()}</span>` : '')}
+            ${rawHtml(l.memo ? safeHtml`<span class="text-[var(--muted-foreground)]">(${l.memo})</span>` : '')}
+          </div>
+          <button type="button" data-action="deleteNurserySupplyPurchase" data-arg="${l.key}" data-arg2="${l.id}" class="px-2 py-0.5 rounded-lg border border-red-500/30 bg-red-500/10 text-red-600 font-bold text-[11px]">🗑️</button>
+        </div>
+      `).join('')
+    : '<div class="text-xs text-[var(--muted-foreground)] text-center py-2">まだ種籾・培土の購入記録はありません。下のフォームまたはタブ1「育苗・種まき」から登録できます。</div>';
+
+  host.innerHTML = safeHtml`
+    <div class="flex items-center justify-between flex-wrap gap-2 mb-2.5">
+      <div>
+        <h3 class="text-base font-bold text-[var(--foreground)]">🌾 種籾・育苗培土 購入(kg)・在庫管理</h3>
+        <p class="text-[11px] text-[var(--muted-foreground)]">種籾・培土の購入キロ数と在庫を管理し、タブ1「🌱 育苗 → 種まき」の使用量と自動連動します。</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3 text-xs">
+      <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30">
+        <div class="font-bold text-amber-700 dark:text-amber-300">🌾 種籾（種子）</div>
+        <div class="mt-1 text-lg font-extrabold text-[var(--foreground)]">現在庫 ${seed.stockKg.toFixed(1)} <span class="text-xs font-normal">kg</span></div>
+        <div class="text-[11px] text-[var(--muted-foreground)]">累計購入: ${seed.purchasedKg.toFixed(1)} kg ／ 購入総額: ¥${seed.totalCostYen.toLocaleString()}</div>
+      </div>
+      <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
+        <div class="font-bold text-emerald-700 dark:text-emerald-300">🪴 育苗培土</div>
+        <div class="mt-1 text-lg font-extrabold text-[var(--foreground)]">現在庫 ${soil.stockKg.toFixed(1)} <span class="text-xs font-normal">kg</span></div>
+        <div class="text-[11px] text-[var(--muted-foreground)]">累計購入: ${soil.purchasedKg.toFixed(1)} kg ／ 購入総額: ¥${soil.totalCostYen.toLocaleString()}</div>
+      </div>
+    </div>
+
+    <div class="p-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-xs space-y-2.5 mb-3">
+      <div class="font-bold text-[var(--foreground)]">➕ 種籾・培土の購入 (kg) を記録</div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div>
+          <label class="block font-bold mb-1">資材種別</label>
+          <select id="resNurserySupplyType" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] font-bold">
+            <option value="seedPaddy">🌾 種籾</option>
+            <option value="bedSoil">🪴 育苗培土</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-bold mb-1">購入日</label>
+          <input type="date" id="resNurserySupplyDate" value="${todayIso}" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        </div>
+        <div>
+          <label class="block font-bold mb-1">購入量 (kg) *</label>
+          <input type="number" step="0.5" min="0" id="resNurserySupplyKg" placeholder="例: 40" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] font-bold">
+        </div>
+        <div>
+          <label class="block font-bold mb-1">購入価格 (円・任意)</label>
+          <input type="number" step="100" min="0" id="resNurserySupplyCost" placeholder="例: 24000" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        </div>
+        <div class="col-span-2 sm:col-span-4">
+          <label class="block font-bold mb-1">銘柄・メモ（任意）</label>
+          <input type="text" id="resNurserySupplyMemo" placeholder="例: コシヒカリBL種子 / 粒状培土 20kg×20袋" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        </div>
+      </div>
+      <button type="button" data-action="addNurserySupplyPurchase" data-arg="resource" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition">
+        ＋ 購入を記録して在庫へ加算する
+      </button>
+    </div>
+
+    <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">${rawHtml(logsHtml)}</div>
+  `;
 }
 
 function applyResourceSubTabVisibility_() {
@@ -1370,5 +1516,7 @@ registerActionHandlers({
   editFieldInManager: (el) => editFieldInManager(el.dataset.arg),
   resetFieldManagerForm: () => resetFieldManagerForm(),
   toggleFieldOwnership: (el) => toggleFieldOwnership(el.dataset.arg),
-  deleteFieldFromManager: (el) => deleteFieldFromManager(el.dataset.arg)
+  deleteFieldFromManager: (el) => deleteFieldFromManager(el.dataset.arg),
+  addNurserySupplyPurchase: (el) => addNurserySupplyPurchase(el.dataset.arg),
+  deleteNurserySupplyPurchase: (el) => deleteNurserySupplyPurchase(el.dataset.arg, el.dataset.arg2)
 });

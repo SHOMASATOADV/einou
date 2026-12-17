@@ -33,6 +33,16 @@ function applyLogResourceEffects_(log, sign) {
       }
       ensurePesticideInventoryFields_(pObj);
     });
+  } else if (log.type === 'nursery' && typeof ensureNurserySupplies_ === 'function') {
+    nurserySupplies = ensureNurserySupplies_(nurserySupplies);
+    const seedUsed = Math.max(0, Number(log.nurserySeedUsedKg) || 0);
+    const soilUsed = Math.max(0, Number(log.nurserySoilUsedKg) || 0);
+    if (seedUsed > 0) {
+      nurserySupplies.seedPaddy.stockKg = Math.max(0, Math.round((nurserySupplies.seedPaddy.stockKg - sign * seedUsed) * 10) / 10);
+    }
+    if (soilUsed > 0) {
+      nurserySupplies.bedSoil.stockKg = Math.max(0, Math.round((nurserySupplies.bedSoil.stockKg - sign * soilUsed) * 10) / 10);
+    }
   }
 }
 
@@ -175,7 +185,8 @@ function editWorkLog(logId) {
     setN('nurseryElapsedDaysInput', log.nurseryElapsedDays !== undefined && log.nurseryElapsedDays > 0 ? log.nurseryElapsedDays : '');
     setN('nurseryVarietyInput', log.nurseryVariety || '');
     setN('nurseryBoxesInput', log.nurseryBoxes !== undefined ? log.nurseryBoxes : 150);
-    setN('nurserySeedGramInput', log.nurserySeedGramPerBox !== undefined ? log.nurserySeedGramPerBox : 140);
+    setN('nurserySeedUsedKgInput', log.nurserySeedUsedKg !== undefined ? log.nurserySeedUsedKg : 0);
+    setN('nurserySoilUsedKgInput', log.nurserySoilUsedKg !== undefined ? log.nurserySoilUsedKg : 0);
   }
 
   selectWorkCat(log.cat);
@@ -390,13 +401,18 @@ function applyNurseryPayload_(newLog) {
     targetTemp: 120,
     variety: '',
     boxes: 0,
-    seedGramPerBox: 140,
-    totalSeedKg: 0
+    seedUsedKg: 0,
+    soilUsedKg: 0
   };
 
   const ownTag = np.ownership !== 'own'
     ? `【${np.ownershipLabel}${np.partner ? `:${np.partner}` : ''}${np.amountYen > 0 ? ` ¥${np.amountYen.toLocaleString()}` : ''}】`
     : '【自前】';
+
+  const matParts = [];
+  if (np.seedUsedKg > 0) matParts.push(`種籾 ${np.seedUsedKg}kg`);
+  if (np.soilUsedKg > 0) matParts.push(`培土 ${np.soilUsedKg}kg`);
+  const matSuffix = matParts.length > 0 ? `（${matParts.join('・')}）` : '';
 
   let summary = '';
   if (np.stage === '催芽') {
@@ -404,9 +420,9 @@ function applyNurseryPayload_(newLog) {
     const startNote = np.soakStart ? `開始:${dateKey_(np.soakStart)} / ` : '';
     summary = `${ownTag}[催芽] ${startNote}水温${np.waterTemp.toFixed(1)}℃ × ${np.elapsedDays}日 ＝ 積算${np.accumTemp.toFixed(1)}℃ (${status})`;
   } else if (np.stage === '種まき') {
-    summary = `${ownTag}[種まき] ${np.variety} ${np.boxes}箱（${np.seedGramPerBox}g/箱・総種子量 ${np.totalSeedKg.toFixed(1)}kg）`;
+    summary = `${ownTag}[種まき] ${np.variety} ${np.boxes}箱${matSuffix}`;
   } else {
-    summary = `${ownTag}[育苗管理] ${np.variety} ${np.boxes}箱${np.accumTemp > 0 ? ` ／ 積算温度 ${np.accumTemp.toFixed(1)}℃` : ''}`;
+    summary = `${ownTag}[育苗管理] ${np.variety} ${np.boxes}箱${matSuffix}${np.accumTemp > 0 ? ` ／ 積算温度 ${np.accumTemp.toFixed(1)}℃` : ''}`;
   }
 
   Object.assign(newLog, {
@@ -421,8 +437,8 @@ function applyNurseryPayload_(newLog) {
     nurseryAccumTempC: np.accumTemp,
     nurseryVariety: np.variety,
     nurseryBoxes: np.boxes,
-    nurserySeedGramPerBox: np.seedGramPerBox,
-    nurseryTotalSeedKg: np.totalSeedKg,
+    nurserySeedUsedKg: np.seedUsedKg,
+    nurserySoilUsedKg: np.soilUsedKg,
     materialSummary: summary
   });
 }
