@@ -991,6 +991,131 @@
         w.switchMainTab('input');
       });
 
+      test('TSK-043: nursery 120°C accumulated temp calculation & 0-field submission', () => {
+        const doc = w.document;
+        w.selectedFieldIds = [];
+        w.selectWorkCat('育苗');
+        w.selectNurseryStage('催芽');
+        doc.getElementById('workDateInput').value = '2026-04-10';
+        doc.getElementById('nurserySoakStartInput').value = '2026-04-01';
+        doc.getElementById('nurseryWaterTempInput').value = '12.0';
+        doc.getElementById('nurseryElapsedDaysInput').value = '';
+        const prev = w.computeNurseryPreview_();
+        assertEqual(prev.elapsedDays, 10, 'elapsed days auto-calculated as 10 days (Apr 1..10)');
+        assertApprox(prev.accumTemp, 120.0, 0.01, 'accumulated temp is 120.0°C');
+        assert(doc.getElementById('calcNurseryStatusText').textContent.includes('120℃達成'), 'status shows 120°C achieved');
+
+        const beforeLen = w.workLogs.length;
+        w.submitUnifiedWorkLog();
+        assertEqual(w.workLogs.length, beforeLen + 1, 'nursery log submitted with 0 fields');
+        const saved = w.workLogs[0];
+        assertEqual(saved.cat, '育苗', 'saved cat is 育苗');
+        assertEqual(saved.type, 'nursery', 'saved type is nursery');
+        assertEqual(saved.nurseryStage, '催芽', 'saved stage is 催芽');
+        assertApprox(saved.nurseryAccumTempC, 120.0, 0.01, 'saved accumTemp is 120°C');
+
+        w.selectNurseryStage('種まき');
+        doc.getElementById('nurseryVarietyInput').value = 'コシヒカリ (BL)';
+        doc.getElementById('nurseryBoxesInput').value = '150';
+        doc.getElementById('nurserySeedGramInput').value = '140';
+        const seedPrev = w.computeNurseryPreview_();
+        assertApprox(seedPrev.totalSeedKg, 21.0, 0.01, 'total seed kg is 21.0kg');
+        w.submitUnifiedWorkLog();
+        assertEqual(w.workLogs[0].nurseryStage, '種まき', 'saved seeding stage');
+        assertEqual(w.workLogs[0].nurseryBoxes, 150, 'saved 150 boxes');
+      });
+
+      test('TSK-042: large diary modal submission & full diary list view rendering/filtering', () => {
+        const doc = w.document;
+        w.openLargeDiaryModal();
+        assert(!doc.getElementById('largeDiaryModal').classList.contains('hidden'), 'largeDiaryModal opened');
+        doc.getElementById('largeDiaryDateInput').value = '2026-05-03';
+        doc.getElementById('largeDiaryWeatherDetailInput').value = '午後から晴れ';
+        doc.getElementById('largeDiaryTempMinInput').value = '14';
+        doc.getElementById('largeDiaryTempMaxInput').value = '24';
+        w.syncLargeDiaryAvgTemp();
+        assertEqual(doc.getElementById('largeDiaryTempInput').value, '19', 'large diary avg temp auto-calculated');
+        doc.getElementById('largeDiaryMemoInput').value = '別枠大型フォームからのテスト日誌';
+
+        const beforeLen = w.workLogs.length;
+        w.submitLargeDiaryEntry();
+        assertEqual(w.workLogs.length, beforeLen + 1, 'large diary entry saved');
+        assert(doc.getElementById('largeDiaryModal').classList.contains('hidden'), 'largeDiaryModal closed after save');
+        assertEqual(w.workLogs[0].cat, '日誌のみ', 'large diary saved as 日誌のみ');
+        assertEqual(w.workLogs[0].memo, '別枠大型フォームからのテスト日誌', 'large diary memo preserved');
+
+        w.openDiaryListModal();
+        assert(!doc.getElementById('diaryListModal').classList.contains('hidden'), 'diaryListModal opened');
+        assert(doc.getElementById('diaryListModalBody').textContent.includes('別枠大型フォームからのテスト日誌'), 'diaryListModal renders saved entry');
+        doc.getElementById('diaryListSearchInput').value = '別枠大型';
+        w.renderDiaryListModal();
+        assert(doc.getElementById('diaryListSummaryBadge').textContent.includes('表示 1件'), 'diaryListModal search filters accurately');
+        doc.getElementById('diaryListSearchInput').value = '';
+        w.closeDiaryListModal();
+        assert(doc.getElementById('diaryListModal').classList.contains('hidden'), 'diaryListModal closed');
+      });
+
+      test('TSK-050: field list manager CRUD & own/entrusted grouping', () => {
+        const doc = w.document;
+        const origConfirm = w.confirm;
+        w.confirm = () => true;
+        try {
+          w.openFieldManagerModal();
+          assert(!doc.getElementById('fieldManagerModal').classList.contains('hidden'), 'fieldManagerModal opened');
+
+          // 1. 自前圃場を新規追加
+          doc.getElementById('fmFieldNameInput').value = 'テスト自前田1号';
+          doc.getElementById('fmFieldOwnershipSelect').value = 'own';
+          doc.getElementById('fmFieldAreaInput').value = '25';
+          doc.getElementById('fmFieldCropInput').value = 'コシヒカリ (BL)';
+          w.saveFieldFromManager();
+          const ownField = w.fieldsData.find(f => f.name === 'テスト自前田1号');
+          assert(Boolean(ownField), 'own field created');
+          assertEqual(ownField.ownership, 'own', 'ownership is own');
+          assertEqual(ownField.area, 25, 'area is 25a');
+
+          // 2. 受託圃場を新規追加
+          doc.getElementById('fmFieldNameInput').value = '山田様 受託田';
+          doc.getElementById('fmFieldOwnershipSelect').value = 'entrusted';
+          doc.getElementById('fmFieldAreaInput').value = '40';
+          doc.getElementById('fmFieldOwnerNameInput').value = '山田 太郎';
+          w.saveFieldFromManager();
+          const entField = w.fieldsData.find(f => f.name === '山田様 受託田');
+          assert(Boolean(entField), 'entrusted field created');
+          assertEqual(entField.ownership, 'entrusted', 'ownership is entrusted');
+          assertEqual(entField.ownerName, '山田 太郎', 'ownerName preserved');
+
+          // 3. 編集モーダルで面積と名称を更新
+          w.editFieldInManager(entField.id);
+          assertEqual(doc.getElementById('fmFieldIdInput').value, entField.id, 'edit mode populated field id');
+          doc.getElementById('fmFieldAreaInput').value = '45';
+          w.saveFieldFromManager();
+          assertEqual(w.fieldsData.find(f => f.id === entField.id).area, 45, 'edited field area updated to 45a');
+
+          // 4. 自前／受託グループ一括選択
+          w.selectFieldGroup('entrusted');
+          assert(w.selectedFieldIds.includes(entField.id) && !w.selectedFieldIds.includes(ownField.id), 'selectFieldGroup entrusted selects only entrusted');
+          w.selectFieldGroup('own');
+          assert(w.selectedFieldIds.includes(ownField.id) && !w.selectedFieldIds.includes(entField.id), 'selectFieldGroup own selects only own');
+
+          // 5. 自前⇄受託ワンタップ切替＆絞り込み
+          w.toggleFieldOwnership(ownField.id);
+          assertEqual(w.fieldsData.find(f => f.id === ownField.id).ownership, 'entrusted', 'toggled own to entrusted');
+          w.setFieldManagerFilter('entrusted');
+          assert(doc.getElementById('fieldManagerListBody').textContent.includes('テスト自前田1号'), 'entrusted filter shows toggled field');
+          w.setFieldManagerFilter('all');
+
+          // 6. 削除
+          w.deleteFieldFromManager(ownField.id);
+          w.deleteFieldFromManager(entField.id);
+          assert(!w.fieldsData.some(f => f.id === ownField.id || f.id === entField.id), 'both test fields deleted cleanly');
+          w.closeFieldManagerModal();
+          assert(doc.getElementById('fieldManagerModal').classList.contains('hidden'), 'fieldManagerModal closed');
+        } finally {
+          w.confirm = origConfirm;
+        }
+      });
+
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
       document.getElementById('summary').className = failed === 0 ? 'pass' : 'fail';
       document.getElementById('results').textContent = results.join('\n');

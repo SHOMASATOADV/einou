@@ -132,9 +132,10 @@ function renderGisHeatmap() {
     pillList.innerHTML = fieldsData.map(f => {
       const isCur = f.id === currentInspectedFieldId;
       const alertMark = Array.isArray(f.alerts) && f.alerts.length > 0 ? ` ⚠️${f.alerts.length}` : '';
+      const ownMark = f.ownership === 'entrusted' ? '🤝' : '🏠';
       return `<button data-action="inspectField" data-arg="${escapeHtml(f.id)}" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
         isCur ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)]'
-      }">${escapeHtml(f.name)}${alertMark} (${escapeHtml(f.area)}a)</button>`;
+      }">${ownMark} ${escapeHtml(f.name)}${alertMark} (${escapeHtml(f.area)}a)</button>`;
     }).join('');
   }
   refreshInteractiveMaps_();
@@ -179,7 +180,10 @@ function inspectField(fieldId) {
     }
     return;
   }
-  document.getElementById('karteTitle').textContent = `${f.name} (${f.lot})`;
+  const ownTag = f.ownership === 'entrusted'
+    ? `【🤝受託${f.ownerName ? `・${f.ownerName}` : ''}】`
+    : '【🏠自前】';
+  document.getElementById('karteTitle').textContent = `${ownTag} ${f.name} (${f.lot})`;
   document.getElementById('karteArea').textContent = `${f.area} a (${(f.area / 10).toFixed(1)} 反)`;
   document.getElementById('karteCrop').textContent = f.crop;
   document.getElementById('karteHarvest').textContent = f.harvest;

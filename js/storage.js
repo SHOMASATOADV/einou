@@ -41,6 +41,7 @@ const UiState = {
   currentFertType: '\u521d\u671f',
   currentPestSubType: '\u30ab\u30e1\u30e0\u30b7',
   currentHerbSubType: '\u521d\u671f',
+  currentNurseryStage: '\u50ac\u82bd',
   currentDuration: 2.0,
   currentBags: 10,
   currentHarvestBags: 180,
@@ -74,6 +75,7 @@ const UiState = {
   repairFilterMachineId: 'ALL',
   pestCategoryFilter: 'all',
   inputPestCategoryFilter: 'all',
+  fieldManagerFilter: 'all',
   seedlingStatusFilter: 'ALL',
   resourceSubTab: 'all',
   fuelLogLimit: 12,
@@ -407,6 +409,8 @@ function applyParsedState_(parsed) {
     if (!f.targetTempC) f.targetTempC = defField?.targetTempC || (String(f.crop || '').includes('つきあかり') ? 950 : 1000);
     if (!f.dailyMeanTempC) f.dailyMeanTempC = defField?.dailyMeanTempC || (f.group === 'yama' ? 23.2 : 25.5);
     if (!Array.isArray(f.alerts)) f.alerts = defField?.alerts ? JSON.parse(JSON.stringify(defField.alerts)) : [];
+    f.ownership = f.ownership === 'entrusted' ? 'entrusted' : 'own';
+    if (f.ownerName === undefined) f.ownerName = '';
   });
 
   fertilizers = (parsed.fertilizers && Object.keys(parsed.fertilizers).length > 0)
@@ -457,18 +461,21 @@ function applyParsedState_(parsed) {
       }
       if (!id || seenCat.has(id)) return;
       seenCat.add(id);
-      const locked = id === '日誌のみ' || id === '施肥' || id === '農薬散布' || id === '除草' || id === '収穫';
+      const locked = id === '日誌のみ' || id === '育苗' || id === '施肥' || id === '農薬散布' || id === '除草' || id === '収穫';
       cleaned.push({ id, label, icon: String(c.icon || '🛠️').trim(), ...(locked ? { locked: true } : {}) });
     });
-    // 必須コア5種（日誌のみ・施肥・農薬散布・除草・収穫）を保証
+    // 必須コア6種（日誌のみ・育苗・施肥・農薬散布・除草・収穫）を保証
     if (!seenCat.has('日誌のみ')) {
       const diaryDef = (def.workCategories || []).find(x => x.id === '日誌のみ');
       if (diaryDef) cleaned.unshift({ ...diaryDef });
     }
-    ['施肥', '農薬散布', '除草', '収穫'].forEach(coreId => {
+    ['育苗', '施肥', '農薬散布', '除草', '収穫'].forEach(coreId => {
       if (!seenCat.has(coreId)) {
         const coreDef = (def.workCategories || []).find(x => x.id === coreId);
-        if (coreDef) cleaned.push({ ...coreDef });
+        if (coreDef) {
+          if (coreId === '育苗') cleaned.splice(1, 0, { ...coreDef });
+          else cleaned.push({ ...coreDef });
+        }
       }
     });
     workCategories = cleaned;

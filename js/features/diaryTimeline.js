@@ -154,6 +154,15 @@ function editWorkLog(logId) {
     setOpt('harvestFattyAcidInput', log.fattyAcid);
     setOpt('harvestTasteLotNoInput', log.tasteLotNo);
     setOpt('harvestTasteOcrSourceInput', log.tasteOcrSource || 'manual');
+  } else if (log.type === 'nursery') {
+    if (typeof selectNurseryStage === 'function') selectNurseryStage(log.nurseryStage || '催芽');
+    const setN = (id, v) => { const el = document.getElementById(id); if (el) el.value = (v !== undefined && v !== null) ? v : ''; };
+    setN('nurserySoakStartInput', log.nurserySoakStartDate ? dateKey_(log.nurserySoakStartDate).replace(/\//g, '-') : '');
+    setN('nurseryWaterTempInput', log.nurseryWaterTempC !== undefined ? log.nurseryWaterTempC : 12.0);
+    setN('nurseryElapsedDaysInput', log.nurseryElapsedDays !== undefined && log.nurseryElapsedDays > 0 ? log.nurseryElapsedDays : '');
+    setN('nurseryVarietyInput', log.nurseryVariety || '');
+    setN('nurseryBoxesInput', log.nurseryBoxes !== undefined ? log.nurseryBoxes : 150);
+    setN('nurserySeedGramInput', log.nurserySeedGramPerBox !== undefined ? log.nurserySeedGramPerBox : 140);
   }
 
   selectWorkCat(log.cat);
@@ -343,7 +352,48 @@ function applyHarvestPayload_(newLog, totalArea) {
   if (document.getElementById('harvestTasteOcrSourceInput')) document.getElementById('harvestTasteOcrSourceInput').value = 'manual';
 }
 
+function applyNurseryPayload_(newLog) {
+  const np = typeof computeNurseryPreview_ === 'function' ? computeNurseryPreview_() : {
+    stage: currentNurseryStage || '催芽',
+    soakStart: '',
+    waterTemp: 12.0,
+    elapsedDays: 0,
+    accumTemp: 0,
+    targetTemp: 120,
+    variety: '',
+    boxes: 0,
+    seedGramPerBox: 140,
+    totalSeedKg: 0
+  };
+
+  let summary = '';
+  if (np.stage === '催芽') {
+    const status = np.accumTemp >= np.targetTemp ? '✅120℃達成' : `目標120℃まで残${Math.max(0, Math.round((np.targetTemp - np.accumTemp) * 10) / 10).toFixed(1)}℃`;
+    const startNote = np.soakStart ? `開始:${dateKey_(np.soakStart)} / ` : '';
+    summary = `[催芽] ${startNote}水温${np.waterTemp.toFixed(1)}℃ × ${np.elapsedDays}日 ＝ 積算${np.accumTemp.toFixed(1)}℃ (${status})`;
+  } else if (np.stage === '種まき') {
+    summary = `[種まき] ${np.variety} ${np.boxes}箱（${np.seedGramPerBox}g/箱・総種子量 ${np.totalSeedKg.toFixed(1)}kg）`;
+  } else {
+    summary = `[育苗管理] ${np.variety} ${np.boxes}箱${np.accumTemp > 0 ? ` ／ 積算温度 ${np.accumTemp.toFixed(1)}℃` : ''}`;
+  }
+
+  Object.assign(newLog, {
+    type: 'nursery',
+    nurseryStage: np.stage,
+    nurserySoakStartDate: np.soakStart ? dateKey_(np.soakStart) : '',
+    nurseryWaterTempC: np.waterTemp,
+    nurseryElapsedDays: np.elapsedDays,
+    nurseryAccumTempC: np.accumTemp,
+    nurseryVariety: np.variety,
+    nurseryBoxes: np.boxes,
+    nurserySeedGramPerBox: np.seedGramPerBox,
+    nurseryTotalSeedKg: np.totalSeedKg,
+    materialSummary: summary
+  });
+}
+
 const SUBMIT_PAYLOAD_BUILDERS = {
+  '育苗': applyNurseryPayload_,
   '施肥': applyFertilizerPayload_,
   '農薬散布': applyPesticidePayload_,
   '除草': applyPesticidePayload_,
@@ -478,6 +528,257 @@ function renderDiaryTimeline() {
         <div class="text-[var(--muted-foreground)]">👤 作業者: ${l.worker} ／ 🚜 機材: ${l.machineName}</div>
         ${memoBlock}
       </div>
+    `;
+  }).join('');
+
+  const listModal = document.getElementById('diaryListModal');
+  if (listModal && !listModal.classList.contains('hidden')) {
+    renderDiaryListModal();
+  }
+}
+
+// =========================================================================
+// 📝 別枠・大型 営農日誌入力フォーム ＆ 📋 日誌一覧閲覧UI（TSK-042）
+// =========================================================================
+function syncLargeDiaryWorkerOptions_(preferredWorker) {
+  const sel = document.getElementById('largeDiaryWorkerSelect');
+  if (!sel) return;
+  const list = typeof getWorkers_ === 'function' ? getWorkers_() : (Array.isArray(workers) ? workers : []);
+  const cur = preferredWorker !== undefined ? preferredWorker : (document.getElementById('workerNameInput')?.value || getFarmProfile_().defaultWorker || '');
+  const opts = [...list];
+  if (cur && !opts.includes(cur)) opts.push(cur);
+  sel.innerHTML = opts.length > 0
+    ? opts.map(w => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`).join('')
+    : `<option value="">未設定（作業者なし）</option>`;
+  sel.value = opts.includes(cur) ? cur : (opts[0] || '');
+}
+
+function openLargeDiaryModal() {
+  const dateEl = document.getElementById('largeDiaryDateInput');
+  if (dateEl) {
+    const mainDate = document.getElementById('workDateInput')?.value || getTodayIsoDate();
+    dateEl.value = mainDate;
+    dateEl.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  syncLargeDiaryWorkerOptions_();
+  const mainW = document.getElementById('workWeatherSelect')?.value;
+  if (mainW && document.getElementById('largeDiaryWeatherSelect')) {
+    document.getElementById('largeDiaryWeatherSelect').value = mainW;
+  }
+  const mainWD = document.getElementById('workWeatherDetailInput')?.value || '';
+  if (document.getElementById('largeDiaryWeatherDetailInput')) {
+    document.getElementById('largeDiaryWeatherDetailInput').value = mainWD;
+  }
+  const copyVal = (srcId, dstId) => {
+    const s = document.getElementById(srcId);
+    const d = document.getElementById(dstId);
+    if (s && d) d.value = s.value;
+  };
+  copyVal('workTempMinInput', 'largeDiaryTempMinInput');
+  copyVal('workTempMaxInput', 'largeDiaryTempMaxInput');
+  copyVal('workTempInput', 'largeDiaryTempInput');
+
+  const memoEl = document.getElementById('largeDiaryMemoInput');
+  const mainMemo = document.getElementById('workDiaryMemoInput')?.value || '';
+  if (memoEl && !memoEl.value.trim() && mainMemo.trim()) {
+    memoEl.value = mainMemo;
+  }
+  ModalManager.open('largeDiaryModal');
+}
+
+function closeLargeDiaryModal() {
+  ModalManager.close('largeDiaryModal');
+}
+
+function setLargeDiaryToday() {
+  const el = document.getElementById('largeDiaryDateInput');
+  if (!el) return;
+  el.value = getTodayIsoDate();
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function syncLargeDiaryAvgTemp() {
+  const minRaw = document.getElementById('largeDiaryTempMinInput')?.value;
+  const maxRaw = document.getElementById('largeDiaryTempMaxInput')?.value;
+  const avgEl = document.getElementById('largeDiaryTempInput');
+  if (avgEl && minRaw !== '' && maxRaw !== '' && minRaw !== undefined && maxRaw !== undefined) {
+    const minV = Number(minRaw);
+    const maxV = Number(maxRaw);
+    if (Number.isFinite(minV) && Number.isFinite(maxV)) {
+      avgEl.value = String(Math.round(((minV + maxV) / 2) * 10) / 10);
+    }
+  }
+}
+
+function appendLargeDiaryTag(tagText) {
+  const el = document.getElementById('largeDiaryMemoInput');
+  if (!el) return;
+  const cur = el.value.trim();
+  el.value = cur ? `${cur}\n${tagText}` : tagText;
+  el.focus();
+}
+
+function submitLargeDiaryEntry() {
+  const dateRaw = document.getElementById('largeDiaryDateInput')?.value || getTodayIsoDate();
+  const workerName = document.getElementById('largeDiaryWorkerSelect')?.value || getFarmProfile_().defaultWorker || '';
+  const weather = document.getElementById('largeDiaryWeatherSelect')?.value || '☀️ 晴れ';
+  const weatherDetail = (document.getElementById('largeDiaryWeatherDetailInput')?.value || '').trim();
+  const readNum = (id) => {
+    const raw = (document.getElementById(id)?.value ?? '').trim();
+    return raw !== '' && Number.isFinite(Number(raw)) ? Number(raw) : null;
+  };
+  const tempMinC = readNum('largeDiaryTempMinInput');
+  const tempMaxC = readNum('largeDiaryTempMaxInput');
+  const tempC = readNum('largeDiaryTempInput');
+  const memo = (document.getElementById('largeDiaryMemoInput')?.value || '').trim();
+
+  if (!memo && !weatherDetail && tempMinC === null && tempMaxC === null && tempC === null) {
+    showToast('⚠️ 入力確認', '日誌本文または天気・気温メモを入力してください。');
+    return;
+  }
+
+  const newLog = {
+    id: generateUniqueId_('WL'),
+    date: dateKey_(dateRaw.replace(/-/g, '/')),
+    cat: '日誌のみ',
+    worker: workerName,
+    weather,
+    weatherDetail,
+    tempMinC,
+    tempMaxC,
+    tempC,
+    rainfallMm: 0,
+    windDir: '静穏',
+    windSpeedMs: 0,
+    memo,
+    fieldIds: [],
+    totalArea: 0,
+    duration: 0,
+    machineId: '',
+    machineName: 'なし（手作業）',
+    machineHourlyCostYen: 0,
+    materialSummary: '📝 営農日誌（自由記入・天候記録）',
+    type: 'general',
+    synced: false,
+    updated: false
+  };
+
+  workLogs.unshift(newLog);
+  if (document.getElementById('largeDiaryMemoInput')) document.getElementById('largeDiaryMemoInput').value = '';
+  if (document.getElementById('largeDiaryWeatherDetailInput')) document.getElementById('largeDiaryWeatherDetailInput').value = '';
+  commitStateChange_();
+  closeLargeDiaryModal();
+  showToast('📝 営農日誌を保存しました！', `${formatJapaneseDate_(newLog.date, true)} の日誌をタイムライン・一覧へ反映しました。`);
+}
+
+function openDiaryListModal() {
+  populateDiaryListFilters_();
+  renderDiaryListModal();
+  ModalManager.open('diaryListModal');
+}
+
+function closeDiaryListModal() {
+  ModalManager.close('diaryListModal');
+}
+
+function openLargeDiaryFromList() {
+  closeDiaryListModal();
+  openLargeDiaryModal();
+}
+
+function editWorkLogFromList(logId) {
+  closeDiaryListModal();
+  editWorkLog(logId);
+}
+
+function populateDiaryListFilters_() {
+  const monthSel = document.getElementById('diaryListMonthFilter');
+  if (monthSel) {
+    const prevM = monthSel.value || 'ALL';
+    const months = Array.from(new Set((workLogs || []).map(l => dateKey_(l.date).slice(0, 7)).filter(Boolean))).sort((a, b) => b.localeCompare(a));
+    monthSel.innerHTML = `<option value="ALL">すべての月</option>` + months.map(ym => {
+      const [y, m] = ym.split('/');
+      return `<option value="${escapeHtml(ym)}">${escapeHtml(y)}年${Number(m)}月</option>`;
+    }).join('');
+    monthSel.value = [...monthSel.options].some(o => o.value === prevM) ? prevM : 'ALL';
+  }
+  const catSel = document.getElementById('diaryListCatFilter');
+  if (catSel) {
+    const prevC = catSel.value || 'ALL';
+    const cats = typeof getWorkCategories_ === 'function' ? getWorkCategories_() : [];
+    catSel.innerHTML = `<option value="ALL">すべての分類</option>` + cats.map(c =>
+      `<option value="${escapeHtml(c.id)}">${escapeHtml(c.icon || '🛠️')} ${escapeHtml(c.label || c.id)}</option>`
+    ).join('');
+    catSel.value = [...catSel.options].some(o => o.value === prevC) ? prevC : 'ALL';
+  }
+}
+
+function renderDiaryListModal() {
+  const body = document.getElementById('diaryListModalBody');
+  const badge = document.getElementById('diaryListSummaryBadge');
+  if (!body) return;
+
+  const monthFilter = document.getElementById('diaryListMonthFilter')?.value || 'ALL';
+  const catFilter = document.getElementById('diaryListCatFilter')?.value || 'ALL';
+  const q = (document.getElementById('diaryListSearchInput')?.value || '').trim().toLowerCase();
+  const fieldMap = buildFieldMap_();
+
+  const sorted = [...(workLogs || [])].sort((a, b) => dateKey_(b.date).localeCompare(dateKey_(a.date)));
+  const filtered = sorted.filter(l => {
+    if (monthFilter !== 'ALL' && !dateKey_(l.date).startsWith(monthFilter)) return false;
+    if (catFilter !== 'ALL' && l.cat !== catFilter) return false;
+    if (!q) return true;
+    const fNames = (l.fieldIds || []).map(id => fieldMap.get(id)?.name || id).join(' ');
+    const hay = `${l.date} ${l.cat} ${l.worker || ''} ${l.weather || ''} ${l.weatherDetail || ''} ${l.memo || ''} ${l.materialSummary || ''} ${l.machineName || ''} ${fNames}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  const totalHours = filtered.reduce((s, l) => s + (Number(l.duration) || 0), 0);
+  if (badge) {
+    badge.textContent = `表示 ${filtered.length}件 / 全${(workLogs || []).length}件（計 ${totalHours.toFixed(1)}h）`;
+  }
+
+  if (filtered.length === 0) {
+    body.innerHTML = `<div class="p-8 rounded-2xl bg-[var(--card)] border border-[var(--border)] text-center text-sm text-[var(--muted-foreground)]">条件に一致する日誌がありません。</div>`;
+    return;
+  }
+
+  body.innerHTML = filtered.map(l => {
+    const matchedFields = (l.fieldIds || []).map(id => fieldMap.get(id)).filter(Boolean);
+    const fBadges = matchedFields.length > 0
+      ? rawHtml(matchedFields.map(f =>
+        safeHtml`<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold text-xs">📍${f.name}(${f.area}a)</span>`
+      ).join(' '))
+      : rawHtml('<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-500/15 text-slate-600 dark:text-slate-300 font-semibold text-xs">📝 全体日誌</span>');
+    const weatherStr = formatWeatherSummary_(l);
+    const memoHtml = l.memo
+      ? rawHtml(safeHtml`<div class="mt-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm text-[var(--foreground)] whitespace-pre-wrap leading-relaxed">${l.memo}</div>`)
+      : '';
+    const durStr = Number(l.duration) > 0 ? `${Number(l.duration).toFixed(1)}h` : '—';
+
+    return safeHtml`
+      <article class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] shadow-sm space-y-2">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center flex-wrap gap-2">
+            <span class="font-extrabold text-sm text-[var(--foreground)]">📅 ${formatJapaneseDate_(l.date, true)}</span>
+            <span class="px-2.5 py-0.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">${l.cat}</span>
+            <span class="text-xs font-semibold text-[var(--muted-foreground)]">${weatherStr}</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs">
+            <span class="font-bold text-emerald-600 mr-1">⏱️ ${durStr}</span>
+            <button type="button" data-action="editWorkLogFromList" data-arg="${l.id}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-bold hover:opacity-80">✏️ 修正</button>
+            <button type="button" data-action="deleteWorkLog" data-arg="${l.id}" class="px-2.5 py-1 rounded-lg border border-red-500/40 bg-red-500/10 text-red-600 font-bold hover:bg-red-500/20">🗑️ 取消</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)]">
+          <span>👤 ${l.worker || '未設定'}</span>
+          <span>／</span>
+          <span>🚜 ${l.machineName || 'なし'}</span>
+          <span class="flex flex-wrap gap-1">${fBadges}</span>
+        </div>
+        <div class="text-xs font-semibold text-[var(--foreground)]">${l.materialSummary}</div>
+        ${memoHtml}
+      </article>
     `;
   }).join('');
 }

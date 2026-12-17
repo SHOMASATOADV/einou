@@ -169,6 +169,9 @@
             <h3 class="text-sm font-bold text-[var(--foreground)]">対象圃場を選択（複数タップ可・飛び地一括対応）</h3>
           </div>
           <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-action="openFieldManagerModal" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-stone-950 hover:bg-amber-600 transition shadow-sm">
+              📋 圃場一覧・編集・追加
+            </button>
             <button type="button" data-action="toggleInputGoogleMap" id="btnToggleInputMap" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 transition shadow-sm">
               🗺️ 航空写真マップで選択
             </button>
@@ -178,8 +181,11 @@
             <button type="button" data-action="openPhotoGpsModal" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm">
               📷 写真GPS判別
             </button>
-            <button type="button" data-action="selectFieldGroup" data-arg="yama" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 transition">
-              ⛰️ 山間飛び地(3筆)
+            <button type="button" data-action="selectFieldGroup" data-arg="own" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:opacity-80 transition">
+              🏠 自前のみ
+            </button>
+            <button type="button" data-action="selectFieldGroup" data-arg="entrusted" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 hover:opacity-80 transition">
+              🤝 受託のみ
             </button>
             <button type="button" data-action="selectFieldGroup" data-arg="all" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 transition">
               全選択
@@ -608,6 +614,70 @@
           </div>
         </div>
 
+        <!-- 育苗工程パネル（TSK-043：催芽・積算温度120℃・種まき・育苗管理） -->
+        <div id="nurseryPanel" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-bold text-[var(--muted-foreground)] mr-1">育苗工程:</span>
+            <button type="button" id="nurseryStageBtn-催芽" data-action="selectNurseryStage" data-arg="催芽" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition">🌡️ 催芽（浸種・積算120℃）</button>
+            <button type="button" id="nurseryStageBtn-種まき" data-action="selectNurseryStage" data-arg="種まき" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] transition">🌱 種まき（播種）</button>
+            <button type="button" id="nurseryStageBtn-育苗管理" data-action="selectNurseryStage" data-arg="育苗管理" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] transition">🏡 育苗管理（出芽・緑化）</button>
+          </div>
+
+          <!-- 催芽・浸種 積算温度120℃トラッカー -->
+          <div id="nurserySoakSection" class="space-y-3 p-3.5 rounded-2xl bg-sky-500/10 border border-sky-500/30">
+            <div class="flex items-center justify-between flex-wrap gap-1">
+              <div class="text-xs font-bold text-sky-700 dark:text-sky-300">🌡️ 浸種・催芽 積算温度トラッカー（目標 120℃）</div>
+              <span class="text-[11px] font-bold text-sky-700 dark:text-sky-300">経過日数: <span id="calcNurseryDaysDisplay">0日</span></span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">浸種開始日</label>
+                <input type="date" id="nurserySoakStartInput" data-change="recalculatePreview" class="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">平均水温 (℃)</label>
+                <input type="number" step="0.5" min="0" max="40" id="nurseryWaterTempInput" value="12.0" data-input="recalculatePreview" data-change="recalculatePreview" class="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-sm font-bold text-[var(--foreground)]">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">浸種日数（空欄で自動計算）</label>
+                <input type="number" step="1" min="0" max="30" id="nurseryElapsedDaysInput" placeholder="自動計算" data-input="recalculatePreview" data-change="recalculatePreview" class="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-sm font-bold text-[var(--foreground)]">
+              </div>
+            </div>
+            <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-1.5">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <span>積算温度: <span id="calcNurseryAccumTemp" class="text-base text-emerald-600">0.0</span> ℃ <span class="text-[var(--muted-foreground)] font-normal">/ 目標 120℃</span></span>
+                <span id="calcNurseryProgressPct" class="text-sky-600 font-extrabold">0%</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden">
+                <div id="calcNurseryProgressBar" class="h-full rounded-full bg-sky-500 transition-all" style="width: 0%;"></div>
+              </div>
+              <div id="calcNurseryStatusText" class="text-xs font-semibold text-[var(--muted-foreground)]">💡 浸種開始日または浸種日数を入力すると積算温度（目標120℃）を自動計算します</div>
+            </div>
+          </div>
+
+          <!-- 種まき・播種・育苗詳細 -->
+          <div id="nurserySeedingSection" class="hidden space-y-2.5 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
+            <div class="text-xs font-bold text-emerald-700 dark:text-emerald-300">🌱 種まき（播種）・育苗箱記録</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">品種名</label>
+                <input type="text" id="nurseryVarietyInput" placeholder="例: コシヒカリ (BL)" data-input="recalculatePreview" class="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">播種・育苗箱数 (箱)</label>
+                <input type="number" step="10" min="0" id="nurseryBoxesInput" value="150" data-input="recalculatePreview" data-change="recalculatePreview" class="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-sm font-bold text-[var(--foreground)]">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">播種量 (g/箱)</label>
+                <input type="number" step="5" min="0" id="nurserySeedGramInput" value="140" data-input="recalculatePreview" data-change="recalculatePreview" class="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-sm font-bold text-[var(--foreground)]">
+              </div>
+            </div>
+            <div class="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+              🌾 総種子量目安: <span id="calcNurseryTotalSeedKg" class="text-base">21.0</span> kg
+            </div>
+          </div>
+        </div>
+
         <!-- 資材なし表示 -->
         <div id="noMaterialPanel" class="hidden p-3 rounded-xl bg-[var(--secondary)] text-xs text-[var(--muted-foreground)]">
           💡 この作業種別では農薬・肥料の消費はありません（作業時間・圃場ステータス・機械稼働時間のみ自動記録されます）。
@@ -622,6 +692,7 @@
             <h3 class="text-sm font-bold text-[var(--foreground)]">📔 営農日誌メモ・生育観察・引き継ぎ記録（任意）</h3>
           </div>
           <div class="flex flex-wrap items-center gap-1">
+            <button type="button" data-action="openLargeDiaryModal" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 transition shadow-sm">📝 別枠で大きく書く</button>
             <button type="button" id="memoVoiceBtn" data-action="toggleMemoDictation" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold hover:bg-rose-700 transition shadow-sm">🎤 音声でメモ</button>
             <button type="button" data-action="appendDiaryQuickTag" data-arg="生育良好・葉色適期" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋生育良好</button>
             <button type="button" data-action="appendDiaryQuickTag" data-arg="水口・止水確認済" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋水管理確認</button>
@@ -714,6 +785,15 @@
           <span id="diaryTotalCountBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 text-xs font-bold">0件</span>
         </div>
 
+        <div class="flex flex-wrap gap-2 mb-3">
+          <button type="button" data-action="openLargeDiaryModal" class="flex-1 min-w-[160px] py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+            📝 別枠で日誌を書く（大型フォーム）
+          </button>
+          <button type="button" data-action="openDiaryListModal" class="flex-1 min-w-[160px] py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition">
+            📋 日誌一覧を大きく見る
+          </button>
+        </div>
+
         <div class="flex flex-col sm:flex-row gap-2 mb-3">
           <input type="text" id="diarySearchInput" data-input="renderDiaryTimeline" placeholder="🔍 日誌を検索（圃場名・資材・メモ・作業者）..." class="flex-1 px-3 py-1.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--foreground)]">
           <select id="diaryCatFilter" data-change="renderDiaryTimeline" class="px-2.5 py-1.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
@@ -746,6 +826,7 @@
           <p class="text-xs text-[var(--muted-foreground)]">工程ボタンを押すと進捗状況で色分けされます。田んぼをタップすると右側にカルテを表示します。</p>
         </div>
         <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-action="openFieldManagerModal" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-stone-950 hover:bg-amber-600 shadow-sm">📋 圃場一覧・編集</button>
           <button data-action="setHeatmapLayer" data-arg="all" id="heatBtn-all" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white">全体進捗</button>
           <button data-action="setHeatmapLayer" data-arg="耕起" id="heatBtn-耕起" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">耕起</button>
           <button data-action="setHeatmapLayer" data-arg="施肥" id="heatBtn-施肥" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">施肥</button>
@@ -2307,6 +2388,216 @@
 
       <div class="px-5 py-3 border-t border-[var(--border)] bg-[var(--secondary)] flex items-center justify-end shrink-0">
         <button type="button" data-action="closeBarcodeScanModal" class="px-4 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] text-xs font-bold">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 📝 別枠・大型 営農日誌入力モーダル（TSK-042）                               -->
+  <!-- ========================================================================= -->
+  <div id="largeDiaryModal" role="dialog" aria-modal="true" class="hidden no-print fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 md:p-6" data-action="closeModalOnBackdrop">
+    <div class="bg-[var(--card)] border-2 border-[var(--border)] rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-[var(--border)] bg-emerald-600 text-white shrink-0">
+        <div>
+          <h2 class="text-base md:text-lg font-bold">📝 営農日誌・自由記入フォーム（別枠大型）</h2>
+          <p class="text-xs text-emerald-100">圃場や作業がない日でも、日付・天候・気温・出来事をゆったり大きく記録できます。</p>
+        </div>
+        <button type="button" data-action="closeLargeDiaryModal" class="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition">✕ 閉じる</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">📅 日付</label>
+            <div class="flex gap-1.5">
+              <input type="date" id="largeDiaryDateInput" class="flex-1 h-10 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+              <button type="button" data-action="setLargeDiaryToday" class="px-3 h-10 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] text-xs font-bold hover:opacity-80 shrink-0">今日</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">👤 記入者（作業者）</label>
+            <select id="largeDiaryWorkerSelect" class="w-full h-10 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">🌤️ 天候</label>
+            <select id="largeDiaryWeatherSelect" class="w-full h-10 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+              <option value="☀️ 快晴">☀️ 快晴</option>
+              <option value="☀️ 晴れ" selected>☀️ 晴れ</option>
+              <option value="🌤️ 晴れ時々曇り">🌤️ 晴れ時々曇り</option>
+              <option value="⛅ 曇り時々晴れ">⛅ 曇り時々晴れ</option>
+              <option value="☁️ 曇り">☁️ 曇り</option>
+              <option value="🌦️ 曇り一時雨">🌦️ 曇り一時雨</option>
+              <option value="🌧️ 小雨">🌧️ 小雨</option>
+              <option value="🌧️ 雨">🌧️ 雨</option>
+              <option value="⛈️ 雷雨・強雨">⛈️ 雷雨・強雨</option>
+              <option value="🌬️ 強風">🌬️ 強風</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">🌦️ 天気詳細メモ（任意）</label>
+            <input type="text" id="largeDiaryWeatherDetailInput" placeholder="例: 午前は晴れ、15時頃からにわか雨・北風やや強い" class="w-full h-10 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--foreground)]">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">🌡️ 最低気温 (℃)</label>
+            <input type="number" step="0.5" id="largeDiaryTempMinInput" data-input="syncLargeDiaryAvgTemp" data-change="syncLargeDiaryAvgTemp" placeholder="例: 16" class="w-full h-10 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-sm font-bold text-[var(--foreground)]">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">🌡️ 最高気温 (℃)</label>
+            <input type="number" step="0.5" id="largeDiaryTempMaxInput" data-input="syncLargeDiaryAvgTemp" data-change="syncLargeDiaryAvgTemp" placeholder="例: 26" class="w-full h-10 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-sm font-bold text-[var(--foreground)]">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">🌡️ 平均気温 (℃)</label>
+            <input type="number" step="0.5" id="largeDiaryTempInput" placeholder="自動計算" class="w-full h-10 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-sm font-bold text-[var(--foreground)]">
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between flex-wrap gap-1.5">
+            <label for="largeDiaryMemoInput" class="text-xs font-bold text-[var(--foreground)]">📔 日誌本文（今日の出来事・生育観察・機械/資材メモ・気づきなど）</label>
+            <div class="flex flex-wrap gap-1">
+              <button type="button" data-action="appendLargeDiaryTag" data-arg="生育良好・葉色適期" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋生育良好</button>
+              <button type="button" data-action="appendLargeDiaryTag" data-arg="水口・止水確認済" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋水管理</button>
+              <button type="button" data-action="appendLargeDiaryTag" data-arg="天候変化・見回り記録" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋見回り</button>
+              <button type="button" data-action="appendLargeDiaryTag" data-arg="資材・燃料の発注確認" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋資材確認</button>
+              <button type="button" data-action="appendLargeDiaryTag" data-arg="【引き継ぎ】" class="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-700 text-[11px] font-bold hover:opacity-80">＋引き継ぎ</button>
+            </div>
+          </div>
+          <textarea id="largeDiaryMemoInput" rows="8" placeholder="今日の天気や田んぼの様子、気づいたこと、明日以降の予定などを自由に詳しく記入してください..." class="w-full p-3.5 rounded-2xl bg-[var(--background)] border-2 border-[var(--border)] focus:border-emerald-500 text-sm leading-relaxed text-[var(--foreground)]"></textarea>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-[var(--border)] bg-[var(--secondary)] flex items-center justify-between gap-2 shrink-0">
+        <button type="button" data-action="closeLargeDiaryModal" class="px-4 py-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] text-xs font-bold">キャンセル</button>
+        <button type="button" data-action="submitLargeDiaryEntry" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-md transition">
+          ✅ 営農日誌を保存する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 📋 営農日誌 一覧閲覧モーダル（TSK-042）                                     -->
+  <!-- ========================================================================= -->
+  <div id="diaryListModal" role="dialog" aria-modal="true" class="hidden no-print fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 md:p-5" data-action="closeModalOnBackdrop">
+    <div class="bg-[var(--card)] border-2 border-[var(--border)] rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between flex-wrap gap-2 px-5 py-4 border-b border-[var(--border)] bg-sky-600 text-white shrink-0">
+        <div>
+          <h2 class="text-base md:text-lg font-bold">📋 営農日誌 一覧ビュー（月別・分類別・全文閲覧）</h2>
+          <p class="text-xs text-sky-100">記録したすべての日誌・作業メモを広い画面で一覧表示・検索・修正できます。</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" data-action="openLargeDiaryFromList" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold shadow-sm transition">📝 新規日誌を書く</button>
+          <button type="button" data-action="closeDiaryListModal" class="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition">✕ 閉じる</button>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 border-b border-[var(--border)] bg-[var(--background)] flex flex-wrap items-center gap-2 shrink-0">
+        <select id="diaryListMonthFilter" data-change="renderDiaryListModal" class="h-9 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+          <option value="ALL">すべての月</option>
+        </select>
+        <select id="diaryListCatFilter" data-change="renderDiaryListModal" class="h-9 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+          <option value="ALL">すべての分類</option>
+        </select>
+        <input type="text" id="diaryListSearchInput" data-input="renderDiaryListModal" placeholder="🔍 キーワード検索（日誌本文・圃場・資材・作業者・天気）..." class="flex-1 min-w-[200px] h-9 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--foreground)]">
+        <span id="diaryListSummaryBadge" class="px-3 py-1 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 text-xs font-bold shrink-0">0件</span>
+      </div>
+
+      <div id="diaryListModalBody" class="p-5 overflow-y-auto flex-1 space-y-3 bg-[var(--background)]/40"></div>
+
+      <div class="px-5 py-3 border-t border-[var(--border)] bg-[var(--secondary)] flex items-center justify-between shrink-0">
+        <span class="text-xs text-[var(--muted-foreground)]">💡 「✏️ 修正」を押すと入力フォームへ読み込みます。</span>
+        <button type="button" data-action="closeDiaryListModal" class="px-4 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] text-xs font-bold">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 📋 圃場一覧・作成・編集・削除 ＆「自前／受託」グループ管理モーダル（TSK-050） -->
+  <!-- ========================================================================= -->
+  <div id="fieldManagerModal" role="dialog" aria-modal="true" class="hidden no-print fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 md:p-5" data-action="closeModalOnBackdrop">
+    <div class="bg-[var(--card)] border-2 border-[var(--border)] rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between flex-wrap gap-2 px-5 py-4 border-b border-[var(--border)] bg-emerald-700 text-white shrink-0">
+        <div>
+          <h2 class="text-base md:text-lg font-bold">📋 圃場一覧 ＆ かんたん作成・編集・削除（自前／受託グループ分け）</h2>
+          <p class="text-xs text-emerald-100">圃場の追加・修正・削除や、「🏠 自前」「🤝 受託」のグループ切り替えを1画面で行えます。</p>
+        </div>
+        <button type="button" data-action="closeFieldManagerModal" class="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition">✕ 閉じる</button>
+      </div>
+
+      <div class="p-4 md:p-5 overflow-y-auto flex-1 space-y-4 bg-[var(--background)]/40">
+        <!-- 作成・編集フォーム -->
+        <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 id="fmFormTitle" class="text-sm font-bold text-[var(--foreground)]">➕ 新しい圃場をかんたん追加</h3>
+            <button type="button" id="fmCancelEditBtn" data-action="resetFieldManagerForm" class="hidden px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-bold">新規モードに戻る</button>
+          </div>
+          <input type="hidden" id="fmFieldIdInput" value="">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+            <div>
+              <label class="block font-bold text-[var(--muted-foreground)] mb-1">圃場名 *</label>
+              <input type="text" id="fmFieldNameInput" placeholder="例: ① 本場1号" class="w-full h-9 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] font-bold text-[var(--foreground)]">
+            </div>
+            <div>
+              <label class="block font-bold text-[var(--muted-foreground)] mb-1">グループ区分（自前／受託）</label>
+              <select id="fmFieldOwnershipSelect" class="w-full h-9 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] font-bold text-[var(--foreground)]">
+                <option value="own">🏠 自前（自社圃場）</option>
+                <option value="entrusted">🤝 受託（作業受託圃場）</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-[var(--muted-foreground)] mb-1">面積 (a) *</label>
+              <input type="number" step="1" min="1" id="fmFieldAreaInput" value="20" class="w-full h-9 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] font-bold text-[var(--foreground)]">
+            </div>
+            <div>
+              <label class="block font-bold text-[var(--muted-foreground)] mb-1">品種名</label>
+              <input type="text" id="fmFieldCropInput" value="コシヒカリ (BL)" class="w-full h-9 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+            </div>
+            <div>
+              <label class="block font-bold text-[var(--muted-foreground)] mb-1">地番・エリアメモ</label>
+              <input type="text" id="fmFieldLotInput" placeholder="例: 大字本場 102-1" class="w-full h-9 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+            </div>
+            <div>
+              <label class="block font-bold text-[var(--muted-foreground)] mb-1">委託者・地主名（受託時任意）</label>
+              <input type="text" id="fmFieldOwnerNameInput" placeholder="例: 山田 太郎様" class="w-full h-9 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+            </div>
+            <div>
+              <label class="block font-bold text-[var(--muted-foreground)] mb-1">栽培区分</label>
+              <select id="fmFieldRiceCatSelect" class="w-full h-9 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] font-bold text-[var(--foreground)]">
+                <option value="general">🌾 一般米</option>
+                <option value="limited">⭐ 限定米</option>
+              </select>
+            </div>
+            <div class="flex items-end">
+              <button type="button" id="fmSaveBtn" data-action="saveFieldFromManager" class="w-full h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm transition">
+                ➕ 新規圃場を登録
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 絞り込み＆集計バー -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="fmFilterBtn-all" data-action="setFieldManagerFilter" data-arg="all" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm">すべて</button>
+            <button type="button" id="fmFilterBtn-own" data-action="setFieldManagerFilter" data-arg="own" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">🏠 自前のみ</button>
+            <button type="button" id="fmFilterBtn-entrusted" data-action="setFieldManagerFilter" data-arg="entrusted" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">🤝 受託のみ</button>
+          </div>
+          <input type="text" id="fieldManagerSearchInput" data-input="renderFieldManagerModal" placeholder="🔍 圃場名・地番・品種・委託者で検索..." class="flex-1 min-w-[180px] max-w-xs h-9 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--foreground)]">
+          <div id="fieldManagerSummaryBar" class="flex flex-wrap items-center gap-1.5 text-xs"></div>
+        </div>
+
+        <!-- 圃場一覧ボディ -->
+        <div id="fieldManagerListBody" class="space-y-4"></div>
+      </div>
+
+      <div class="px-5 py-3 border-t border-[var(--border)] bg-[var(--secondary)] flex items-center justify-end shrink-0">
+        <button type="button" data-action="closeFieldManagerModal" class="px-4 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] text-xs font-bold">閉じる</button>
       </div>
     </div>
   </div>

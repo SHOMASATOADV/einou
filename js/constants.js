@@ -4,6 +4,7 @@ const CURRENT_SCHEMA_VERSION = 2;
 
 const DEFAULT_WORK_CATEGORIES = [
   { id: '日誌のみ', label: '日誌のみ', icon: '📝', locked: true },
+  { id: '育苗', label: '育苗', icon: '🌱', locked: true },
   { id: '耕起', label: '耕起', icon: '🚜' },
   { id: '代かき', label: '代かき', icon: '🌊' },
   { id: '田植え', label: '田植え', icon: '🌱' },
@@ -11,6 +12,12 @@ const DEFAULT_WORK_CATEGORIES = [
   { id: '農薬散布', label: '農薬散布', icon: '🛡️', locked: true },
   { id: '除草', label: '除草', icon: '🌿', locked: true },
   { id: '収穫', label: '収穫・刈取', icon: '🌾', locked: true }
+];
+
+const NURSERY_STAGES = [
+  { id: '催芽', label: '催芽（浸種・積算120℃）', icon: '🌡️' },
+  { id: '種まき', label: '種まき（播種）', icon: '🌱' },
+  { id: '育苗管理', label: '育苗管理（出芽・緑化・硬化）', icon: '🏡' }
 ];
 
 const FERTILIZER_SUBTYPES = [

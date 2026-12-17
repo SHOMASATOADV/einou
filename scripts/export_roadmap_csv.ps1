@@ -30,6 +30,7 @@ foreach ($line in $lines) {
   if ($line -match '^#### 1-B\.') { $currentPhase = 'Phase 1-B'; continue }
   if ($line -match '^### .*Phase 2：') { $currentPhase = 'Phase 2'; continue }
   if ($line -match '^### .*Phase 3：') { $currentPhase = 'Phase 3'; continue }
+  if ($line -match '^### .*Phase 4：') { $currentPhase = 'Phase 4'; continue }
   if ($line -match '^### .*(TSK-\d{3})：') { $currentSubParent = $Matches[1]; $currentPhase = 'Phase 2'; continue }
   if ($line -match '^## 5\.') { break }
   if ($line -notmatch '^\|') { continue }

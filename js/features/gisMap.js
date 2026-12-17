@@ -472,6 +472,10 @@ function toggleFieldSelection(fieldId) {
 function selectFieldGroup(groupType) {
   if (groupType === 'none') {
     selectedFieldIds = [];
+  } else if (groupType === 'own') {
+    selectedFieldIds = fieldsData.filter(f => (f.ownership || 'own') !== 'entrusted').map(f => f.id);
+  } else if (groupType === 'entrusted') {
+    selectedFieldIds = fieldsData.filter(f => f.ownership === 'entrusted').map(f => f.id);
   } else if (groupType === 'gps') {
     const gpsIds = fieldsData.filter(f => f.group === 'gps').map(f => f.id);
     selectedFieldIds = gpsIds.length > 0 ? gpsIds : fieldsData.slice(0, 3).map(f => f.id);

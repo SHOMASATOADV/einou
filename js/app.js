@@ -178,6 +178,7 @@ registerActionHandlers({
   selectFertType: (el) => selectFertType(el.dataset.arg),
   selectPestSubType: (el) => selectPestSubType(el.dataset.arg),
   selectHerbSubType: (el) => selectHerbSubType(el.dataset.arg),
+  selectNurseryStage: (el) => selectNurseryStage(el.dataset.arg),
   toggleWeatherDetailPanel: () => toggleWeatherDetailPanel(),
   syncAvgTempFromMinMax: () => syncAvgTempFromMinMax(),
   adjustDuration: (el) => adjustDuration(Number(el.dataset.arg)),
@@ -202,8 +203,19 @@ registerActionHandlers({
   submitUnifiedWorkLog: () => submitUnifiedWorkLog(),
   cancelEditMode: () => cancelEditMode(),
   editWorkLog: (el) => editWorkLog(el.dataset.arg),
+  editWorkLogFromList: (el) => editWorkLogFromList(el.dataset.arg),
   deleteWorkLog: (el) => deleteWorkLog(el.dataset.arg),
   renderDiaryTimeline: () => renderDiaryTimeline(),
+  openLargeDiaryModal: () => openLargeDiaryModal(),
+  closeLargeDiaryModal: () => closeLargeDiaryModal(),
+  setLargeDiaryToday: () => setLargeDiaryToday(),
+  syncLargeDiaryAvgTemp: () => syncLargeDiaryAvgTemp(),
+  appendLargeDiaryTag: (el) => appendLargeDiaryTag(el.dataset.arg),
+  submitLargeDiaryEntry: () => submitLargeDiaryEntry(),
+  openDiaryListModal: () => openDiaryListModal(),
+  closeDiaryListModal: () => closeDiaryListModal(),
+  openLargeDiaryFromList: () => openLargeDiaryFromList(),
+  renderDiaryListModal: () => renderDiaryListModal(),
   recalculatePreview: () => recalculatePreview(),
   setHeatmapLayer: (el) => setHeatmapLayer(el.dataset.arg),
   switchGisMapMode: (el) => switchGisMapMode(el.dataset.arg),
@@ -269,7 +281,7 @@ function setupDelegatedEvents_() {
   });
 
   const debouncedInputMap = {};
-  const DEBOUNCED_INPUT_ACTIONS = new Set(['renderDiaryTimeline', 'parseAndPreviewMigrationText', 'recalculatePreview', 'syncAvgTempFromMinMax']);
+  const DEBOUNCED_INPUT_ACTIONS = new Set(['renderDiaryTimeline', 'renderDiaryListModal', 'renderFieldManagerModal', 'parseAndPreviewMigrationText', 'recalculatePreview', 'syncAvgTempFromMinMax', 'syncLargeDiaryAvgTemp']);
   document.addEventListener('input', (ev) => {
     const el = ev.target.closest('[data-input]');
     if (!el) return;
@@ -352,7 +364,7 @@ async function updateStorageInfoBadge() {
 }
 
 
-const MODAL_IDS = ['tasteOcrModal', 'userManualModal', 'photoGpsModal', 'voiceInputModal', 'barcodeScanModal'];
+const MODAL_IDS = ['tasteOcrModal', 'userManualModal', 'photoGpsModal', 'voiceInputModal', 'barcodeScanModal', 'largeDiaryModal', 'diaryListModal', 'fieldManagerModal'];
 const ModalManager = {
   _lastFocusedEl: null,
   open(id) {

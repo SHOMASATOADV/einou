@@ -67,6 +67,7 @@ function renderSelectOptions() {
   renderFertTypeButtons_();
   renderPestSubTypeButtons_();
   renderHerbSubTypeButtons_();
+  renderNurseryStageButtons_();
   renderWorkerSelectUi_();
 }
 
@@ -196,8 +197,8 @@ function addCustomWorkCat() {
 
 function deleteCustomWorkCat(catId) {
   if (!catId) return;
-  if (catId === '日誌のみ' || catId === '施肥' || catId === '農薬散布' || catId === '除草' || catId === '収穫') {
-    showToast('🔒 削除できません', '「日誌のみ」「施肥」「農薬散布」「除草」「収穫」は専用機能と連動しているため削除できません。');
+  if (catId === '日誌のみ' || catId === '育苗' || catId === '施肥' || catId === '農薬散布' || catId === '除草' || catId === '収穫') {
+    showToast('🔒 削除できません', '「日誌のみ」「育苗」「施肥」「農薬散布」「除草」「収穫」は専用機能と連動しているため削除できません。');
     return;
   }
   const cats = getWorkCategories_();
@@ -282,6 +283,30 @@ function selectHerbSubType(subType) {
   recalculatePreview();
 }
 
+function renderNurseryStageButtons_() {
+  const active = currentNurseryStage || '催芽';
+  ['催芽', '種まき', '育苗管理'].forEach(st => {
+    const btn = document.getElementById('nurseryStageBtn-' + st);
+    if (!btn) return;
+    if (st === active) {
+      btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition';
+    } else {
+      btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] transition';
+    }
+  });
+  const soakSec = document.getElementById('nurserySoakSection');
+  const seedSec = document.getElementById('nurserySeedingSection');
+  if (soakSec) soakSec.classList.toggle('hidden', active === '種まき');
+  if (seedSec) seedSec.classList.toggle('hidden', active === '催芽');
+}
+
+function selectNurseryStage(stage) {
+  const valid = ['催芽', '種まき', '育苗管理'];
+  currentNurseryStage = valid.includes(stage) ? stage : '催芽';
+  renderNurseryStageButtons_();
+  recalculatePreview();
+}
+
 function setInputPestCategoryFilter(cat) {
   UiState.inputPestCategoryFilter = (cat === 'general' || cat === 'limited') ? cat : 'all';
   ['all', 'general', 'limited'].forEach(k => {
@@ -329,12 +354,15 @@ function renderInputFieldGrid() {
     const checkIcon = isSel ? '☑️' : '⬜';
     const alertCnt = Array.isArray(f.alerts) ? f.alerts.length : 0;
     const alertBadge = alertCnt > 0 ? rawHtml(safeHtml`<span class="text-xs text-amber-600 font-bold ml-1" title="見回りアラート ${alertCnt}件">⚠️${alertCnt}</span>`) : '';
+    const ownBadge = f.ownership === 'entrusted'
+      ? rawHtml('<span class="px-1 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold ml-1">🤝受託</span>')
+      : rawHtml('<span class="px-1 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold ml-1">🏠自前</span>');
     const riceBadge = f.riceCategory === 'limited' ? rawHtml('<span class="px-1 py-0.5 rounded bg-purple-500/15 text-purple-700 dark:text-purple-300 text-[10px] font-bold ml-1">⭐限定米</span>') : '';
     const distBadge = f._distM !== undefined ? rawHtml(safeHtml`<span class="text-xs text-sky-600 font-semibold ml-1">(${f._distM}m)</span>`) : '';
     return safeHtml`
       <div data-action="toggleFieldSelection" data-arg="${f.id}" role="button" tabindex="0" class="cursor-pointer p-2.5 rounded-xl text-left transition ${activeCls}">
         <div class="flex items-center justify-between gap-1">
-          <span class="text-xs font-bold text-[var(--foreground)] truncate">${checkIcon} ${f.name}${riceBadge}${alertBadge}</span>
+          <span class="text-xs font-bold text-[var(--foreground)] truncate">${checkIcon} ${f.name}${ownBadge}${riceBadge}${alertBadge}</span>
           <span class="text-xs font-bold text-emerald-600 shrink-0">${f.area}a</span>
         </div>
         <div class="flex items-center justify-between gap-1 mt-1">
@@ -431,12 +459,14 @@ function selectWorkCat(cat) {
   const pestSubBar = document.getElementById('pestSubTypeBar');
   const herbSubBar = document.getElementById('herbSubTypeBar');
   const harvPanel = document.getElementById('harvestPanel');
+  const nurseryPanel = document.getElementById('nurseryPanel');
   const nonePanel = document.getElementById('noMaterialPanel');
   const secTitle = document.getElementById('materialSectionTitle');
 
   fertPanel.classList.add('hidden');
   pestPanel.classList.add('hidden');
   if (harvPanel) harvPanel.classList.add('hidden');
+  if (nurseryPanel) nurseryPanel.classList.add('hidden');
   nonePanel.classList.add('hidden');
 
   if (normalizedCat === '施肥') {
@@ -459,6 +489,10 @@ function selectWorkCat(cat) {
   } else if (normalizedCat === '収穫') {
     if (harvPanel) harvPanel.classList.remove('hidden');
     secTitle.textContent = '収穫・刈取記録（袋数・屑米を入れるだけで10a反収［俵/kg］と圃場別収量を自動按分）';
+  } else if (normalizedCat === '育苗') {
+    if (nurseryPanel) nurseryPanel.classList.remove('hidden');
+    renderNurseryStageButtons_();
+    secTitle.textContent = '🌱 育苗工程（催芽・積算温度120℃・種まき・育苗管理／圃場未選択でも記録可）';
   } else if (normalizedCat === '日誌のみ') {
     nonePanel.classList.remove('hidden');
     secTitle.textContent = '📝 日誌のみモード（圃場・資材・機械なしでも、天候とメモだけでそのまま記録できます）';
@@ -565,6 +599,66 @@ function computeHarvestPreview_(totalArea) {
     }
   }
   return { harvTotalKg, wasteKg, wasteRatePct, yieldTawara10a };
+}
+
+function computeNurseryPreview_() {
+  const stage = currentNurseryStage || '催芽';
+  const workDate = document.getElementById('workDateInput')?.value || getTodayIsoDate();
+  const soakStart = document.getElementById('nurserySoakStartInput')?.value || '';
+  const waterTemp = Math.max(0, Number(document.getElementById('nurseryWaterTempInput')?.value) || 0);
+  const manualDaysRaw = (document.getElementById('nurseryElapsedDaysInput')?.value ?? '').trim();
+  let elapsedDays = 0;
+  if (manualDaysRaw !== '') {
+    elapsedDays = Math.max(0, Number(manualDaysRaw) || 0);
+  } else if (soakStart) {
+    const startMs = parseLocalDateMs_(soakStart);
+    const workMs = parseLocalDateMs_(workDate);
+    if (Number.isFinite(startMs) && Number.isFinite(workMs)) {
+      elapsedDays = Math.max(1, Math.round((workMs - startMs) / 86400000) + 1);
+    }
+  }
+  const targetTemp = 120;
+  const accumTemp = Math.round(elapsedDays * waterTemp * 10) / 10;
+  const pct = Math.min(100, Math.round((accumTemp / targetTemp) * 100));
+  const remainingTemp = Math.max(0, Math.round((targetTemp - accumTemp) * 10) / 10);
+  const remainingDays = (remainingTemp > 0 && waterTemp > 0) ? Math.ceil(remainingTemp / waterTemp) : 0;
+
+  const variety = (document.getElementById('nurseryVarietyInput')?.value || '').trim() || getFarmProfile_().defaultCrop || 'コシヒカリ (BL)';
+  const boxes = Math.max(0, Number(document.getElementById('nurseryBoxesInput')?.value) || 0);
+  const seedGramPerBox = Math.max(0, Number(document.getElementById('nurserySeedGramInput')?.value) || 0);
+  const totalSeedKg = Math.round((boxes * seedGramPerBox) / 100) / 10;
+
+  const accumEl = document.getElementById('calcNurseryAccumTemp');
+  const pctEl = document.getElementById('calcNurseryProgressPct');
+  const barEl = document.getElementById('calcNurseryProgressBar');
+  const statusEl = document.getElementById('calcNurseryStatusText');
+  const daysHintEl = document.getElementById('calcNurseryDaysDisplay');
+  const totalSeedEl = document.getElementById('calcNurseryTotalSeedKg');
+
+  if (accumEl) accumEl.textContent = accumTemp.toFixed(1);
+  if (pctEl) pctEl.textContent = `${pct}%`;
+  if (daysHintEl) daysHintEl.textContent = `${elapsedDays}日`;
+  if (barEl) {
+    barEl.style.width = `${pct}%`;
+    barEl.className = accumTemp >= targetTemp
+      ? 'h-full rounded-full bg-emerald-600 transition-all'
+      : 'h-full rounded-full bg-sky-500 transition-all';
+  }
+  if (statusEl) {
+    if (accumTemp >= targetTemp) {
+      statusEl.textContent = `✅ 積算120℃達成（${accumTemp.toFixed(1)}℃）！催芽・種まき適期です`;
+      statusEl.className = 'text-xs font-bold text-emerald-700 dark:text-emerald-300';
+    } else if (elapsedDays === 0) {
+      statusEl.textContent = '💡 浸種開始日または浸種日数を入力すると積算温度（目標120℃）を自動計算します';
+      statusEl.className = 'text-xs font-semibold text-[var(--muted-foreground)]';
+    } else {
+      statusEl.textContent = `⏳ 目標120℃まであと ${remainingTemp.toFixed(1)}℃${remainingDays > 0 ? `（水温${waterTemp.toFixed(1)}℃で約${remainingDays}日）` : ''}`;
+      statusEl.className = 'text-xs font-bold text-sky-700 dark:text-sky-300';
+    }
+  }
+  if (totalSeedEl) totalSeedEl.textContent = totalSeedKg.toFixed(1);
+
+  return { stage, soakStart, waterTemp, elapsedDays, accumTemp, targetTemp, pct, remainingTemp, remainingDays, variety, boxes, seedGramPerBox, totalSeedKg };
 }
 
 function renderPesticideAlertBox_(selectedFields, selectedPests, safetyResult, weatherInfo) {
@@ -684,6 +778,25 @@ const PREVIEW_HANDLERS = {
       const wasteNote = wasteKg > 0 ? ` / 屑米${wasteKg}kg(${wasteRatePct.toFixed(1)}%)` : '';
       return `収穫玄米: ${currentHarvestBags}袋 (${harvTotalKg}kg)${wasteNote} / 水分${moist}% / ${grade}${tasteNote} (${yieldTawara10a.toFixed(1)}俵/10a)`;
     }
+  },
+  '育苗': {
+    header: '育苗工程',
+    formatCell: (_ratio, ctx) => {
+      const np = ctx.nurseryPreview;
+      if (np.stage === '種まき') return `${np.stage} (${np.boxes}箱)`;
+      return `${np.stage} (積算${np.accumTemp.toFixed(1)}℃)`;
+    },
+    stockSummary: (ctx) => {
+      const np = ctx.nurseryPreview;
+      if (np.stage === '催芽') {
+        const badge = np.accumTemp >= np.targetTemp ? '✅120℃達成' : `残${np.remainingTemp.toFixed(1)}℃`;
+        return `[催芽] 水温${np.waterTemp.toFixed(1)}℃ × ${np.elapsedDays}日 ＝ 積算${np.accumTemp.toFixed(1)}℃ / 120℃ (${badge})`;
+      }
+      if (np.stage === '種まき') {
+        return `[種まき] ${np.variety} ${np.boxes}箱（${np.seedGramPerBox}g/箱・総種子量 ${np.totalSeedKg.toFixed(1)}kg）`;
+      }
+      return `[育苗管理] ${np.variety} ${np.boxes}箱 ／ 積算温度 ${np.accumTemp.toFixed(1)}℃`;
+    }
   }
 };
 
@@ -710,6 +823,7 @@ function recalculatePreview() {
     totalArea,
     fertPreview: computeFertilizerPreview_(totalArea),
     harvPreview: computeHarvestPreview_(totalArea),
+    nurseryPreview: computeNurseryPreview_(),
     pestPreview: computePesticidePreview_(selectedFields, totalArea, weatherInfo)
   };
 
@@ -761,7 +875,9 @@ function recalculatePreview() {
     ? `施肥（${currentFertType || '初期'}）`
     : (currentWorkCat === '農薬散布'
       ? `農薬散布（${currentPestSubType || 'カメムシ'}）`
-      : ((currentWorkCat === '除草' || currentWorkCat === '除草剤') ? `除草（${currentHerbSubType || '初期'}）` : currentWorkCat));
+      : ((currentWorkCat === '除草' || currentWorkCat === '除草剤')
+        ? `除草（${currentHerbSubType || '初期'}）`
+        : (currentWorkCat === '育苗' ? `育苗（${currentNurseryStage || '催芽'}）` : currentWorkCat)));
   const fieldCountNote = selectedFields.length > 0 ? `${selectedFields.length}筆へ按分` : '圃場指定なし・全体日誌';
   document.getElementById('previewDiarySummary').textContent =
     `天候: ${weatherSummary} / 作業者: ${workerName} / 分類: ${catLabel} / 合計: ${currentDuration.toFixed(1)}h (${fieldCountNote})${memoPreview}`;

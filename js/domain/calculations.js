@@ -418,14 +418,14 @@ function recalculateFieldStats() {
 
   fieldsData.forEach(f => {
     const b = f.baseline || makeEmptyBaseline();
-    let n = b.nPer10a, p = b.pPer10a, k = b.kPer10a;
-    const pestCount = { ...b.pestCount };
-    const doneCats = [...b.doneCats];
-    let stage = b.stage;
-    let harvestKg = b.harvestKg;
-    let wasteRiceKg = b.wasteRiceKg || 0;
-    let yieldTawara10a = b.yieldTawara10a;
-    let grade = b.grade;
+    let n = Number(b.nPer10a) || 0, p = Number(b.pPer10a) || 0, k = Number(b.kPer10a) || 0;
+    const pestCount = { ...(b.pestCount || {}) };
+    const doneCats = Array.isArray(b.doneCats) ? [...b.doneCats] : [];
+    let stage = b.stage || '未着手';
+    let harvestKg = Number(b.harvestKg) || 0;
+    let wasteRiceKg = Number(b.wasteRiceKg) || 0;
+    let yieldTawara10a = Number(b.yieldTawara10a) || 0;
+    let grade = b.grade || '';
     let moisture = b.moisture ?? null;
     let tasteScore = b.tasteScore ?? null;
     let protein = b.protein ?? null;
