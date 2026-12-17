@@ -1261,14 +1261,17 @@
         <button data-action="switchReportType" data-arg="yield" id="repBtn-yield" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
           📊 3. 経営・GAP用：圃場別「反収×NPK×労働時間」総括表
         </button>
+        <button data-action="switchReportType" data-arg="worktime" id="repBtn-worktime" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+          ⏱️ 4. 作業時間集計表（作業別・日付別・作業者別）
+        </button>
         <button data-action="switchReportType" data-arg="regression" id="repBtn-regression" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
-          📈 4. AI施肥分析：チッソ×反収 二次曲線回帰
+          📈 5. AI施肥分析：チッソ×反収 二次曲線回帰
         </button>
         <button data-action="switchReportType" data-arg="portfolio" id="repBtn-portfolio" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
-          🎯 5. AI経営分析：4象限ポートフォリオ
+          🎯 6. AI経営分析：4象限ポートフォリオ
         </button>
         <button data-action="switchReportType" data-arg="pareto" id="repBtn-pareto" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
-          📉 6. AI労務分析：パレート(ABC)＆繁忙期
+          📉 7. AI労務分析：パレート(ABC)＆繁忙期
         </button>
       </div>
       <div class="flex items-center gap-2">
@@ -1506,6 +1509,22 @@
           </div>
         </div>
         <div id="paretoDashboardBody"></div>
+      </div>
+
+      <!-- 帳票⑦：TSK-045 作業時間集計表（作業別・作業者別・日付別） -->
+      <div id="reportSheet-worktime" class="hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-800 pb-3 mb-4">
+          <div>
+            <h2 class="text-xl font-bold tracking-wide text-slate-900">⏱️ 作業時間集計表（作業別・作業者別・日付別）</h2>
+            <p class="text-xs text-slate-600 mt-0.5">登録された作業日誌から、作業内容別・作業者別・日付別の労働時間を自動集計します（A4印刷対応）。</p>
+          </div>
+          <div class="no-print flex items-center gap-2">
+            <select id="worktimeMonthFilter" data-change="renderWorkTimeTableSheet" class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-xs font-bold text-slate-800">
+              <option value="ALL">年間すべて（全期間）</option>
+            </select>
+          </div>
+        </div>
+        <div id="worktimeReportBody"></div>
       </div>
     </div>
   </section>

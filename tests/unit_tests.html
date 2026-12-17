@@ -1116,6 +1116,37 @@
         }
       });
 
+      test('TSK-045: その他 default category & work time summary tables (byCat/byWorker/byDate)', () => {
+        const doc = w.document;
+        assert(w.workCategories.some(c => c.id === 'その他'), 'その他 exists in default workCategories');
+        w.selectedFieldIds = [];
+        w.selectWorkCat('その他');
+        assertEqual(w.currentWorkCat, 'その他', 'can select その他 category');
+
+        const sampleLogs = [
+          { date: '2026/05/01', cat: '耕起', worker: '山田', duration: 2.5 },
+          { date: '2026/05/01', cat: 'その他', worker: '鈴木', duration: 1.5 },
+          { date: '2026/05/02', cat: '耕起', worker: '山田', duration: 3.0 },
+          { date: '2026/06/05', cat: 'その他', worker: '山田', duration: 1.0 }
+        ];
+        const allStats = w.aggregateWorkTimeSummary_(sampleLogs, 'ALL');
+        assertApprox(allStats.totalHours, 8.0, 0.01, 'total hours 8.0h');
+        assertEqual(allStats.activeDays, 3, '3 active days');
+        assertEqual(allStats.byCat[0].cat, '耕起', 'top cat is 耕起');
+        assertApprox(allStats.byCat[0].hours, 5.5, 0.01, '耕起 5.5h');
+        assertEqual(allStats.byWorker[0].worker, '山田', 'top worker is 山田');
+        assertApprox(allStats.byWorker[0].hours, 6.5, 0.01, '山田 6.5h');
+
+        const mayStats = w.aggregateWorkTimeSummary_(sampleLogs, '2026/05');
+        assertApprox(mayStats.totalHours, 7.0, 0.01, 'May filter sums to 7.0h');
+        assertEqual(mayStats.byDate.length, 2, 'May has 2 dates');
+
+        w.switchReportType('worktime');
+        assert(!doc.getElementById('reportSheet-worktime').classList.contains('hidden'), 'worktime report sheet visible');
+        assert(doc.getElementById('worktimeReportBody').textContent.includes('総作業時間'), 'worktime table rendered');
+        w.switchReportType('ja');
+      });
+
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
       document.getElementById('summary').className = failed === 0 ? 'pass' : 'fail';
       document.getElementById('results').textContent = results.join('\n');

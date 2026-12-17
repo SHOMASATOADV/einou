@@ -197,8 +197,8 @@ function addCustomWorkCat() {
 
 function deleteCustomWorkCat(catId) {
   if (!catId) return;
-  if (catId === '日誌のみ' || catId === '育苗' || catId === '施肥' || catId === '農薬散布' || catId === '除草' || catId === '収穫') {
-    showToast('🔒 削除できません', '「日誌のみ」「育苗」「施肥」「農薬散布」「除草」「収穫」は専用機能と連動しているため削除できません。');
+  if (catId === '日誌のみ' || catId === '育苗' || catId === '施肥' || catId === '農薬散布' || catId === '除草' || catId === '収穫' || catId === 'その他') {
+    showToast('🔒 削除できません', '「日誌のみ」「育苗」「施肥」「農薬散布」「除草」「収穫」「その他」は標準項目のため削除できません。');
     return;
   }
   const cats = getWorkCategories_();

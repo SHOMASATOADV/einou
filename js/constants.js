@@ -11,7 +11,8 @@ const DEFAULT_WORK_CATEGORIES = [
   { id: '施肥', label: '施肥', icon: '🧪', locked: true },
   { id: '農薬散布', label: '農薬散布', icon: '🛡️', locked: true },
   { id: '除草', label: '除草', icon: '🌿', locked: true },
-  { id: '収穫', label: '収穫・刈取', icon: '🌾', locked: true }
+  { id: '収穫', label: '収穫・刈取', icon: '🌾', locked: true },
+  { id: 'その他', label: 'その他', icon: '📌', locked: true }
 ];
 
 const NURSERY_STAGES = [

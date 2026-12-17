@@ -461,15 +461,15 @@ function applyParsedState_(parsed) {
       }
       if (!id || seenCat.has(id)) return;
       seenCat.add(id);
-      const locked = id === '日誌のみ' || id === '育苗' || id === '施肥' || id === '農薬散布' || id === '除草' || id === '収穫';
+      const locked = id === '日誌のみ' || id === '育苗' || id === '施肥' || id === '農薬散布' || id === '除草' || id === '収穫' || id === 'その他';
       cleaned.push({ id, label, icon: String(c.icon || '🛠️').trim(), ...(locked ? { locked: true } : {}) });
     });
-    // 必須コア6種（日誌のみ・育苗・施肥・農薬散布・除草・収穫）を保証
+    // 必須コア7種（日誌のみ・育苗・施肥・農薬散布・除草・収穫・その他）を保証
     if (!seenCat.has('日誌のみ')) {
       const diaryDef = (def.workCategories || []).find(x => x.id === '日誌のみ');
       if (diaryDef) cleaned.unshift({ ...diaryDef });
     }
-    ['育苗', '施肥', '農薬散布', '除草', '収穫'].forEach(coreId => {
+    ['育苗', '施肥', '農薬散布', '除草', '収穫', 'その他'].forEach(coreId => {
       if (!seenCat.has(coreId)) {
         const coreDef = (def.workCategories || []).find(x => x.id === coreId);
         if (coreDef) {

@@ -1,6 +1,6 @@
 // Feature: JA / Gov A4 Reports & CSV Export
 function switchReportType(type) {
-  ['ja', 'daily', 'yield', 'regression', 'portfolio', 'pareto'].forEach(t => {
+  ['ja', 'daily', 'yield', 'worktime', 'regression', 'portfolio', 'pareto'].forEach(t => {
     const sheet = document.getElementById('reportSheet-' + t);
     const btn = document.getElementById('repBtn-' + t);
     if (!sheet || !btn) return;
@@ -20,6 +20,9 @@ function switchReportType(type) {
   }
   if (type === 'pareto' && typeof renderParetoDashboard === 'function') {
     renderParetoDashboard();
+  }
+  if (type === 'worktime' && typeof renderWorkTimeTableSheet === 'function') {
+    renderWorkTimeTableSheet();
   }
 }
 
@@ -418,6 +421,9 @@ function renderReportsTab() {
   if (typeof renderParetoDashboard === 'function') {
     renderParetoDashboard();
   }
+  if (typeof renderWorkTimeTableSheet === 'function') {
+    renderWorkTimeTableSheet();
+  }
 }
 
 function updateCostSettingsFromUi() {
@@ -483,4 +489,228 @@ function exportCsvData() {
   URL.revokeObjectURL(url);
   showToast('📥 CSVファイルを出力しました', '作業履歴と圃場別経営原価（燃料・修理・苗委託費含む）をExcel等へそのまま取り込めます。');
 }
+
+// =========================================================================
+// ⏱️ TSK-045: 作業時間集計表（作業別・作業者別・日付別）
+// =========================================================================
+function aggregateWorkTimeSummary_(logs, monthFilter = 'ALL') {
+  const src = (Array.isArray(logs) ? logs : []).filter(l => {
+    if (!l) return false;
+    if (monthFilter && monthFilter !== 'ALL') {
+      return dateKey_(l.date).startsWith(monthFilter);
+    }
+    return true;
+  });
+
+  let totalHours = 0;
+  const byCatMap = new Map();
+  const byWorkerMap = new Map();
+  const byDateMap = new Map();
+
+  src.forEach(l => {
+    const h = Math.max(0, Number(l.duration) || 0);
+    const cat = l.cat || 'その他';
+    const worker = (l.worker || '').trim() || '未設定';
+    const dKey = dateKey_(l.date) || '日付不明';
+    totalHours += h;
+
+    const cRec = byCatMap.get(cat) || { cat, count: 0, hours: 0 };
+    cRec.count += 1;
+    cRec.hours += h;
+    byCatMap.set(cat, cRec);
+
+    const wRec = byWorkerMap.get(worker) || { worker, count: 0, hours: 0, cats: new Set() };
+    wRec.count += 1;
+    wRec.hours += h;
+    wRec.cats.add(cat);
+    byWorkerMap.set(worker, wRec);
+
+    const dRec = byDateMap.get(dKey) || { date: dKey, count: 0, hours: 0, cats: new Set(), workers: new Set() };
+    dRec.count += 1;
+    dRec.hours += h;
+    dRec.cats.add(cat);
+    dRec.workers.add(worker);
+    byDateMap.set(dKey, dRec);
+  });
+
+  const round1 = (v) => Math.round(v * 10) / 10;
+  const byCat = [...byCatMap.values()]
+    .map(r => ({
+      ...r,
+      hours: round1(r.hours),
+      pct: totalHours > 0 ? Math.round((r.hours / totalHours) * 1000) / 10 : 0
+    }))
+    .sort((a, b) => b.hours - a.hours || b.count - a.count);
+
+  const byWorker = [...byWorkerMap.values()]
+    .map(r => ({
+      worker: r.worker,
+      count: r.count,
+      hours: round1(r.hours),
+      pct: totalHours > 0 ? Math.round((r.hours / totalHours) * 1000) / 10 : 0,
+      cats: [...r.cats]
+    }))
+    .sort((a, b) => b.hours - a.hours || b.count - a.count);
+
+  const byDate = [...byDateMap.values()]
+    .map(r => ({
+      date: r.date,
+      count: r.count,
+      hours: round1(r.hours),
+      cats: [...r.cats],
+      workers: [...r.workers]
+    }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  const activeDays = byDate.filter(d => d.hours > 0).length;
+  return {
+    totalLogs: src.length,
+    totalHours: round1(totalHours),
+    activeDays,
+    avgHoursPerDay: activeDays > 0 ? round1(totalHours / activeDays) : 0,
+    byCat,
+    byWorker,
+    byDate
+  };
+}
+
+function renderWorkTimeTableSheet() {
+  const container = document.getElementById('worktimeReportBody');
+  if (!container) return;
+
+  const monthSel = document.getElementById('worktimeMonthFilter');
+  let selectedMonth = 'ALL';
+  if (monthSel) {
+    const prev = monthSel.value || 'ALL';
+    const months = Array.from(new Set((workLogs || []).map(l => dateKey_(l.date).slice(0, 7)).filter(Boolean))).sort((a, b) => b.localeCompare(a));
+    monthSel.innerHTML = `<option value="ALL">年間すべて（全期間）</option>` + months.map(ym => {
+      const [y, m] = ym.split('/');
+      return `<option value="${escapeHtml(ym)}">${escapeHtml(y)}年${Number(m)}月</option>`;
+    }).join('');
+    monthSel.value = [...monthSel.options].some(o => o.value === prev) ? prev : 'ALL';
+    selectedMonth = monthSel.value;
+  }
+
+  const stats = aggregateWorkTimeSummary_(workLogs, selectedMonth);
+
+  if (stats.totalLogs === 0) {
+    container.innerHTML = `<div class="p-6 rounded-xl bg-slate-50 border border-slate-300 text-center text-xs text-slate-600">該当期間の作業記録がまだありません。タブ1から作業または日誌を登録すると自動で集計されます。</div>`;
+    return;
+  }
+
+  const catRows = stats.byCat.map(r => safeHtml`
+    <tr>
+      <td class="border border-slate-300 p-2 font-bold">${r.cat}</td>
+      <td class="border border-slate-300 p-2 text-right">${r.count}件</td>
+      <td class="border border-slate-300 p-2 text-right font-bold text-emerald-700">${r.hours.toFixed(1)} h</td>
+      <td class="border border-slate-300 p-2 text-right">${r.pct.toFixed(1)}%</td>
+      <td class="border border-slate-300 p-2">
+        <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+          <div class="h-full bg-emerald-600 rounded-full" style="width:${Math.min(100, r.pct)}%;"></div>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+
+  const workerRows = stats.byWorker.map(r => safeHtml`
+    <tr>
+      <td class="border border-slate-300 p-2 font-bold">👤 ${r.worker}</td>
+      <td class="border border-slate-300 p-2 text-right">${r.count}件</td>
+      <td class="border border-slate-300 p-2 text-right font-bold text-sky-700">${r.hours.toFixed(1)} h</td>
+      <td class="border border-slate-300 p-2 text-right">${r.pct.toFixed(1)}%</td>
+      <td class="border border-slate-300 p-2 text-slate-600">${r.cats.join('・')}</td>
+    </tr>
+  `).join('');
+
+  const dateRows = stats.byDate.map(r => safeHtml`
+    <tr>
+      <td class="border border-slate-300 p-2 font-bold whitespace-nowrap">${typeof formatJapaneseDate_ === 'function' ? formatJapaneseDate_(r.date, true) : r.date}</td>
+      <td class="border border-slate-300 p-2 text-right">${r.count}件</td>
+      <td class="border border-slate-300 p-2">${r.cats.join('・')}</td>
+      <td class="border border-slate-300 p-2">${r.workers.join('・')}</td>
+      <td class="border border-slate-300 p-2 text-right font-bold text-emerald-700">${r.hours.toFixed(1)} h</td>
+    </tr>
+  `).join('');
+
+  container.innerHTML = `
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5 text-center">
+      <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+        <div class="text-[11px] font-bold text-emerald-700">総作業時間</div>
+        <div class="text-xl font-extrabold text-emerald-800">${stats.totalHours.toFixed(1)} <span class="text-xs font-normal">h</span></div>
+      </div>
+      <div class="p-3 rounded-xl bg-sky-50 border border-sky-200">
+        <div class="text-[11px] font-bold text-sky-700">作業記録件数</div>
+        <div class="text-xl font-extrabold text-sky-800">${stats.totalLogs} <span class="text-xs font-normal">件</span></div>
+      </div>
+      <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+        <div class="text-[11px] font-bold text-amber-700">実稼働日数</div>
+        <div class="text-xl font-extrabold text-amber-800">${stats.activeDays} <span class="text-xs font-normal">日</span></div>
+      </div>
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+        <div class="text-[11px] font-bold text-slate-600">1日平均作業時間</div>
+        <div class="text-xl font-extrabold text-slate-800">${stats.avgHoursPerDay.toFixed(1)} <span class="text-xs font-normal">h/日</span></div>
+      </div>
+    </div>
+
+    <div class="space-y-5 text-xs">
+      <div>
+        <h3 class="text-sm font-bold text-slate-900 mb-2">① 作業内容別 作業時間集計</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse border border-slate-300">
+            <thead>
+              <tr class="bg-slate-100 text-slate-800">
+                <th class="border border-slate-300 p-2 text-left">作業内容</th>
+                <th class="border border-slate-300 p-2 text-right">件数</th>
+                <th class="border border-slate-300 p-2 text-right">合計時間</th>
+                <th class="border border-slate-300 p-2 text-right">構成比</th>
+                <th class="border border-slate-300 p-2 text-left w-36">割合</th>
+              </tr>
+            </thead>
+            <tbody>${catRows}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="text-sm font-bold text-slate-900 mb-2">② 作業者別 作業時間集計</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse border border-slate-300">
+            <thead>
+              <tr class="bg-slate-100 text-slate-800">
+                <th class="border border-slate-300 p-2 text-left">作業者</th>
+                <th class="border border-slate-300 p-2 text-right">件数</th>
+                <th class="border border-slate-300 p-2 text-right">合計時間</th>
+                <th class="border border-slate-300 p-2 text-right">構成比</th>
+                <th class="border border-slate-300 p-2 text-left">担当作業</th>
+              </tr>
+            </thead>
+            <tbody>${workerRows}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="text-sm font-bold text-slate-900 mb-2">③ 日付別 作業時間一覧</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse border border-slate-300">
+            <thead>
+              <tr class="bg-slate-100 text-slate-800">
+                <th class="border border-slate-300 p-2 text-left">作業日</th>
+                <th class="border border-slate-300 p-2 text-right">件数</th>
+                <th class="border border-slate-300 p-2 text-left">実施作業</th>
+                <th class="border border-slate-300 p-2 text-left">作業者</th>
+                <th class="border border-slate-300 p-2 text-right">合計時間</th>
+              </tr>
+            </thead>
+            <tbody>${dateRows}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+registerActionHandlers({
+  renderWorkTimeTableSheet: () => renderWorkTimeTableSheet()
+});
 
