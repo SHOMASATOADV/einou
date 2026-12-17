@@ -935,7 +935,7 @@ function saveFieldFromManager() {
     commitStateChange_({ recalc: true });
     resetFieldManagerForm();
     renderFieldManagerModal();
-    showToast(`💾 圃場「${name} (${area}a)」を更新しました`, `${ownership === 'entrusted' ? '🤝 受託' : '🏠 自前'}グループへ反映されました。`);
+    showToast(`💾 圃場「${name} (${area}a)」を更新しました`, `${ownership === 'entrusted' ? '🤝 受託' : '🏠 保有'}グループへ反映されました。`);
     return;
   }
 
@@ -973,7 +973,7 @@ function saveFieldFromManager() {
   commitStateChange_();
   resetFieldManagerForm();
   renderFieldManagerModal();
-  showToast(`✅ 新規圃場「${name} (${area}a)」を登録しました`, `${ownership === 'entrusted' ? '🤝 受託' : '🏠 自前'}グループとして追加されました。`);
+  showToast(`✅ 新規圃場「${name} (${area}a)」を登録しました`, `${ownership === 'entrusted' ? '🤝 受託' : '🏠 保有'}グループとして追加されました。`);
 }
 
 function toggleFieldOwnership(fieldId) {
@@ -983,7 +983,7 @@ function toggleFieldOwnership(fieldId) {
   commitStateChange_();
   renderFieldManagerModal();
   showToast(
-    `🔄 ${f.name} を「${f.ownership === 'entrusted' ? '🤝 受託' : '🏠 自前'}」に変更しました`,
+    `🔄 ${f.name} を「${f.ownership === 'entrusted' ? '🤝 受託' : '🏠 保有'}」に変更しました`,
     '作業入力のグループ選択・一覧に即時反映されました。'
   );
 }
@@ -1020,7 +1020,7 @@ function renderFieldManagerModal() {
   if (summaryEl) {
     summaryEl.innerHTML = safeHtml`
       <span class="px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] font-bold">全 ${allFields.length}筆 (${sumArea(allFields)}a)</span>
-      <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold">🏠 自前: ${ownFields.length}筆 (${sumArea(ownFields)}a)</span>
+      <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold">🏠 保有: ${ownFields.length}筆 (${sumArea(ownFields)}a)</span>
       <span class="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-bold">🤝 受託: ${entFields.length}筆 (${sumArea(entFields)}a)</span>
     `;
   }
@@ -1030,7 +1030,7 @@ function renderFieldManagerModal() {
     const own = f.ownership === 'entrusted' ? 'entrusted' : 'own';
     if (filter !== 'all' && own !== filter) return false;
     if (!q) return true;
-    const hay = `${f.name} ${f.lot || ''} ${f.crop || ''} ${f.ownerName || ''} ${own === 'entrusted' ? '受託' : '自前'}`.toLowerCase();
+    const hay = `${f.name} ${f.lot || ''} ${f.crop || ''} ${f.ownerName || ''} ${own === 'entrusted' ? '受託' : '保有'}`.toLowerCase();
     return hay.includes(q);
   });
 
@@ -1051,7 +1051,7 @@ function renderFieldManagerModal() {
             const isEnt = f.ownership === 'entrusted';
             const ownTag = isEnt
               ? rawHtml('<span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold">🤝 受託</span>')
-              : rawHtml('<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">🏠 自前</span>');
+              : rawHtml('<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">🏠 保有</span>');
             const riceTag = f.riceCategory === 'limited'
               ? rawHtml('<span class="px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-700 dark:text-purple-300 text-[10px] font-bold">⭐限定米</span>')
               : '';
@@ -1068,7 +1068,7 @@ function renderFieldManagerModal() {
                   <div class="text-[var(--muted-foreground)]">🌾 ${f.crop || '未設定'} ／ 📍 ${f.lot || '地番未設定'}${ownerNote}</div>
                 </div>
                 <div class="flex items-center flex-wrap gap-1.5 shrink-0">
-                  <button type="button" data-action="toggleFieldOwnership" data-arg="${f.id}" class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-bold hover:opacity-80" title="自前と受託を切り替え">🔄 ${isEnt ? '自前へ' : '受託へ'}</button>
+                  <button type="button" data-action="toggleFieldOwnership" data-arg="${f.id}" class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-bold hover:opacity-80" title="保有と受託を切り替え">🔄 ${isEnt ? '保有へ' : '受託へ'}</button>
                   <button type="button" data-action="editFieldInManager" data-arg="${f.id}" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white font-bold hover:bg-sky-700">✏️ 編集</button>
                   <button type="button" data-action="deleteFieldFromManager" data-arg="${f.id}" class="px-2.5 py-1 rounded-lg border border-red-500/40 bg-red-500/10 text-red-600 font-bold hover:bg-red-500/20">🗑️ 削除</button>
                 </div>
@@ -1083,7 +1083,7 @@ function renderFieldManagerModal() {
   const fOwn = filtered.filter(f => (f.ownership || 'own') !== 'entrusted');
   const fEnt = filtered.filter(f => f.ownership === 'entrusted');
   body.innerHTML =
-    renderGroupSection('🏠 自前圃場グループ', 'text-emerald-700 dark:text-emerald-300', fOwn) +
+    renderGroupSection('🏠 保有圃場グループ', 'text-emerald-700 dark:text-emerald-300', fOwn) +
     renderGroupSection('🤝 受託圃場グループ', 'text-indigo-700 dark:text-indigo-300', fEnt);
 }
 

@@ -555,7 +555,7 @@ function renderInputFieldGrid() {
     const alertBadge = alertCnt > 0 ? rawHtml(safeHtml`<span class="text-xs text-amber-600 font-bold ml-1" title="見回りアラート ${alertCnt}件">⚠️${alertCnt}</span>`) : '';
     const ownBadge = f.ownership === 'entrusted'
       ? rawHtml('<span class="px-1 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold ml-1">🤝受託</span>')
-      : rawHtml('<span class="px-1 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold ml-1">🏠自前</span>');
+      : rawHtml('<span class="px-1 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold ml-1">🏠保有</span>');
     const riceBadge = f.riceCategory === 'limited' ? rawHtml('<span class="px-1 py-0.5 rounded bg-purple-500/15 text-purple-700 dark:text-purple-300 text-[10px] font-bold ml-1">⭐限定米</span>') : '';
     const distBadge = f._distM !== undefined ? rawHtml(safeHtml`<span class="text-xs text-sky-600 font-semibold ml-1">(${f._distM}m)</span>`) : '';
     return safeHtml`

@@ -182,7 +182,7 @@ function inspectField(fieldId) {
   }
   const ownTag = f.ownership === 'entrusted'
     ? `【🤝受託${f.ownerName ? `・${f.ownerName}` : ''}】`
-    : '【🏠自前】';
+    : '【🏠保有】';
   document.getElementById('karteTitle').textContent = `${ownTag} ${f.name} (${f.lot})`;
   document.getElementById('karteArea').textContent = `${f.area} a (${(f.area / 10).toFixed(1)} 反)`;
   document.getElementById('karteCrop').textContent = f.crop;

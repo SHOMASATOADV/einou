@@ -191,7 +191,7 @@
               📷 写真GPS判別
             </button>
             <button type="button" data-action="selectFieldGroup" data-arg="own" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:opacity-80 transition">
-              🏠 自前のみ
+              🏠 保有のみ
             </button>
             <button type="button" data-action="selectFieldGroup" data-arg="entrusted" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 hover:opacity-80 transition">
               🤝 受託のみ
@@ -2574,8 +2574,8 @@
     <div class="bg-[var(--card)] border-2 border-[var(--border)] rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
       <div class="flex items-center justify-between flex-wrap gap-2 px-5 py-4 border-b border-[var(--border)] bg-emerald-700 text-white shrink-0">
         <div>
-          <h2 class="text-base md:text-lg font-bold">📋 圃場一覧 ＆ かんたん作成・編集・削除（自前／受託グループ分け）</h2>
-          <p class="text-xs text-emerald-100">圃場の追加・修正・削除や、「🏠 自前」「🤝 受託」のグループ切り替えを1画面で行えます。</p>
+          <h2 class="text-base md:text-lg font-bold">📋 圃場一覧 ＆ かんたん作成・編集・削除（保有／受託グループ分け）</h2>
+          <p class="text-xs text-emerald-100">圃場の追加・修正・削除や、「🏠 保有」「🤝 受託」のグループ切り替えを1画面で行えます。</p>
         </div>
         <button type="button" data-action="closeFieldManagerModal" class="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition">✕ 閉じる</button>
       </div>
@@ -2594,9 +2594,9 @@
               <input type="text" id="fmFieldNameInput" placeholder="例: ① 本場1号" class="w-full h-9 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] font-bold text-[var(--foreground)]">
             </div>
             <div>
-              <label class="block font-bold text-[var(--muted-foreground)] mb-1">グループ区分（自前／受託）</label>
+              <label class="block font-bold text-[var(--muted-foreground)] mb-1">グループ区分（保有／受託）</label>
               <select id="fmFieldOwnershipSelect" class="w-full h-9 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] font-bold text-[var(--foreground)]">
-                <option value="own">🏠 自前（自社圃場）</option>
+                <option value="own">🏠 保有（自社圃場）</option>
                 <option value="entrusted">🤝 受託（作業受託圃場）</option>
               </select>
             </div>
@@ -2635,7 +2635,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
             <button type="button" id="fmFilterBtn-all" data-action="setFieldManagerFilter" data-arg="all" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm">すべて</button>
-            <button type="button" id="fmFilterBtn-own" data-action="setFieldManagerFilter" data-arg="own" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">🏠 自前のみ</button>
+            <button type="button" id="fmFilterBtn-own" data-action="setFieldManagerFilter" data-arg="own" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">🏠 保有のみ</button>
             <button type="button" id="fmFilterBtn-entrusted" data-action="setFieldManagerFilter" data-arg="entrusted" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">🤝 受託のみ</button>
           </div>
           <input type="text" id="fieldManagerSearchInput" data-input="renderFieldManagerModal" placeholder="🔍 圃場名・地番・品種・委託者で検索..." class="flex-1 min-w-[180px] max-w-xs h-9 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--foreground)]">
