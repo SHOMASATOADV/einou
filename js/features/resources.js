@@ -592,6 +592,13 @@ function renderResourcesTab() {
         `;
       }).join('');
 
+      const purchaseBits = [];
+      if (m.purchaseDate) purchaseBits.push(`📅 購入日: ${typeof formatJapaneseDate_ === 'function' ? formatJapaneseDate_(m.purchaseDate, false) : m.purchaseDate}`);
+      if (Number(m.purchasePriceYen) > 0) purchaseBits.push(`💴 購入価格: ¥${Number(m.purchasePriceYen).toLocaleString()}`);
+      const purchaseBadgeHtml = purchaseBits.length > 0
+        ? rawHtml(safeHtml`<span class="px-2 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold">${purchaseBits.join(' ／ ')}</span>`)
+        : '';
+
       return safeHtml`
         <div class="p-4 rounded-2xl bg-[var(--background)] border border-[var(--border)] space-y-2.5">
           <div class="flex items-center justify-between flex-wrap gap-2">
@@ -599,8 +606,11 @@ function renderResourcesTab() {
               <span class="text-[11px] font-bold text-emerald-600">[${m.cat || '農機具'}] 使用燃料: ${m.fuelType === '充電(kWh)' ? '電気' : (m.fuelType || '軽油')}</span>
               <div class="font-bold text-sm text-[var(--foreground)]">${m.name}</div>
             </div>
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1.5 flex-wrap">
               ${rawHtml(badge)}
+              <button type="button" data-action="openMachineEditModal" data-arg="${m.id}" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-xs font-bold hover:bg-sky-700 transition">
+                ✏️ 編集
+              </button>
               <button data-action="completeMachineMaintenance" data-arg="${m.id}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">
                 🔧 点検完了
               </button>
@@ -620,6 +630,7 @@ function renderResourcesTab() {
           </div>
 
           <div class="flex flex-wrap gap-1.5 text-[11px]">
+            ${purchaseBadgeHtml}
             <span class="px-2 py-0.5 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-300 font-semibold">${fuelBadge}</span>
             <span class="px-2 py-0.5 rounded-lg bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 font-semibold">${repBadge}</span>
           </div>
@@ -1339,7 +1350,7 @@ function getMachineCategories_() {
 
 function renderMachineCategorySelects_(selectValue) {
   const cats = getMachineCategories_();
-  ['quickMachCat', 'newMachCat'].forEach(selId => {
+  ['quickMachCat', 'newMachCat', 'editMachCatSelect'].forEach(selId => {
     const sel = document.getElementById(selId);
     if (!sel) return;
     const prev = selectValue || sel.value;
@@ -1412,6 +1423,9 @@ function addNewMachineMaster(source) {
 
   const newId = generateNextId('M', Object.keys(machines));
   const fuelType = document.getElementById(isQuick ? 'quickMachFuelType' : 'newMachFuelType')?.value || '';
+  const purchaseDateRaw = (document.getElementById(isQuick ? 'quickMachPurchaseDate' : 'newMachPurchaseDate')?.value || '').trim();
+  const purchaseDate = purchaseDateRaw ? dateKey_(purchaseDateRaw.replace(/-/g, '/')) : '';
+  const purchasePriceYen = Math.max(0, Math.round(Number(document.getElementById(isQuick ? 'quickMachPurchasePrice' : 'newMachPurchasePrice')?.value || 0)));
   const newMach = {
     id: newId,
     name,
@@ -1420,14 +1434,88 @@ function addNewMachineMaster(source) {
     nextMaint: Math.round((currentHour + interval) * 10) / 10,
     interval,
     hourlyCostYen,
-    fuelType
+    fuelType,
+    purchaseDate,
+    purchasePriceYen
   };
   ensureMachineMaintenanceFields_(newMach);
   machines[newId] = newMach;
   if (nameEl) nameEl.value = '';
+  const pDateEl = document.getElementById(isQuick ? 'quickMachPurchaseDate' : 'newMachPurchaseDate');
+  const pPriceEl = document.getElementById(isQuick ? 'quickMachPurchasePrice' : 'newMachPurchasePrice');
+  if (pDateEl) pDateEl.value = '';
+  if (pPriceEl) pPriceEl.value = '';
   if (isQuick) toggleQuickAddPanel('quickMachineForm', false);
   commitStateChange_();
-  showToast(`✅ 新規機材「${name} (${cat})」を追加しました`, `現在 ${currentHour}h ／ 次回点検 ${machines[newId].nextMaint}h でアワーメーター管理へ追加されました。`);
+  const pNote = purchasePriceYen > 0 ? ` ／ 購入価格 ¥${purchasePriceYen.toLocaleString()}` : '';
+  showToast(`✅ 新規機材「${name} (${cat})」を追加しました`, `現在 ${currentHour}h ／ 次回点検 ${machines[newId].nextMaint}h${pNote}`);
+}
+
+function openMachineEditModal(machId) {
+  const m = machines[machId];
+  if (!m) return;
+  renderMachineCategorySelects_(m.cat || 'トラクター');
+  const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  setV('editMachIdInput', m.id);
+  setV('editMachNameInput', m.name || '');
+  const catSel = document.getElementById('editMachCatSelect');
+  if (catSel) {
+    if (m.cat && ![...catSel.options].some(o => o.value === m.cat)) {
+      catSel.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(m.cat)}">${escapeHtml(m.cat)}</option>`);
+    }
+    catSel.value = m.cat || catSel.options[0]?.value || 'その他';
+  }
+  const normFuel = m.fuelType === '充電(kWh)' ? '電気' : (m.fuelType === '混合油(2スト)' ? '混合油' : (m.fuelType || '軽油'));
+  setV('editMachFuelTypeSelect', normFuel);
+  setV('editMachHourInput', String(Number(m.currentHour) || 0));
+  setV('editMachIntervalInput', String(Number(m.interval) || 50));
+  setV('editMachNextMaintInput', String(Number(m.nextMaint) || 0));
+  const pDateEl = document.getElementById('editMachPurchaseDateInput');
+  if (pDateEl) {
+    pDateEl.value = m.purchaseDate ? dateKey_(m.purchaseDate).replace(/\//g, '-') : '';
+    pDateEl.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  setV('editMachPurchasePriceInput', Number(m.purchasePriceYen) > 0 ? String(Number(m.purchasePriceYen)) : '');
+  ModalManager.open('machineEditModal');
+}
+
+function closeMachineEditModal() {
+  ModalManager.close('machineEditModal');
+}
+
+function saveEditedMachineMaster() {
+  const machId = (document.getElementById('editMachIdInput')?.value || '').trim();
+  const m = machines[machId];
+  if (!m) return;
+  const name = (document.getElementById('editMachNameInput')?.value || '').trim();
+  if (!name) {
+    showToast('⚠️ 入力確認', '機材・農機具名を入力してください。');
+    return;
+  }
+  const cat = document.getElementById('editMachCatSelect')?.value || m.cat || 'その他';
+  const fuelType = document.getElementById('editMachFuelTypeSelect')?.value || '軽油';
+  const currentHour = Math.max(0, Math.round((Number(document.getElementById('editMachHourInput')?.value || 0)) * 10) / 10);
+  const interval = Math.max(5, Math.round(Number(document.getElementById('editMachIntervalInput')?.value || 50)));
+  const nextMaintRaw = document.getElementById('editMachNextMaintInput')?.value;
+  const nextMaint = (nextMaintRaw !== '' && nextMaintRaw !== undefined && Number.isFinite(Number(nextMaintRaw)))
+    ? Math.max(0, Math.round(Number(nextMaintRaw) * 10) / 10)
+    : Math.round((currentHour + interval) * 10) / 10;
+  const pDateRaw = (document.getElementById('editMachPurchaseDateInput')?.value || '').trim();
+  const purchaseDate = pDateRaw ? dateKey_(pDateRaw.replace(/-/g, '/')) : '';
+  const purchasePriceYen = Math.max(0, Math.round(Number(document.getElementById('editMachPurchasePriceInput')?.value || 0)));
+
+  m.name = name;
+  m.cat = cat;
+  m.fuelType = fuelType;
+  m.currentHour = currentHour;
+  m.interval = interval;
+  m.nextMaint = nextMaint;
+  m.purchaseDate = purchaseDate;
+  m.purchasePriceYen = purchasePriceYen;
+
+  commitStateChange_();
+  closeMachineEditModal();
+  showToast(`💾 農機具「${name}」を更新しました`, `分類: ${cat} ／ 現在 ${currentHour}h ／ 次回点検 ${nextMaint}h`);
 }
 
 function deleteMachineMaster(machId) {
@@ -1518,5 +1606,8 @@ registerActionHandlers({
   toggleFieldOwnership: (el) => toggleFieldOwnership(el.dataset.arg),
   deleteFieldFromManager: (el) => deleteFieldFromManager(el.dataset.arg),
   addNurserySupplyPurchase: (el) => addNurserySupplyPurchase(el.dataset.arg),
-  deleteNurserySupplyPurchase: (el) => deleteNurserySupplyPurchase(el.dataset.arg, el.dataset.arg2)
+  deleteNurserySupplyPurchase: (el) => deleteNurserySupplyPurchase(el.dataset.arg, el.dataset.arg2),
+  openMachineEditModal: (el) => openMachineEditModal(el.dataset.arg),
+  closeMachineEditModal: () => closeMachineEditModal(),
+  saveEditedMachineMaster: () => saveEditedMachineMaster()
 });

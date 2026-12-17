@@ -371,7 +371,7 @@ async function updateStorageInfoBadge() {
 }
 
 
-const MODAL_IDS = ['tasteOcrModal', 'userManualModal', 'photoGpsModal', 'voiceInputModal', 'barcodeScanModal', 'largeDiaryModal', 'diaryListModal', 'fieldManagerModal'];
+const MODAL_IDS = ['tasteOcrModal', 'userManualModal', 'photoGpsModal', 'voiceInputModal', 'barcodeScanModal', 'largeDiaryModal', 'diaryListModal', 'fieldManagerModal', 'machineEditModal'];
 const ModalManager = {
   _lastFocusedEl: null,
   open(id) {

@@ -1169,6 +1169,14 @@
               <option value="電気">電気</option>
             </select>
           </div>
+          <div>
+            <label class="block font-bold mb-1">📅 購入日（任意）</label>
+            <input type="date" id="quickMachPurchaseDate" class="w-full px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block font-bold mb-1">💴 購入価格 (円・任意)</label>
+            <input type="number" step="10000" min="0" id="quickMachPurchasePrice" placeholder="例: 3500000" class="w-full px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] font-bold">
+          </div>
         </div>
         <button type="button" data-action="addNewMachineMaster" data-arg="quick" class="w-full py-2 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700 transition">
           ✅ 機材マスタに追加する
@@ -1901,6 +1909,14 @@
               <option value="灯油">灯油</option>
               <option value="電気">電気</option>
             </select>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">📅 購入日（任意）</label>
+            <input type="date" id="newMachPurchaseDate" class="w-full px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+          </div>
+          <div class="col-span-2 sm:col-span-2">
+            <label class="block font-bold mb-1">💴 購入価格 (円・任意)</label>
+            <input type="number" step="10000" min="0" id="newMachPurchasePrice" placeholder="例: 3500000" class="w-full px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] font-bold">
           </div>
         </div>
         <button data-action="addNewMachineMaster" data-arg="settings" class="mt-4 w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700 transition">
@@ -2702,6 +2718,72 @@
 
       <div class="px-5 py-3 border-t border-[var(--border)] bg-[var(--secondary)] flex items-center justify-end shrink-0">
         <button type="button" data-action="closeFieldManagerModal" class="px-4 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] text-xs font-bold">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- ✏️ 農機具マスタ 編集・修正モーダル（TSK-049）                               -->
+  <!-- ========================================================================= -->
+  <div id="machineEditModal" role="dialog" aria-modal="true" class="hidden no-print fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 md:p-5" data-action="closeModalOnBackdrop">
+    <div class="bg-[var(--card)] border-2 border-[var(--border)] rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-[var(--border)] bg-sky-700 text-white shrink-0">
+        <div>
+          <h2 class="text-base md:text-lg font-bold">✏️ 登録済み農機具の編集・修正</h2>
+          <p class="text-xs text-sky-100">名称・分類・稼働時間・点検間隔・使用燃料・購入日・購入価格を修正できます。</p>
+        </div>
+        <button type="button" data-action="closeMachineEditModal" class="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition">✕ 閉じる</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-3 text-xs">
+        <input type="hidden" id="editMachIdInput" value="">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-[var(--muted-foreground)] mb-1">機材・農機具名 *</label>
+            <input type="text" id="editMachNameInput" class="w-full h-10 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] font-bold text-sm text-[var(--foreground)]">
+          </div>
+          <div>
+            <label class="block font-bold text-[var(--muted-foreground)] mb-1">分類</label>
+            <select id="editMachCatSelect" class="w-full h-10 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] font-bold text-[var(--foreground)]"></select>
+          </div>
+          <div>
+            <label class="block font-bold text-[var(--muted-foreground)] mb-1">使用燃料</label>
+            <select id="editMachFuelTypeSelect" class="w-full h-10 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] font-bold text-[var(--foreground)]">
+              <option value="軽油">軽油</option>
+              <option value="ガソリン">ガソリン</option>
+              <option value="混合油">混合油</option>
+              <option value="灯油">灯油</option>
+              <option value="電気">電気</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-[var(--muted-foreground)] mb-1">現在稼働時間 (h)</label>
+            <input type="number" step="0.5" min="0" id="editMachHourInput" class="w-full h-10 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] font-bold text-sm text-[var(--foreground)]">
+          </div>
+          <div>
+            <label class="block font-bold text-[var(--muted-foreground)] mb-1">点検期間 (hごと)</label>
+            <input type="number" step="10" min="5" id="editMachIntervalInput" class="w-full h-10 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] font-bold text-sm text-[var(--foreground)]">
+          </div>
+          <div>
+            <label class="block font-bold text-[var(--muted-foreground)] mb-1">次回点検目安 (h)</label>
+            <input type="number" step="0.5" min="0" id="editMachNextMaintInput" class="w-full h-10 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] font-bold text-sm text-[var(--foreground)]">
+          </div>
+          <div>
+            <label class="block font-bold text-[var(--muted-foreground)] mb-1">📅 購入日（任意）</label>
+            <input type="date" id="editMachPurchaseDateInput" class="w-full h-10 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] font-bold text-[var(--foreground)]">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-[var(--muted-foreground)] mb-1">💴 購入価格 (円・任意)</label>
+            <input type="number" step="10000" min="0" id="editMachPurchasePriceInput" placeholder="例: 3500000" class="w-full h-10 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] font-bold text-sm text-[var(--foreground)]">
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-[var(--border)] bg-[var(--secondary)] flex items-center justify-between gap-2 shrink-0">
+        <button type="button" data-action="closeMachineEditModal" class="px-4 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] text-xs font-bold">キャンセル</button>
+        <button type="button" data-action="saveEditedMachineMaster" class="px-6 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition">
+          💾 変更を保存する
+        </button>
       </div>
     </div>
   </div>

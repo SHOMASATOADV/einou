@@ -1248,6 +1248,51 @@
         w.selectAllWorkers(false);
       });
 
+      test('TSK-049: machine purchase date/price & edit modal CRUD', () => {
+        const doc = w.document;
+        w.renderResourcesTab();
+        doc.getElementById('quickMachName').value = 'クボタ テスト機';
+        doc.getElementById('quickMachCat').value = 'トラクター';
+        doc.getElementById('quickMachHour').value = '120';
+        doc.getElementById('quickMachInterval').value = '50';
+        doc.getElementById('quickMachFuelType').value = '軽油';
+        doc.getElementById('quickMachPurchaseDate').value = '2025-03-15';
+        doc.getElementById('quickMachPurchasePrice').value = '3500000';
+        w.addNewMachineMaster('quick');
+
+        const added = Object.values(w.machines).find(m => m.name === 'クボタ テスト機');
+        assert(Boolean(added), 'new machine added');
+        assertEqual(added.purchaseDate, '2025/03/15', 'purchaseDate saved as 2025/03/15');
+        assertEqual(added.purchasePriceYen, 3500000, 'purchasePriceYen saved as 3500000');
+
+        // 編集モーダルで内容を修正
+        w.openMachineEditModal(added.id);
+        assert(!doc.getElementById('machineEditModal').classList.contains('hidden'), 'machineEditModal opened');
+        doc.getElementById('editMachNameInput').value = 'クボタ テスト機 改';
+        doc.getElementById('editMachCatSelect').value = 'コンバイン';
+        doc.getElementById('editMachHourInput').value = '155.5';
+        doc.getElementById('editMachIntervalInput').value = '60';
+        doc.getElementById('editMachNextMaintInput').value = '215.5';
+        doc.getElementById('editMachFuelTypeSelect').value = 'ガソリン';
+        doc.getElementById('editMachPurchaseDateInput').value = '2025-04-01';
+        doc.getElementById('editMachPurchasePriceInput').value = '4200000';
+        w.saveEditedMachineMaster();
+
+        assert(doc.getElementById('machineEditModal').classList.contains('hidden'), 'machineEditModal closed after save');
+        const updated = w.machines[added.id];
+        assertEqual(updated.name, 'クボタ テスト機 改', 'machine name updated');
+        assertEqual(updated.cat, 'コンバイン', 'machine cat updated');
+        assertApprox(updated.currentHour, 155.5, 0.01, 'machine hour updated');
+        assertEqual(updated.interval, 60, 'machine interval updated');
+        assertEqual(updated.fuelType, 'ガソリン', 'machine fuelType updated');
+        assertEqual(updated.purchaseDate, '2025/04/01', 'machine purchaseDate updated');
+        assertEqual(updated.purchasePriceYen, 4200000, 'machine purchasePriceYen updated');
+
+        w.renderResourcesTab();
+        assert(doc.getElementById('machineCardList').textContent.includes('4,200,000'), 'machine card shows updated purchase price');
+        delete w.machines[added.id];
+      });
+
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
       document.getElementById('summary').className = failed === 0 ? 'pass' : 'fail';
       document.getElementById('results').textContent = results.join('\n');
