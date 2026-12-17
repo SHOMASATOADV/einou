@@ -117,8 +117,79 @@ function getSelectedWorkersList_() {
 
 function getSelectedWorkersDisplay_() {
   const list = getSelectedWorkersList_();
-  if (list.length > 0) return list.join('・');
+  if (list.length > 1) {
+    const hrsMap = getSelectedWorkerHoursMap_();
+    const hasDiff = list.some(w => hrsMap[w] !== currentDuration);
+    if (hasDiff) {
+      return list.map(w => `${w}(${Number(hrsMap[w]).toFixed(1)}h)`).join('・');
+    }
+    return list.join('・');
+  }
+  if (list.length === 1) return list[0];
   return getFarmProfile_().defaultWorker || '';
+}
+
+function getSelectedWorkerHoursMap_() {
+  const list = getSelectedWorkersList_();
+  const overrides = (UiState.workerHoursMap && typeof UiState.workerHoursMap === 'object') ? UiState.workerHoursMap : {};
+  const out = {};
+  list.forEach(w => {
+    const ov = overrides[w];
+    out[w] = (ov !== undefined && ov !== null && Number.isFinite(Number(ov)))
+      ? Math.max(0, Math.round(Number(ov) * 10) / 10)
+      : (Math.round((Number(currentDuration) || 0) * 10) / 10);
+  });
+  return out;
+}
+
+function renderMultiWorkerHoursUi_() {
+  const box = document.getElementById('multiWorkerHoursBox');
+  if (!box) return;
+  const selList = getSelectedWorkersList_();
+  if (selList.length < 2) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+  box.classList.remove('hidden');
+  const hrsMap = getSelectedWorkerHoursMap_();
+  const totalManHours = Math.round(selList.reduce((s, w) => s + (Number(hrsMap[w]) || 0), 0) * 10) / 10;
+  const hasOverride = Object.keys(UiState.workerHoursMap || {}).some(k => selList.includes(k));
+  const inputsHtml = selList.map(w => {
+    const hVal = Number(hrsMap[w] ?? currentDuration).toFixed(1);
+    return `<label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] font-semibold text-[11px] text-[var(--foreground)]">
+      <span>👤 ${escapeHtml(w)}</span>
+      <input type="number" step="0.5" min="0" max="24" value="${hVal}" data-input="setWorkerIndividualHours" data-change="setWorkerIndividualHours" data-arg="${escapeHtml(w)}" class="w-14 px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-center font-bold text-xs text-[var(--foreground)]">
+      <span class="text-[var(--muted-foreground)]">h</span>
+    </label>`;
+  }).join('');
+  const resetBtn = hasOverride
+    ? `<button type="button" data-action="resetWorkerIndividualHours" class="px-2 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-bold hover:opacity-80">↺ 全員同じ時間に戻す</button>`
+    : '';
+  box.innerHTML = `<span class="font-bold text-[var(--muted-foreground)] shrink-0">⏱️ 個別作業時間:</span>${inputsHtml}<span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[11px] font-extrabold">延べ ${totalManHours.toFixed(1)}h</span>${resetBtn}`;
+}
+
+function setWorkerIndividualHours(workerName, rawVal) {
+  const w = String(workerName || '').trim();
+  if (!w) return;
+  if (!UiState.workerHoursMap || typeof UiState.workerHoursMap !== 'object') UiState.workerHoursMap = {};
+  const v = Math.max(0, Math.round((Number(rawVal) || 0) * 10) / 10);
+  UiState.workerHoursMap[w] = v;
+  const box = document.getElementById('multiWorkerHoursBox');
+  if (box) {
+    const selList = getSelectedWorkersList_();
+    const hrsMap = getSelectedWorkerHoursMap_();
+    const totalManHours = Math.round(selList.reduce((s, name) => s + (Number(hrsMap[name]) || 0), 0) * 10) / 10;
+    const badge = box.querySelector('span.rounded-full');
+    if (badge) badge.textContent = `延べ ${totalManHours.toFixed(1)}h`;
+  }
+  recalculatePreview();
+}
+
+function resetWorkerIndividualHours() {
+  UiState.workerHoursMap = {};
+  renderMultiWorkerHoursUi_();
+  recalculatePreview();
 }
 
 function renderMultiWorkerChips_() {
@@ -158,6 +229,7 @@ function renderMultiWorkerChips_() {
     ? `<span class="px-2 py-0.5 rounded-full bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-extrabold">計 ${getSelectedWorkersList_().length}名</span>`
     : '';
   wrap.innerHTML = chips + bulkBtn + countBadge;
+  renderMultiWorkerHoursUi_();
 }
 
 function onPrimaryWorkerChange() {
@@ -691,6 +763,7 @@ function setHarvestBagsFromInput(rawVal) {
 function adjustDuration(delta) {
   currentDuration = Math.max(0, Math.round((currentDuration + delta) * 10) / 10);
   document.getElementById('durationValue').textContent = currentDuration.toFixed(1);
+  if (typeof renderMultiWorkerHoursUi_ === 'function') renderMultiWorkerHoursUi_();
   recalculatePreview();
 }
 

@@ -44,6 +44,7 @@ const UiState = {
   currentNurseryStage: '\u50ac\u82bd',
   currentNurseryOwnership: 'own',
   selectedExtraWorkers: [],
+  workerHoursMap: {},
   currentDuration: 2.0,
   currentBags: 10,
   currentHarvestBags: 180,

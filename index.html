@@ -123,9 +123,12 @@
       </div>
 
       <!-- 複数作業者ワンタップ選択バー（登録作業者が2名以上で自動表示） -->
-      <div id="multiWorkerBar" class="hidden mb-3 px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-center flex-wrap gap-1.5 text-xs">
-        <span class="font-bold text-[var(--muted-foreground)] shrink-0">👥 共同作業者（タップで複数追加）:</span>
-        <div id="multiWorkerChips" class="flex flex-wrap items-center gap-1.5"></div>
+      <div id="multiWorkerBar" class="hidden mb-3 px-3 py-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2 text-xs">
+        <div class="flex items-center flex-wrap gap-1.5">
+          <span class="font-bold text-[var(--muted-foreground)] shrink-0">👥 共同作業者（タップで複数追加）:</span>
+          <div id="multiWorkerChips" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+        <div id="multiWorkerHoursBox" class="hidden pt-2 border-t border-[var(--border)] flex items-center flex-wrap gap-2"></div>
       </div>
 
       <!-- 作業者リスト クイック登録・管理パネル -->

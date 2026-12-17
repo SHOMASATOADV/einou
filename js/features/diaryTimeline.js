@@ -79,9 +79,10 @@ function editWorkLog(logId) {
   document.getElementById('workDateInput').value = dateKey_(log.date).replace(/\//g, '-');
   const logWorkers = Array.isArray(log.workers) && log.workers.length > 0
     ? log.workers
-    : String(log.worker || '').split('・').map(s => s.trim()).filter(Boolean);
+    : String(log.worker || '').split('・').map(s => s.replace(/\([0-9.]+h\)$/, '').trim()).filter(Boolean);
   const primaryW = logWorkers[0] || '';
   UiState.selectedExtraWorkers = logWorkers.slice(1);
+  UiState.workerHoursMap = (log.workerHours && typeof log.workerHours === 'object') ? { ...log.workerHours } : {};
   if (typeof renderWorkerSelectUi_ === 'function') {
     renderWorkerSelectUi_(primaryW);
   } else {
@@ -205,6 +206,12 @@ function collectBaseWorkLog_(selectedFields, totalArea, editingBackup) {
   const workerName = typeof getSelectedWorkersDisplay_ === 'function'
     ? getSelectedWorkersDisplay_()
     : (document.getElementById('workerNameInput').value || getFarmProfile_().defaultWorker);
+  const workerHours = (workerList.length > 1 && typeof getSelectedWorkerHoursMap_ === 'function')
+    ? getSelectedWorkerHoursMap_()
+    : null;
+  const totalWorkerHours = workerHours
+    ? Math.round(Object.values(workerHours).reduce((s, v) => s + (Number(v) || 0), 0) * 10) / 10
+    : currentDuration;
   const wasSyncedEdit = Boolean(editingBackup && editingBackup.log && editingBackup.log.synced);
 
   return {
@@ -213,6 +220,7 @@ function collectBaseWorkLog_(selectedFields, totalArea, editingBackup) {
     cat: currentWorkCat,
     worker: workerName,
     workers: workerList.length > 0 ? workerList : (workerName ? [workerName] : []),
+    ...(workerHours ? { workerHours, totalWorkerHours } : {}),
     weather: document.getElementById('workWeatherSelect')?.value || '☀️ 晴れ',
     weatherDetail: (document.getElementById('workWeatherDetailInput')?.value || '').trim(),
     tempMinC: (document.getElementById('workTempMinInput')?.value ?? '').trim() !== '' ? Number(document.getElementById('workTempMinInput').value) : null,
@@ -465,6 +473,7 @@ function submitUnifiedWorkLog() {
     recalculateFieldStats();
 
     if (isEditing) cancelEditMode(true);
+    UiState.workerHoursMap = {};
     if (document.getElementById('workDiaryMemoInput')) document.getElementById('workDiaryMemoInput').value = '';
     commitStateChange_();
 

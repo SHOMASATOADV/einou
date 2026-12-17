@@ -190,6 +190,8 @@ registerActionHandlers({
   onPrimaryWorkerChange: () => onPrimaryWorkerChange(),
   toggleExtraWorker: (el) => toggleExtraWorker(el.dataset.arg),
   selectAllWorkers: (el) => selectAllWorkers(parseOptionalBool_(el.dataset.arg)),
+  setWorkerIndividualHours: (el) => setWorkerIndividualHours(el.dataset.arg, el.value),
+  resetWorkerIndividualHours: () => resetWorkerIndividualHours(),
   toggleQuickAddPanel: (el) => toggleQuickAddPanel(el.dataset.arg, parseOptionalBool_(el.dataset.arg2)),
   addNewFertilizerMaster: (el) => addNewFertilizerMaster(el.dataset.arg),
   addNewPesticideMaster: (el) => addNewPesticideMaster(el.dataset.arg),
@@ -286,7 +288,7 @@ function setupDelegatedEvents_() {
   });
 
   const debouncedInputMap = {};
-  const DEBOUNCED_INPUT_ACTIONS = new Set(['renderDiaryTimeline', 'renderDiaryListModal', 'renderFieldManagerModal', 'parseAndPreviewMigrationText', 'recalculatePreview', 'syncAvgTempFromMinMax', 'syncLargeDiaryAvgTemp', 'setHarvestBagsFromInput']);
+  const DEBOUNCED_INPUT_ACTIONS = new Set(['renderDiaryTimeline', 'renderDiaryListModal', 'renderFieldManagerModal', 'parseAndPreviewMigrationText', 'recalculatePreview', 'syncAvgTempFromMinMax', 'syncLargeDiaryAvgTemp', 'setHarvestBagsFromInput', 'setWorkerIndividualHours']);
   document.addEventListener('input', (ev) => {
     const el = ev.target.closest('[data-input]');
     if (!el) return;

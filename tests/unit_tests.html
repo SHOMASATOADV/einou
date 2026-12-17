@@ -1178,28 +1178,46 @@
         w.adjustHarvestBags(-1);
         assertEqual(w.currentHarvestBags, 123, '-1 bag sets 123');
 
-        // 2. 複数作業者のワンタップ選択＆保存＆編集復元
+        // 2. 複数作業者のワンタップ選択＆個別作業時間＆保存＆編集復元＆集計
         w.workers = ['高橋 誠', '鈴木 花子', '田中 太郎'];
         w.selectedExtraWorkers = [];
+        w.workerHoursMap = {};
+        w.currentDuration = 2.0;
         w.renderWorkerSelectUi_('高橋 誠');
         assert(!doc.getElementById('multiWorkerBar').classList.contains('hidden'), 'multiWorkerBar visible for 2+ workers');
         w.toggleExtraWorker('鈴木 花子');
-        assertEqual(w.getSelectedWorkersDisplay_(), '高橋 誠・鈴木 花子', '2 workers combined cleanly');
-        w.selectAllWorkers(true);
-        assertEqual(w.getSelectedWorkersDisplay_(), '高橋 誠・鈴木 花子・田中 太郎', 'all 3 workers selected');
+        assert(!doc.getElementById('multiWorkerHoursBox').classList.contains('hidden'), 'multiWorkerHoursBox visible for 2+ selected workers');
+        assertEqual(w.getSelectedWorkersDisplay_(), '高橋 誠・鈴木 花子', '2 workers with same hours display cleanly');
+
+        // 個別時間を設定（高橋 2.5h、鈴木 1.5h）
+        w.setWorkerIndividualHours('高橋 誠', '2.5');
+        w.setWorkerIndividualHours('鈴木 花子', '1.5');
+        assertEqual(w.getSelectedWorkersDisplay_(), '高橋 誠(2.5h)・鈴木 花子(1.5h)', 'individual hours shown in display');
 
         w.selectedFieldIds = [];
         w.selectWorkCat('その他');
         w.submitUnifiedWorkLog();
         const saved = w.workLogs[0];
-        assertEqual(saved.worker, '高橋 誠・鈴木 花子・田中 太郎', 'saved log records all 3 workers');
-        assertEqual(saved.workers.length, 3, 'saved log workers array has 3 entries');
+        assertEqual(saved.worker, '高橋 誠(2.5h)・鈴木 花子(1.5h)', 'saved log records individual worker hours');
+        assertEqual(saved.workers.length, 2, 'saved log workers array has 2 entries');
+        assertApprox(saved.workerHours['高橋 誠'], 2.5, 0.01, 'saved 高橋 誠 hours = 2.5');
+        assertApprox(saved.workerHours['鈴木 花子'], 1.5, 0.01, 'saved 鈴木 花子 hours = 1.5');
+        assertApprox(saved.totalWorkerHours, 4.0, 0.01, 'saved totalWorkerHours = 4.0');
+
+        // 作業時間集計表で個人別に正確集計されるか検証
+        const wt = w.aggregateWorkTimeSummary_([saved], 'ALL');
+        assertApprox(wt.totalHours, 4.0, 0.01, 'work time summary total = 4.0h');
+        const tRec = wt.byWorker.find(r => r.worker === '高橋 誠');
+        const sRec = wt.byWorker.find(r => r.worker === '鈴木 花子');
+        assertApprox(tRec.hours, 2.5, 0.01, '高橋 誠 aggregated 2.5h');
+        assertApprox(sRec.hours, 1.5, 0.01, '鈴木 花子 aggregated 1.5h');
 
         w.selectAllWorkers(false);
         assertEqual(w.getSelectedWorkersDisplay_(), '高橋 誠', 'reset to single primary worker');
         w.editWorkLog(saved.id);
-        assertEqual(w.getSelectedWorkersDisplay_(), '高橋 誠・鈴木 花子・田中 太郎', 'editWorkLog restores all 3 workers');
+        assertEqual(w.getSelectedWorkersDisplay_(), '高橋 誠(2.5h)・鈴木 花子(1.5h)', 'editWorkLog restores individual worker hours');
         w.cancelEditMode(true);
+        w.resetWorkerIndividualHours();
         w.selectAllWorkers(false);
       });
 

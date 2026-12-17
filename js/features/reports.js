@@ -508,28 +508,45 @@ function aggregateWorkTimeSummary_(logs, monthFilter = 'ALL') {
   const byDateMap = new Map();
 
   src.forEach(l => {
-    const h = Math.max(0, Number(l.duration) || 0);
+    const baseH = Math.max(0, Number(l.duration) || 0);
     const cat = l.cat || 'その他';
-    const worker = (l.worker || '').trim() || '未設定';
     const dKey = dateKey_(l.date) || '日付不明';
-    totalHours += h;
+
+    // 作業者別個別時間（workerHours）がある場合は各個人へ実労働時間を按分加算
+    let workerEntries = [];
+    if (l.workerHours && typeof l.workerHours === 'object' && Object.keys(l.workerHours).length > 0) {
+      workerEntries = Object.entries(l.workerHours).map(([wName, wH]) => [
+        (wName || '').trim() || '未設定',
+        Math.max(0, Number(wH) || 0)
+      ]);
+    } else if (Array.isArray(l.workers) && l.workers.length > 1) {
+      workerEntries = l.workers.map(wName => [(String(wName || '').trim() || '未設定'), baseH]);
+    } else {
+      const singleW = (l.worker || '').trim() || '未設定';
+      workerEntries = [[singleW, baseH]];
+    }
+
+    const logTotalH = workerEntries.reduce((s, [, hVal]) => s + hVal, 0);
+    totalHours += logTotalH;
 
     const cRec = byCatMap.get(cat) || { cat, count: 0, hours: 0 };
     cRec.count += 1;
-    cRec.hours += h;
+    cRec.hours += logTotalH;
     byCatMap.set(cat, cRec);
-
-    const wRec = byWorkerMap.get(worker) || { worker, count: 0, hours: 0, cats: new Set() };
-    wRec.count += 1;
-    wRec.hours += h;
-    wRec.cats.add(cat);
-    byWorkerMap.set(worker, wRec);
 
     const dRec = byDateMap.get(dKey) || { date: dKey, count: 0, hours: 0, cats: new Set(), workers: new Set() };
     dRec.count += 1;
-    dRec.hours += h;
+    dRec.hours += logTotalH;
     dRec.cats.add(cat);
-    dRec.workers.add(worker);
+
+    workerEntries.forEach(([wName, wH]) => {
+      const wRec = byWorkerMap.get(wName) || { worker: wName, count: 0, hours: 0, cats: new Set() };
+      wRec.count += 1;
+      wRec.hours += wH;
+      wRec.cats.add(cat);
+      byWorkerMap.set(wName, wRec);
+      dRec.workers.add(wName);
+    });
     byDateMap.set(dKey, dRec);
   });
 
