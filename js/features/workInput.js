@@ -68,6 +68,7 @@ function renderSelectOptions() {
   renderPestSubTypeButtons_();
   renderHerbSubTypeButtons_();
   renderNurseryStageButtons_();
+  renderNurseryOwnershipButtons_();
   renderWorkerSelectUi_();
 }
 
@@ -99,6 +100,96 @@ function renderWorkerSelectUi_(selectName) {
     const el = document.getElementById(id);
     if (el) el.innerHTML = chipHtml;
   });
+  renderMultiWorkerChips_();
+}
+
+function getSelectedWorkersList_() {
+  const primary = (document.getElementById('workerNameInput')?.value || '').trim();
+  const extras = Array.isArray(UiState.selectedExtraWorkers) ? UiState.selectedExtraWorkers : [];
+  const res = [];
+  if (primary) res.push(primary);
+  extras.forEach(w => {
+    const s = String(w || '').trim();
+    if (s && !res.includes(s)) res.push(s);
+  });
+  return res;
+}
+
+function getSelectedWorkersDisplay_() {
+  const list = getSelectedWorkersList_();
+  if (list.length > 0) return list.join('・');
+  return getFarmProfile_().defaultWorker || '';
+}
+
+function renderMultiWorkerChips_() {
+  const bar = document.getElementById('multiWorkerBar');
+  const wrap = document.getElementById('multiWorkerChips');
+  if (!bar || !wrap) return;
+  const list = getWorkers_();
+  const primary = (document.getElementById('workerNameInput')?.value || '').trim();
+  const extras = Array.isArray(UiState.selectedExtraWorkers)
+    ? UiState.selectedExtraWorkers.filter(w => w !== primary && list.includes(w))
+    : [];
+  UiState.selectedExtraWorkers = extras;
+
+  if (list.length < 2) {
+    bar.classList.add('hidden');
+    wrap.innerHTML = '';
+    return;
+  }
+
+  bar.classList.remove('hidden');
+  const chips = list.map(w => {
+    if (w === primary) {
+      return `<span class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[11px] shadow-sm">⭐ 主: ${escapeHtml(w)}</span>`;
+    }
+    const isSel = extras.includes(w);
+    const cls = isSel
+      ? 'px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 border border-emerald-500 font-bold text-[11px] transition'
+      : 'px-2.5 py-1 rounded-lg bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--border)] hover:border-emerald-500/50 font-semibold text-[11px] transition';
+    return `<button type="button" data-action="toggleExtraWorker" data-arg="${escapeHtml(w)}" class="${cls}">${isSel ? '☑️' : '＋'} ${escapeHtml(w)}</button>`;
+  }).join('');
+
+  const allSelected = extras.length >= list.length - (primary && list.includes(primary) ? 1 : 0);
+  const bulkBtn = allSelected
+    ? `<button type="button" data-action="selectAllWorkers" data-arg="false" class="px-2 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-bold hover:opacity-80">1名に戻す</button>`
+    : `<button type="button" data-action="selectAllWorkers" data-arg="true" class="px-2 py-1 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 text-[11px] font-bold hover:opacity-80">👥 全員選択</button>`;
+  const countBadge = extras.length > 0
+    ? `<span class="px-2 py-0.5 rounded-full bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-extrabold">計 ${getSelectedWorkersList_().length}名</span>`
+    : '';
+  wrap.innerHTML = chips + bulkBtn + countBadge;
+}
+
+function onPrimaryWorkerChange() {
+  const primary = (document.getElementById('workerNameInput')?.value || '').trim();
+  if (Array.isArray(UiState.selectedExtraWorkers)) {
+    UiState.selectedExtraWorkers = UiState.selectedExtraWorkers.filter(w => w !== primary);
+  }
+  renderMultiWorkerChips_();
+  recalculatePreview();
+}
+
+function toggleExtraWorker(workerName) {
+  const w = String(workerName || '').trim();
+  const primary = (document.getElementById('workerNameInput')?.value || '').trim();
+  if (!w || w === primary) return;
+  const cur = Array.isArray(UiState.selectedExtraWorkers) ? [...UiState.selectedExtraWorkers] : [];
+  if (cur.includes(w)) {
+    UiState.selectedExtraWorkers = cur.filter(x => x !== w);
+  } else {
+    cur.push(w);
+    UiState.selectedExtraWorkers = cur;
+  }
+  renderMultiWorkerChips_();
+  recalculatePreview();
+}
+
+function selectAllWorkers(enableAll) {
+  const list = getWorkers_();
+  const primary = (document.getElementById('workerNameInput')?.value || '').trim();
+  UiState.selectedExtraWorkers = enableAll ? list.filter(w => w !== primary) : [];
+  renderMultiWorkerChips_();
+  recalculatePreview();
 }
 
 function addCustomWorker(source) {
@@ -307,6 +398,42 @@ function selectNurseryStage(stage) {
   recalculatePreview();
 }
 
+function getNurseryOwnershipLabel_(own) {
+  if (own === 'outsource') return '委託';
+  if (own === 'entrusted') return '受託';
+  return '自前';
+}
+
+function renderNurseryOwnershipButtons_() {
+  const active = currentNurseryOwnership || 'own';
+  ['own', 'outsource', 'entrusted'].forEach(k => {
+    const btn = document.getElementById('nurseryOwnBtn-' + k);
+    if (!btn) return;
+    if (k === active) {
+      btn.className = k === 'own'
+        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition'
+        : (k === 'outsource'
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white shadow-sm transition'
+          : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm transition');
+    } else {
+      btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] transition';
+    }
+  });
+  const sec = document.getElementById('nurseryContractSection');
+  if (sec) sec.classList.toggle('hidden', active === 'own');
+  const pLbl = document.getElementById('nurseryPartnerLabel');
+  const aLbl = document.getElementById('nurseryAmountLabel');
+  if (pLbl) pLbl.textContent = active === 'entrusted' ? '🤝 受託元（依頼主名）' : '📤 委託先（育苗センター等）';
+  if (aLbl) aLbl.textContent = active === 'entrusted' ? '💴 受託金額 (円・任意)' : '💴 委託料 (円・任意)';
+}
+
+function selectNurseryOwnership(own) {
+  const valid = ['own', 'outsource', 'entrusted'];
+  currentNurseryOwnership = valid.includes(own) ? own : 'own';
+  renderNurseryOwnershipButtons_();
+  recalculatePreview();
+}
+
 function setInputPestCategoryFilter(cat) {
   UiState.inputPestCategoryFilter = (cat === 'general' || cat === 'limited') ? cat : 'all';
   ['all', 'general', 'limited'].forEach(k => {
@@ -492,7 +619,8 @@ function selectWorkCat(cat) {
   } else if (normalizedCat === '育苗') {
     if (nurseryPanel) nurseryPanel.classList.remove('hidden');
     renderNurseryStageButtons_();
-    secTitle.textContent = '🌱 育苗工程（催芽・積算温度120℃・種まき・育苗管理／圃場未選択でも記録可）';
+    renderNurseryOwnershipButtons_();
+    secTitle.textContent = '🌱 育苗工程（自前・委託・受託 ／ 催芽・積算温度120℃・種まき／圃場未選択でも記録可）';
   } else if (normalizedCat === '日誌のみ') {
     nonePanel.classList.remove('hidden');
     secTitle.textContent = '📝 日誌のみモード（圃場・資材・機械なしでも、天候とメモだけでそのまま記録できます）';
@@ -541,9 +669,22 @@ function adjustWasteRiceKg(delta) {
   recalculatePreview();
 }
 
+function syncHarvestBagUi_() {
+  const el = document.getElementById('harvestBagValue');
+  if (!el) return;
+  if (el.tagName === 'INPUT') el.value = String(currentHarvestBags);
+  else el.textContent = String(currentHarvestBags);
+}
+
 function adjustHarvestBags(delta) {
-  currentHarvestBags = Math.max(10, currentHarvestBags + delta);
-  document.getElementById('harvestBagValue').textContent = currentHarvestBags;
+  currentHarvestBags = Math.max(0, Math.round((Number(currentHarvestBags) || 0) + delta));
+  syncHarvestBagUi_();
+  recalculatePreview();
+}
+
+function setHarvestBagsFromInput(rawVal) {
+  const n = Math.max(0, Math.round(Number(rawVal) || 0));
+  currentHarvestBags = n;
   recalculatePreview();
 }
 
@@ -603,6 +744,10 @@ function computeHarvestPreview_(totalArea) {
 
 function computeNurseryPreview_() {
   const stage = currentNurseryStage || '催芽';
+  const ownership = currentNurseryOwnership || 'own';
+  const ownershipLabel = getNurseryOwnershipLabel_(ownership);
+  const partner = (document.getElementById('nurseryPartnerInput')?.value || '').trim();
+  const amountYen = Math.max(0, Math.round(Number(document.getElementById('nurseryAmountInput')?.value || 0)));
   const workDate = document.getElementById('workDateInput')?.value || getTodayIsoDate();
   const soakStart = document.getElementById('nurserySoakStartInput')?.value || '';
   const waterTemp = Math.max(0, Number(document.getElementById('nurseryWaterTempInput')?.value) || 0);
@@ -658,7 +803,7 @@ function computeNurseryPreview_() {
   }
   if (totalSeedEl) totalSeedEl.textContent = totalSeedKg.toFixed(1);
 
-  return { stage, soakStart, waterTemp, elapsedDays, accumTemp, targetTemp, pct, remainingTemp, remainingDays, variety, boxes, seedGramPerBox, totalSeedKg };
+  return { stage, ownership, ownershipLabel, partner, amountYen, soakStart, waterTemp, elapsedDays, accumTemp, targetTemp, pct, remainingTemp, remainingDays, variety, boxes, seedGramPerBox, totalSeedKg };
 }
 
 function renderPesticideAlertBox_(selectedFields, selectedPests, safetyResult, weatherInfo) {
@@ -788,14 +933,17 @@ const PREVIEW_HANDLERS = {
     },
     stockSummary: (ctx) => {
       const np = ctx.nurseryPreview;
+      const ownTag = np.ownership !== 'own'
+        ? `【${np.ownershipLabel}${np.partner ? `:${np.partner}` : ''}${np.amountYen > 0 ? ` ¥${np.amountYen.toLocaleString()}` : ''}】`
+        : '【自前】';
       if (np.stage === '催芽') {
         const badge = np.accumTemp >= np.targetTemp ? '✅120℃達成' : `残${np.remainingTemp.toFixed(1)}℃`;
-        return `[催芽] 水温${np.waterTemp.toFixed(1)}℃ × ${np.elapsedDays}日 ＝ 積算${np.accumTemp.toFixed(1)}℃ / 120℃ (${badge})`;
+        return `${ownTag}[催芽] 水温${np.waterTemp.toFixed(1)}℃ × ${np.elapsedDays}日 ＝ 積算${np.accumTemp.toFixed(1)}℃ / 120℃ (${badge})`;
       }
       if (np.stage === '種まき') {
-        return `[種まき] ${np.variety} ${np.boxes}箱（${np.seedGramPerBox}g/箱・総種子量 ${np.totalSeedKg.toFixed(1)}kg）`;
+        return `${ownTag}[種まき] ${np.variety} ${np.boxes}箱（${np.seedGramPerBox}g/箱・総種子量 ${np.totalSeedKg.toFixed(1)}kg）`;
       }
-      return `[育苗管理] ${np.variety} ${np.boxes}箱 ／ 積算温度 ${np.accumTemp.toFixed(1)}℃`;
+      return `${ownTag}[育苗管理] ${np.variety} ${np.boxes}箱 ／ 積算温度 ${np.accumTemp.toFixed(1)}℃`;
     }
   }
 };
@@ -858,7 +1006,9 @@ function recalculatePreview() {
     workDateJpEl.textContent = workDateVal ? formatJapaneseDate_(workDateVal, true) : '';
   }
 
-  const workerName = document.getElementById('workerNameInput').value || '未設定';
+  const workerName = typeof getSelectedWorkersDisplay_ === 'function'
+    ? (getSelectedWorkersDisplay_() || '未設定')
+    : (document.getElementById('workerNameInput').value || '未設定');
   const memoVal = (document.getElementById('workDiaryMemoInput')?.value || '').trim();
   const memoPreview = memoVal ? ` ／ 📔メモ: ${memoVal}` : '';
   const weatherSummary = formatWeatherSummary_({
@@ -877,7 +1027,7 @@ function recalculatePreview() {
       ? `農薬散布（${currentPestSubType || 'カメムシ'}）`
       : ((currentWorkCat === '除草' || currentWorkCat === '除草剤')
         ? `除草（${currentHerbSubType || '初期'}）`
-        : (currentWorkCat === '育苗' ? `育苗（${currentNurseryStage || '催芽'}）` : currentWorkCat)));
+        : (currentWorkCat === '育苗' ? `育苗（${getNurseryOwnershipLabel_(currentNurseryOwnership)}・${currentNurseryStage || '催芽'}）` : currentWorkCat)));
   const fieldCountNote = selectedFields.length > 0 ? `${selectedFields.length}筆へ按分` : '圃場指定なし・全体日誌';
   document.getElementById('previewDiarySummary').textContent =
     `天候: ${weatherSummary} / 作業者: ${workerName} / 分類: ${catLabel} / 合計: ${currentDuration.toFixed(1)}h (${fieldCountNote})${memoPreview}`;

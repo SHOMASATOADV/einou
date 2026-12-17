@@ -115,11 +115,17 @@
           <input type="date" lang="ja-JP" id="workDateInput" value="" data-change="recalculatePreview" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
           <span id="workDateJpLabel" class="text-xs font-bold text-emerald-700 dark:text-emerald-300"></span>
           <button type="button" data-action="setTodayWorkDate" class="px-2 py-1.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs font-bold text-[var(--secondary-foreground)] hover:opacity-80" title="本日の日付をセット">📅 今日</button>
-          <select id="workerNameInput" data-change="recalculatePreview" title="作業者を選択" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)] min-w-[120px]">
+          <select id="workerNameInput" data-change="onPrimaryWorkerChange" title="主作業者を選択" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)] min-w-[120px]">
             <option value="">作業者を選択</option>
           </select>
           <button type="button" data-action="toggleQuickAddPanel" data-arg="quickWorkerPanel" class="px-2 py-1.5 rounded-lg bg-emerald-600/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/25 text-xs font-bold transition" title="作業者リストを追加・編集">👤＋</button>
         </div>
+      </div>
+
+      <!-- 複数作業者ワンタップ選択バー（登録作業者が2名以上で自動表示） -->
+      <div id="multiWorkerBar" class="hidden mb-3 px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-center flex-wrap gap-1.5 text-xs">
+        <span class="font-bold text-[var(--muted-foreground)] shrink-0">👥 共同作業者（タップで複数追加）:</span>
+        <div id="multiWorkerChips" class="flex flex-wrap items-center gap-1.5"></div>
       </div>
 
       <!-- 作業者リスト クイック登録・管理パネル -->
@@ -539,15 +545,18 @@
               📷 写真から食味を読み取る
             </button>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
-            <div>
-              <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1.5">収穫袋数（30kg紙袋換算）</label>
-              <div class="flex items-center gap-1.5">
-                <button type="button" data-action="adjustHarvestBags" data-arg="-10" class="w-10 h-11 rounded-xl bg-[var(--secondary)] text-[var(--foreground)] font-bold text-sm border border-[var(--border)]">-10</button>
-                <div class="flex-1 h-11 rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center font-bold text-sm">
-                  <span id="harvestBagValue">180</span> <span class="text-xs font-normal ml-1 text-[var(--muted-foreground)]">袋</span>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-3">
+            <div class="sm:col-span-2 lg:col-span-2">
+              <label for="harvestBagValue" class="block text-xs font-bold text-[var(--muted-foreground)] mb-1.5">収穫袋数（30kg紙袋換算・1袋単位入力可）</label>
+              <div class="flex items-center gap-1">
+                <button type="button" data-action="adjustHarvestBags" data-arg="-10" class="px-2 h-11 rounded-xl bg-[var(--secondary)] text-[var(--foreground)] font-bold text-xs border border-[var(--border)] shrink-0">-10</button>
+                <button type="button" data-action="adjustHarvestBags" data-arg="-1" class="px-2.5 h-11 rounded-xl bg-[var(--secondary)] text-[var(--foreground)] font-bold text-xs border border-[var(--border)] shrink-0">-1</button>
+                <div class="flex-1 min-w-[74px] h-11 rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center px-2">
+                  <input type="number" id="harvestBagValue" value="180" min="0" step="1" data-input="setHarvestBagsFromInput" data-change="setHarvestBagsFromInput" class="w-full bg-transparent text-center font-bold text-sm text-[var(--foreground)] focus:outline-none">
+                  <span class="text-xs font-normal ml-0.5 text-[var(--muted-foreground)] shrink-0">袋</span>
                 </div>
-                <button type="button" data-action="adjustHarvestBags" data-arg="10" class="w-10 h-11 rounded-xl bg-[var(--secondary)] text-[var(--foreground)] font-bold text-sm border border-[var(--border)]">+10</button>
+                <button type="button" data-action="adjustHarvestBags" data-arg="1" class="px-2.5 h-11 rounded-xl bg-[var(--secondary)] text-[var(--foreground)] font-bold text-xs border border-[var(--border)] shrink-0">+1</button>
+                <button type="button" data-action="adjustHarvestBags" data-arg="10" class="px-2 h-11 rounded-xl bg-[var(--secondary)] text-[var(--foreground)] font-bold text-xs border border-[var(--border)] shrink-0">+10</button>
               </div>
             </div>
             <div>
@@ -614,8 +623,27 @@
           </div>
         </div>
 
-        <!-- 育苗工程パネル（TSK-043：催芽・積算温度120℃・種まき・育苗管理） -->
+        <!-- 育苗工程パネル（TSK-043：催芽・積算温度120℃・種まき・育苗管理・自前/委託/受託） -->
         <div id="nurseryPanel" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-bold text-[var(--muted-foreground)] mr-1">育苗区分:</span>
+            <button type="button" id="nurseryOwnBtn-own" data-action="selectNurseryOwnership" data-arg="own" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition">🏠 自前</button>
+            <button type="button" id="nurseryOwnBtn-outsource" data-action="selectNurseryOwnership" data-arg="outsource" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] transition">📤 委託（他社へ依頼）</button>
+            <button type="button" id="nurseryOwnBtn-entrusted" data-action="selectNurseryOwnership" data-arg="entrusted" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] transition">🤝 受託（他者から請負）</button>
+          </div>
+
+          <!-- 委託／受託 相手先・金額入力（自前時は非表示） -->
+          <div id="nurseryContractSection" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/30">
+            <div>
+              <label id="nurseryPartnerLabel" class="block text-xs font-bold text-indigo-700 dark:text-indigo-300 mb-1">委託先／依頼主名</label>
+              <input type="text" id="nurseryPartnerInput" placeholder="例: JA育苗センター / 山田様" data-input="recalculatePreview" class="w-full h-9 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+            </div>
+            <div>
+              <label id="nurseryAmountLabel" class="block text-xs font-bold text-indigo-700 dark:text-indigo-300 mb-1">委託料／受託金額 (円・任意)</label>
+              <input type="number" step="100" min="0" id="nurseryAmountInput" placeholder="例: 75000" data-input="recalculatePreview" data-change="recalculatePreview" class="w-full h-9 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-sm font-bold text-[var(--foreground)]">
+            </div>
+          </div>
+
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-xs font-bold text-[var(--muted-foreground)] mr-1">育苗工程:</span>
             <button type="button" id="nurseryStageBtn-催芽" data-action="selectNurseryStage" data-arg="催芽" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition">🌡️ 催芽（浸種・積算120℃）</button>

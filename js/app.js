@@ -179,12 +179,17 @@ registerActionHandlers({
   selectPestSubType: (el) => selectPestSubType(el.dataset.arg),
   selectHerbSubType: (el) => selectHerbSubType(el.dataset.arg),
   selectNurseryStage: (el) => selectNurseryStage(el.dataset.arg),
+  selectNurseryOwnership: (el) => selectNurseryOwnership(el.dataset.arg),
   toggleWeatherDetailPanel: () => toggleWeatherDetailPanel(),
   syncAvgTempFromMinMax: () => syncAvgTempFromMinMax(),
   adjustDuration: (el) => adjustDuration(Number(el.dataset.arg)),
   adjustBags: (el) => adjustBags(Number(el.dataset.arg)),
   adjustHarvestBags: (el) => adjustHarvestBags(Number(el.dataset.arg)),
+  setHarvestBagsFromInput: (el) => setHarvestBagsFromInput(el.value),
   adjustWasteRiceKg: (el) => adjustWasteRiceKg(Number(el.dataset.arg)),
+  onPrimaryWorkerChange: () => onPrimaryWorkerChange(),
+  toggleExtraWorker: (el) => toggleExtraWorker(el.dataset.arg),
+  selectAllWorkers: (el) => selectAllWorkers(parseOptionalBool_(el.dataset.arg)),
   toggleQuickAddPanel: (el) => toggleQuickAddPanel(el.dataset.arg, parseOptionalBool_(el.dataset.arg2)),
   addNewFertilizerMaster: (el) => addNewFertilizerMaster(el.dataset.arg),
   addNewPesticideMaster: (el) => addNewPesticideMaster(el.dataset.arg),
@@ -281,7 +286,7 @@ function setupDelegatedEvents_() {
   });
 
   const debouncedInputMap = {};
-  const DEBOUNCED_INPUT_ACTIONS = new Set(['renderDiaryTimeline', 'renderDiaryListModal', 'renderFieldManagerModal', 'parseAndPreviewMigrationText', 'recalculatePreview', 'syncAvgTempFromMinMax', 'syncLargeDiaryAvgTemp']);
+  const DEBOUNCED_INPUT_ACTIONS = new Set(['renderDiaryTimeline', 'renderDiaryListModal', 'renderFieldManagerModal', 'parseAndPreviewMigrationText', 'recalculatePreview', 'syncAvgTempFromMinMax', 'syncLargeDiaryAvgTemp', 'setHarvestBagsFromInput']);
   document.addEventListener('input', (ev) => {
     const el = ev.target.closest('[data-input]');
     if (!el) return;

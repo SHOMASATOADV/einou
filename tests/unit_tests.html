@@ -1015,14 +1015,34 @@
         assertApprox(saved.nurseryAccumTempC, 120.0, 0.01, 'saved accumTemp is 120°C');
 
         w.selectNurseryStage('種まき');
+        w.selectNurseryOwnership('entrusted');
+        doc.getElementById('nurseryPartnerInput').value = '高橋様';
+        doc.getElementById('nurseryAmountInput').value = '80000';
         doc.getElementById('nurseryVarietyInput').value = 'コシヒカリ (BL)';
         doc.getElementById('nurseryBoxesInput').value = '150';
         doc.getElementById('nurserySeedGramInput').value = '140';
         const seedPrev = w.computeNurseryPreview_();
         assertApprox(seedPrev.totalSeedKg, 21.0, 0.01, 'total seed kg is 21.0kg');
+        assertEqual(seedPrev.ownership, 'entrusted', 'nursery ownership is entrusted');
         w.submitUnifiedWorkLog();
         assertEqual(w.workLogs[0].nurseryStage, '種まき', 'saved seeding stage');
         assertEqual(w.workLogs[0].nurseryBoxes, 150, 'saved 150 boxes');
+        assertEqual(w.workLogs[0].nurseryOwnership, 'entrusted', 'saved entrusted ownership');
+        assertEqual(w.workLogs[0].nurseryPartner, '高橋様', 'saved partner name');
+        assertEqual(w.workLogs[0].nurseryAmountYen, 80000, 'saved entrusted amount');
+        assert(w.workLogs[0].materialSummary.includes('受託:高橋様'), 'materialSummary includes entrusted partner');
+        w.selectNurseryOwnership('own');
+
+        // タブ3 苗生産の受託登録テスト
+        w.renderSeedlingManagementPanel_();
+        doc.getElementById('seedlingOrderTypeSelect').value = 'entrusted';
+        doc.getElementById('seedlingContractorInput').value = '鈴木農場';
+        doc.getElementById('seedlingBoxesInput').value = '80';
+        doc.getElementById('seedlingUnitPriceInput').value = '800';
+        w.addSeedlingOrder();
+        assertEqual(w.seedlingOrders[0].orderType, 'entrusted', 'seedling order saved as entrusted');
+        assertEqual(w.seedlingOrders[0].totalCostYen, 64000, 'entrusted seedling total 64000');
+        w.deleteSeedlingOrder(w.seedlingOrders[0].id);
       });
 
       test('TSK-042: large diary modal submission & full diary list view rendering/filtering', () => {
@@ -1145,6 +1165,42 @@
         assert(!doc.getElementById('reportSheet-worktime').classList.contains('hidden'), 'worktime report sheet visible');
         assert(doc.getElementById('worktimeReportBody').textContent.includes('総作業時間'), 'worktime table rendered');
         w.switchReportType('ja');
+      });
+
+      test('1-bag harvest input & multi-worker quick selection', () => {
+        const doc = w.document;
+        // 1. 収穫袋数の1袋単位直接入力＆±1調整
+        w.setHarvestBagsFromInput('123');
+        assertEqual(w.currentHarvestBags, 123, 'direct 1-bag harvest input sets 123');
+        w.adjustHarvestBags(1);
+        assertEqual(w.currentHarvestBags, 124, '+1 bag sets 124');
+        assertEqual(doc.getElementById('harvestBagValue').value, '124', 'harvestBagValue input synced to 124');
+        w.adjustHarvestBags(-1);
+        assertEqual(w.currentHarvestBags, 123, '-1 bag sets 123');
+
+        // 2. 複数作業者のワンタップ選択＆保存＆編集復元
+        w.workers = ['高橋 誠', '鈴木 花子', '田中 太郎'];
+        w.selectedExtraWorkers = [];
+        w.renderWorkerSelectUi_('高橋 誠');
+        assert(!doc.getElementById('multiWorkerBar').classList.contains('hidden'), 'multiWorkerBar visible for 2+ workers');
+        w.toggleExtraWorker('鈴木 花子');
+        assertEqual(w.getSelectedWorkersDisplay_(), '高橋 誠・鈴木 花子', '2 workers combined cleanly');
+        w.selectAllWorkers(true);
+        assertEqual(w.getSelectedWorkersDisplay_(), '高橋 誠・鈴木 花子・田中 太郎', 'all 3 workers selected');
+
+        w.selectedFieldIds = [];
+        w.selectWorkCat('その他');
+        w.submitUnifiedWorkLog();
+        const saved = w.workLogs[0];
+        assertEqual(saved.worker, '高橋 誠・鈴木 花子・田中 太郎', 'saved log records all 3 workers');
+        assertEqual(saved.workers.length, 3, 'saved log workers array has 3 entries');
+
+        w.selectAllWorkers(false);
+        assertEqual(w.getSelectedWorkersDisplay_(), '高橋 誠', 'reset to single primary worker');
+        w.editWorkLog(saved.id);
+        assertEqual(w.getSelectedWorkersDisplay_(), '高橋 誠・鈴木 花子・田中 太郎', 'editWorkLog restores all 3 workers');
+        w.cancelEditMode(true);
+        w.selectAllWorkers(false);
       });
 
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;

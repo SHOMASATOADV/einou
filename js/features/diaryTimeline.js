@@ -77,10 +77,15 @@ function editWorkLog(logId) {
   editingLogId = logId;
 
   document.getElementById('workDateInput').value = dateKey_(log.date).replace(/\//g, '-');
+  const logWorkers = Array.isArray(log.workers) && log.workers.length > 0
+    ? log.workers
+    : String(log.worker || '').split('・').map(s => s.trim()).filter(Boolean);
+  const primaryW = logWorkers[0] || '';
+  UiState.selectedExtraWorkers = logWorkers.slice(1);
   if (typeof renderWorkerSelectUi_ === 'function') {
-    renderWorkerSelectUi_(log.worker || '');
+    renderWorkerSelectUi_(primaryW);
   } else {
-    document.getElementById('workerNameInput').value = log.worker || '';
+    document.getElementById('workerNameInput').value = primaryW;
   }
   if (document.getElementById('workWeatherSelect')) {
     document.getElementById('workWeatherSelect').value = log.weather || '☀️ 晴れ';
@@ -139,8 +144,12 @@ function editWorkLog(logId) {
       selectHerbSubType(hSub);
     }
   } else if (log.type === 'harvest') {
-    currentHarvestBags = Number(log.harvestBags) || Math.max(10, Math.round((Number(log.totalKg) || 0) / 30));
-    document.getElementById('harvestBagValue').textContent = currentHarvestBags;
+    currentHarvestBags = Math.max(0, Number(log.harvestBags) || Math.round((Number(log.totalKg) || 0) / 30));
+    if (typeof syncHarvestBagUi_ === 'function') syncHarvestBagUi_();
+    else {
+      const hEl = document.getElementById('harvestBagValue');
+      if (hEl) { if (hEl.tagName === 'INPUT') hEl.value = String(currentHarvestBags); else hEl.textContent = String(currentHarvestBags); }
+    }
     if (document.getElementById('harvestWasteKgInput')) {
       document.getElementById('harvestWasteKgInput').value = Number(log.wasteRiceKg) || 0;
     }
@@ -156,7 +165,10 @@ function editWorkLog(logId) {
     setOpt('harvestTasteOcrSourceInput', log.tasteOcrSource || 'manual');
   } else if (log.type === 'nursery') {
     if (typeof selectNurseryStage === 'function') selectNurseryStage(log.nurseryStage || '催芽');
+    if (typeof selectNurseryOwnership === 'function') selectNurseryOwnership(log.nurseryOwnership || 'own');
     const setN = (id, v) => { const el = document.getElementById(id); if (el) el.value = (v !== undefined && v !== null) ? v : ''; };
+    setN('nurseryPartnerInput', log.nurseryPartner || '');
+    setN('nurseryAmountInput', log.nurseryAmountYen > 0 ? log.nurseryAmountYen : '');
     setN('nurserySoakStartInput', log.nurserySoakStartDate ? dateKey_(log.nurserySoakStartDate).replace(/\//g, '-') : '');
     setN('nurseryWaterTempInput', log.nurseryWaterTempC !== undefined ? log.nurseryWaterTempC : 12.0);
     setN('nurseryElapsedDaysInput', log.nurseryElapsedDays !== undefined && log.nurseryElapsedDays > 0 ? log.nurseryElapsedDays : '');
@@ -189,7 +201,10 @@ function collectBaseWorkLog_(selectedFields, totalArea, editingBackup) {
   const machId = document.getElementById('machineSelect').value;
   const machineName = (machId !== 'NONE' && machines[machId]) ? machines[machId].name : 'なし（手作業）';
   const workDateRaw = document.getElementById('workDateInput').value || getTodayIsoDate();
-  const workerName = document.getElementById('workerNameInput').value || getFarmProfile_().defaultWorker;
+  const workerList = typeof getSelectedWorkersList_ === 'function' ? getSelectedWorkersList_() : [];
+  const workerName = typeof getSelectedWorkersDisplay_ === 'function'
+    ? getSelectedWorkersDisplay_()
+    : (document.getElementById('workerNameInput').value || getFarmProfile_().defaultWorker);
   const wasSyncedEdit = Boolean(editingBackup && editingBackup.log && editingBackup.log.synced);
 
   return {
@@ -197,6 +212,7 @@ function collectBaseWorkLog_(selectedFields, totalArea, editingBackup) {
     date: dateKey_(workDateRaw.replace(/-/g, '/')),
     cat: currentWorkCat,
     worker: workerName,
+    workers: workerList.length > 0 ? workerList : (workerName ? [workerName] : []),
     weather: document.getElementById('workWeatherSelect')?.value || '☀️ 晴れ',
     weatherDetail: (document.getElementById('workWeatherDetailInput')?.value || '').trim(),
     tempMinC: (document.getElementById('workTempMinInput')?.value ?? '').trim() !== '' ? Number(document.getElementById('workTempMinInput').value) : null,
@@ -355,6 +371,10 @@ function applyHarvestPayload_(newLog, totalArea) {
 function applyNurseryPayload_(newLog) {
   const np = typeof computeNurseryPreview_ === 'function' ? computeNurseryPreview_() : {
     stage: currentNurseryStage || '催芽',
+    ownership: currentNurseryOwnership || 'own',
+    ownershipLabel: '自前',
+    partner: '',
+    amountYen: 0,
     soakStart: '',
     waterTemp: 12.0,
     elapsedDays: 0,
@@ -366,20 +386,27 @@ function applyNurseryPayload_(newLog) {
     totalSeedKg: 0
   };
 
+  const ownTag = np.ownership !== 'own'
+    ? `【${np.ownershipLabel}${np.partner ? `:${np.partner}` : ''}${np.amountYen > 0 ? ` ¥${np.amountYen.toLocaleString()}` : ''}】`
+    : '【自前】';
+
   let summary = '';
   if (np.stage === '催芽') {
     const status = np.accumTemp >= np.targetTemp ? '✅120℃達成' : `目標120℃まで残${Math.max(0, Math.round((np.targetTemp - np.accumTemp) * 10) / 10).toFixed(1)}℃`;
     const startNote = np.soakStart ? `開始:${dateKey_(np.soakStart)} / ` : '';
-    summary = `[催芽] ${startNote}水温${np.waterTemp.toFixed(1)}℃ × ${np.elapsedDays}日 ＝ 積算${np.accumTemp.toFixed(1)}℃ (${status})`;
+    summary = `${ownTag}[催芽] ${startNote}水温${np.waterTemp.toFixed(1)}℃ × ${np.elapsedDays}日 ＝ 積算${np.accumTemp.toFixed(1)}℃ (${status})`;
   } else if (np.stage === '種まき') {
-    summary = `[種まき] ${np.variety} ${np.boxes}箱（${np.seedGramPerBox}g/箱・総種子量 ${np.totalSeedKg.toFixed(1)}kg）`;
+    summary = `${ownTag}[種まき] ${np.variety} ${np.boxes}箱（${np.seedGramPerBox}g/箱・総種子量 ${np.totalSeedKg.toFixed(1)}kg）`;
   } else {
-    summary = `[育苗管理] ${np.variety} ${np.boxes}箱${np.accumTemp > 0 ? ` ／ 積算温度 ${np.accumTemp.toFixed(1)}℃` : ''}`;
+    summary = `${ownTag}[育苗管理] ${np.variety} ${np.boxes}箱${np.accumTemp > 0 ? ` ／ 積算温度 ${np.accumTemp.toFixed(1)}℃` : ''}`;
   }
 
   Object.assign(newLog, {
     type: 'nursery',
     nurseryStage: np.stage,
+    nurseryOwnership: np.ownership,
+    nurseryPartner: np.ownership !== 'own' ? np.partner : '',
+    nurseryAmountYen: np.ownership !== 'own' ? np.amountYen : 0,
     nurserySoakStartDate: np.soakStart ? dateKey_(np.soakStart) : '',
     nurseryWaterTempC: np.waterTemp,
     nurseryElapsedDays: np.elapsedDays,

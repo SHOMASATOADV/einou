@@ -42,6 +42,8 @@ const UiState = {
   currentPestSubType: '\u30ab\u30e1\u30e0\u30b7',
   currentHerbSubType: '\u521d\u671f',
   currentNurseryStage: '\u50ac\u82bd',
+  currentNurseryOwnership: 'own',
+  selectedExtraWorkers: [],
   currentDuration: 2.0,
   currentBags: 10,
   currentHarvestBags: 180,
@@ -333,6 +335,7 @@ function validateAndSanitizeBackupPayload_(parsed) {
       return {
         ...o,
         id,
+        orderType: o.orderType === 'entrusted' ? 'entrusted' : 'outsource',
         variety: String(o.variety || 'コシヒカリ (BL)'),
         riceCategory: o.riceCategory === 'limited' ? 'limited' : 'general',
         contractor: String(o.contractor || ''),
