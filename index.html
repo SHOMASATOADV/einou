@@ -2041,8 +2041,19 @@
         <p class="text-xs text-[var(--muted-foreground)] mb-2">
           現在のすべてのデータ（圃場・GeoJSONポリゴン・資材在庫・機械アワー・数年分の作業日誌）はブラウザの大容量 <code class="px-1 py-0.5 rounded bg-[var(--secondary)]">IndexedDB</code>（＋<code class="px-1 py-0.5 rounded bg-[var(--secondary)]">localStorage</code> フォールバック）に自動保存されています。
         </p>
-        <div id="storageStatusBadge" class="mb-4 px-3 py-2 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-mono">
+        <div id="storageStatusBadge" class="mb-3 px-3 py-2 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-mono">
           ストレージ状態計測中...
+        </div>
+        <div id="exportDirStatusBadge" class="mb-3 px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] text-xs font-semibold">
+          📂 出力先：保存時に毎回フォルダを選択（名前を付けて保存ダイアログ）
+        </div>
+        <div class="flex flex-wrap items-center gap-2 mb-3">
+          <button type="button" data-action="selectExportDirectory" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-sm transition">
+            📁 出力先フォルダを指定（USB・デスクトップ等）
+          </button>
+          <button type="button" id="clearExportDirBtn" data-action="clearExportDirectory" class="hidden px-3 py-2 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-bold text-xs hover:opacity-80">
+            ↺ 毎回選択に戻す
+          </button>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <button data-action="exportFullBackupJson" class="py-2.5 px-3 rounded-xl border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] font-bold text-xs hover:opacity-90">

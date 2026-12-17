@@ -112,6 +112,7 @@ const UiState = {
   fieldManagerFilter: 'all',
   seedlingStatusFilter: 'ALL',
   resourceSubTab: 'all',
+  exportDirHandle: null,
   fuelLogLimit: 12,
   repairLogLimit: 20
 };

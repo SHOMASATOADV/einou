@@ -269,7 +269,58 @@ async function syncFromGasBackend() {
 }
 
 
-function exportFullBackupJson() {
+function updateExportDirStatusBadge_() {
+  const badge = document.getElementById('exportDirStatusBadge');
+  const clearBtn = document.getElementById('clearExportDirBtn');
+  const dir = UiState.exportDirHandle;
+  if (badge) {
+    if (dir && dir.name) {
+      badge.textContent = `📂 指定出力先フォルダ：「${dir.name}」（JSONバックアップ・CSVをここへ自動保存）`;
+      badge.className = 'mb-3 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold';
+    } else if (typeof window.showSaveFilePicker === 'function') {
+      badge.textContent = '📂 出力先：保存時に毎回フォルダを選択（名前を付けて保存ダイアログ）';
+      badge.className = 'mb-3 px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] text-xs font-semibold';
+    } else {
+      badge.textContent = '📂 出力先：ブラウザのダウンロードフォルダへ保存（フォルダ指定非対応ブラウザ）';
+      badge.className = 'mb-3 px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] text-xs font-semibold';
+    }
+  }
+  if (clearBtn) {
+    clearBtn.classList.toggle('hidden', !dir);
+  }
+}
+
+async function selectExportDirectory() {
+  if (typeof window.showDirectoryPicker !== 'function') {
+    showToast(
+      '💡 フォルダ固定指定に非対応のブラウザです',
+      typeof window.showSaveFilePicker === 'function'
+        ? '保存ボタンを押すと毎回「名前を付けて保存」で出力先フォルダを選択できます。'
+        : '保存時はブラウザ設定のダウンロード先へ保存されます（Chrome / Edge でフォルダ選択に対応）。'
+    );
+    return;
+  }
+  try {
+    const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+    UiState.exportDirHandle = dirHandle;
+    updateExportDirStatusBadge_();
+    showToast(
+      `📁 出力先フォルダを「${dirHandle.name}」に設定しました`,
+      'JSONバックアップやCSV出力を実行すると、このフォルダへ直接保存されます。'
+    );
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    showToast('⚠️ フォルダを選択できませんでした', String(err && err.message ? err.message : err));
+  }
+}
+
+function clearExportDirectory() {
+  UiState.exportDirHandle = null;
+  updateExportDirStatusBadge_();
+  showToast('↺ 出力先フォルダの固定指定を解除しました', '次回保存時は「名前を付けて保存」で出力先を選べます。');
+}
+
+async function exportFullBackupJson() {
   const payload = {
     schemaVersion: typeof CURRENT_SCHEMA_VERSION !== 'undefined' ? CURRENT_SCHEMA_VERSION : 2,
     currentFiscalYear,
@@ -286,18 +337,30 @@ function exportFullBackupJson() {
     fuelLogs,
     repairLogs,
     seedlingOrders,
+    nurserySupplies: typeof ensureNurserySupplies_ === 'function' ? ensureNurserySupplies_(nurserySupplies) : nurserySupplies,
     costSettings,
     farmProfile,
     gasWebhookUrl
   };
+  const dateTag = typeof getTodayIsoDate === 'function' ? getTodayIsoDate() : 'backup';
+  const suggestedName = `rakuraku_einou_backup_${dateTag}.json`;
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'rakuraku_einou_backup.json';
-  a.click();
-  URL.revokeObjectURL(url);
-  showToast('💾 全データのJSONバックアップを保存しました', '機種変更やPC移行時も「📤 JSONバックアップから復元」で1クリック復元できます。');
+  const res = await saveBlobWithLocationPicker_(blob, {
+    suggestedName,
+    mimeType: 'application/json',
+    extension: '.json',
+    description: 'らくらく営農日誌 JSONバックアップ'
+  });
+  if (res.status === 'cancelled') {
+    showToast('キャンセルしました', 'バックアップファイルの保存は中止されました。');
+    return;
+  }
+  const destMsg = res.status === 'saved-dir'
+    ? `指定フォルダ「${res.locationLabel}」へ保存しました。`
+    : (res.status === 'saved-picker'
+      ? `選択した出力先「${res.locationLabel}」へ保存しました。`
+      : '機種変更やPC移行時も「📤 JSONバックアップから復元」で1クリック復元できます。');
+  showToast('💾 全データのJSONバックアップを保存しました', destMsg);
 }
 
 function importFullBackupJson(event) {

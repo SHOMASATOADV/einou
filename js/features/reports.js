@@ -444,7 +444,7 @@ function updateCostSettingsFromUi() {
   );
 }
 
-function exportCsvData() {
+async function exportCsvData() {
   const fieldMap = buildFieldMap_();
   const logsByField = buildLogsByFieldMap_();
   const header = ['作業日', '天候', '気温(℃)', '作業分類', '作業者', '対象圃場', '栽培区分', '合計面積(a)', '作業時間(h)', '使用機械', '使用資材摘要', '日誌メモ'];
@@ -480,14 +480,25 @@ function exportCsvData() {
   }
 
   const csvContent = '\uFEFF' + [header.join(','), ...rows, ...costLines].join('\n');
+  const dateTag = typeof getTodayIsoDate === 'function' ? getTodayIsoDate() : 'export';
+  const suggestedName = `rakuraku_einou_export_${dateTag}.csv`;
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'rakuraku_einou_export.csv';
-  a.click();
-  URL.revokeObjectURL(url);
-  showToast('📥 CSVファイルを出力しました', '作業履歴と圃場別経営原価（燃料・修理・苗委託費含む）をExcel等へそのまま取り込めます。');
+  const res = await saveBlobWithLocationPicker_(blob, {
+    suggestedName,
+    mimeType: 'text/csv',
+    extension: '.csv',
+    description: 'らくらく営農日誌 CSV出力データ'
+  });
+  if (res.status === 'cancelled') {
+    showToast('キャンセルしました', 'CSVファイルの出力は中止されました。');
+    return;
+  }
+  const destMsg = res.status === 'saved-dir'
+    ? `指定フォルダ「${res.locationLabel}」へ保存しました。`
+    : (res.status === 'saved-picker'
+      ? `選択した出力先「${res.locationLabel}」へ保存しました。`
+      : '作業履歴と圃場別経営原価（燃料・修理・苗委託費含む）をExcel等へそのまま取り込めます。');
+  showToast('📥 CSVファイルを出力しました', destMsg);
 }
 
 // =========================================================================

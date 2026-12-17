@@ -33,6 +33,7 @@ function renderTabView_(tabName) {
     if (typeof renderFamicSyncStatus === 'function') renderFamicSyncStatus();
     if (typeof renderMachineCategorySelects_ === 'function') renderMachineCategorySelects_();
     if (typeof renderWorkerSelectUi_ === 'function') renderWorkerSelectUi_();
+    if (typeof updateExportDirStatusBadge_ === 'function') updateExportDirStatusBadge_();
     renderFiscalYearUi_();
   }
   refreshInteractiveMaps_();
@@ -248,6 +249,8 @@ registerActionHandlers({
   saveTasteOcrSettings: () => saveTasteOcrSettings(),
   exportFullBackupJson: () => exportFullBackupJson(),
   importFullBackupJson: (el, ev) => importFullBackupJson(ev),
+  selectExportDirectory: () => selectExportDirectory(),
+  clearExportDirectory: () => clearExportDirectory(),
   resetToDefaultData: () => resetToDefaultData(),
   clickElement: (el) => document.getElementById(el.dataset.arg)?.click(),
   openTasteOcrModal: () => openTasteOcrModal(),

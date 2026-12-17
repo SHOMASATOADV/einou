@@ -301,3 +301,69 @@ function registerActionHandlers(handlerMap) {
   Object.assign(ACTION_HANDLERS, handlerMap);
 }
 
+/**
+ * ユーザーが選択した出力先フォルダ（FileSystemDirectoryHandle）または
+ * 「名前を付けて保存」ダイアログ（showSaveFilePicker）でファイルを保存する。
+ * 非対応ブラウザでは通常のダウンロード（<a download>）へ自動フォールバックする。
+ */
+async function saveBlobWithLocationPicker_(blob, options = {}) {
+  const suggestedName = String(options.suggestedName || 'export.dat');
+  const mimeType = String(options.mimeType || blob.type || 'application/octet-stream');
+  const extension = String(options.extension || (suggestedName.includes('.') ? '.' + suggestedName.split('.').pop() : '.dat'));
+  const description = String(options.description || '出力ファイル');
+
+  // 1. 事前指定された出力先フォルダ（DirectoryHandle）がある場合はそこへ直接保存
+  const dirHandle = (typeof UiState !== 'undefined' && UiState.exportDirHandle) ? UiState.exportDirHandle : null;
+  if (dirHandle && typeof dirHandle.getFileHandle === 'function') {
+    try {
+      let granted = true;
+      if (typeof dirHandle.queryPermission === 'function') {
+        const perm = await dirHandle.queryPermission({ mode: 'readwrite' });
+        if (perm !== 'granted' && typeof dirHandle.requestPermission === 'function') {
+          granted = (await dirHandle.requestPermission({ mode: 'readwrite' })) === 'granted';
+        } else {
+          granted = perm === 'granted';
+        }
+      }
+      if (granted) {
+        const fileHandle = await dirHandle.getFileHandle(suggestedName, { create: true });
+        const writable = await fileHandle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        return { status: 'saved-dir', locationLabel: `${dirHandle.name}/${suggestedName}` };
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return { status: 'cancelled', locationLabel: '' };
+    }
+  }
+
+  // 2. ブラウザの「名前を付けて保存」ダイアログ（Chrome / Edge 等）
+  if (typeof window !== 'undefined' && typeof window.showSaveFilePicker === 'function') {
+    try {
+      const acceptMap = {};
+      acceptMap[mimeType] = [extension];
+      const fileHandle = await window.showSaveFilePicker({
+        suggestedName,
+        types: [{ description, accept: acceptMap }]
+      });
+      const writable = await fileHandle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return { status: 'saved-picker', locationLabel: fileHandle.name || suggestedName };
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        return { status: 'cancelled', locationLabel: '' };
+      }
+    }
+  }
+
+  // 3. フォールバック：通常のブラウザダウンロード
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = suggestedName;
+  a.click();
+  URL.revokeObjectURL(url);
+  return { status: 'downloaded', locationLabel: suggestedName };
+}
+

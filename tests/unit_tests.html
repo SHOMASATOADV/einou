@@ -1293,6 +1293,22 @@
         delete w.machines[added.id];
       });
 
+      test('Export destination folder UI & saveBlobWithLocationPicker_ availability', () => {
+        const doc = w.document;
+        assertEqual(typeof w.saveBlobWithLocationPicker_, 'function', 'saveBlobWithLocationPicker_ helper exists');
+        assertEqual(typeof w.selectExportDirectory, 'function', 'selectExportDirectory handler exists');
+        assertEqual(typeof w.clearExportDirectory, 'function', 'clearExportDirectory handler exists');
+
+        w.exportDirHandle = { name: 'USB_BACKUP' };
+        w.updateExportDirStatusBadge_();
+        assert(doc.getElementById('exportDirStatusBadge').textContent.includes('USB_BACKUP'), 'badge shows selected output folder name');
+        assert(!doc.getElementById('clearExportDirBtn').classList.contains('hidden'), 'clear button visible when folder set');
+
+        w.clearExportDirectory();
+        assertEqual(w.exportDirHandle, null, 'exportDirHandle cleared');
+        assert(doc.getElementById('clearExportDirBtn').classList.contains('hidden'), 'clear button hidden after reset');
+      });
+
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
       document.getElementById('summary').className = failed === 0 ? 'pass' : 'fail';
       document.getElementById('results').textContent = results.join('\n');
