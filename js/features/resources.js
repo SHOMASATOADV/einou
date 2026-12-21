@@ -667,13 +667,26 @@ function renderResourcesTab() {
     const btnCls = (k) => (pestCatFilter === k
       ? (k === 'limited' ? 'bg-purple-600 text-white' : 'bg-emerald-600 text-white')
       : 'bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80');
+    const pestPurposeFilter = UiState.pestPurposeFilter || 'all';
+    const pBtnCls = (k) => (pestPurposeFilter === k
+      ? 'bg-sky-600 text-white'
+      : 'bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80');
     pestCatBar.innerHTML = safeHtml`
-      <span class="text-xs font-bold text-[var(--muted-foreground)]">🏷️ 農薬カテゴリー表示:</span>
-      <div class="flex items-center gap-1.5 flex-wrap">
-        <button type="button" data-action="setPestCategoryFilter" data-arg="all" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${btnCls('all')}">すべて (${pestAll.length})</button>
-        <button type="button" data-action="setPestCategoryFilter" data-arg="general" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${btnCls('general')}">🌾 一般米用 (${cntGen})</button>
-        <button type="button" data-action="setPestCategoryFilter" data-arg="limited" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${btnCls('limited')}">⭐ 限定米用 (${cntLim})</button>
-        <button type="button" data-action="setPestCategoryFilter" data-arg="both" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${btnCls('both')}">🔄 共用 (${cntBoth})</button>
+      <div class="w-full flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-xs font-bold text-[var(--muted-foreground)]">🏷️ 米区分:</span>
+          <button type="button" data-action="setPestCategoryFilter" data-arg="all" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${btnCls('all')}">すべて (${pestAll.length})</button>
+          <button type="button" data-action="setPestCategoryFilter" data-arg="general" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${btnCls('general')}">🌾 一般米用 (${cntGen})</button>
+          <button type="button" data-action="setPestCategoryFilter" data-arg="limited" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${btnCls('limited')}">⭐ 限定米用 (${cntLim})</button>
+          <button type="button" data-action="setPestCategoryFilter" data-arg="both" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${btnCls('both')}">🔄 共用 (${cntBoth})</button>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-xs font-bold text-[var(--muted-foreground)]">🛡️ 用途分類:</span>
+          <button type="button" data-action="setPestPurposeFilter" data-arg="all" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${pBtnCls('all')}">全用途</button>
+          <button type="button" data-action="setPestPurposeFilter" data-arg="殺虫剤・カメムシ" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${pBtnCls('殺虫剤・カメムシ')}">🪲 殺虫剤・カメムシ</button>
+          <button type="button" data-action="setPestPurposeFilter" data-arg="殺菌剤" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${pBtnCls('殺菌剤')}">🦠 殺菌剤</button>
+          <button type="button" data-action="setPestPurposeFilter" data-arg="除草剤" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${pBtnCls('除草剤')}">🌿 除草剤（別枠）</button>
+        </div>
       </div>
     `;
   }
@@ -681,10 +694,16 @@ function renderResourcesTab() {
   const sList = document.getElementById('materialStockList');
   const fertCards = Object.values(fertilizers).map(f => {
     const isLow = f.stock <= f.minStock;
+    const fCatBadge = f.fertCategory
+      ? rawHtml(safeHtml`<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 mr-1">${f.fertCategory}</span>`)
+      : '';
     return safeHtml`
       <div class="p-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-2">
         <div>
-          <span class="text-xs font-bold text-emerald-600">[肥料] N${f.n}-P${f.p}-K${f.k} (${f.unitKg || 20}kg/袋・${(Number(f.priceYen) || 2500).toLocaleString()}円)</span>
+          <div class="flex items-center flex-wrap gap-1 mb-0.5">
+            ${fCatBadge}
+            <span class="text-xs font-bold text-emerald-600">[肥料] N${f.n}-P${f.p}-K${f.k} (${f.unitKg || 20}kg/袋・${(Number(f.priceYen) || 2500).toLocaleString()}円)</span>
+          </div>
           <div class="font-bold text-sm text-[var(--foreground)]">${f.name}</div>
           <div class="text-xs text-[var(--muted-foreground)]">${isLow ? '⚠️ 発注点割れ（要補充）' : '在庫十分'}</div>
         </div>
@@ -703,10 +722,12 @@ function renderResourcesTab() {
     `;
   }).join('');
 
+  const pestPurposeFilterVal = UiState.pestPurposeFilter || 'all';
   const filteredPests = Object.values(pesticides).filter(p => {
     const c = p.riceCategory || 'general';
-    if (pestCatFilter === 'all') return true;
-    return c === pestCatFilter;
+    if (pestCatFilter !== 'all' && c !== pestCatFilter) return false;
+    if (pestPurposeFilterVal !== 'all' && (p.pestPurpose || '') !== pestPurposeFilterVal) return false;
+    return true;
   });
 
   const pestCards = filteredPests.map(p => {
@@ -717,10 +738,14 @@ function renderResourcesTab() {
     const lowHtml = st.isLow ? rawHtml('<span class="text-amber-600 font-bold">⚠️ 在庫少（2本・袋未満）</span>') : '在庫十分';
     const rCat = p.riceCategory || 'general';
     const catMeta = getPestRiceCategoryMeta_(rCat);
+    const purposeBadge = p.pestPurpose
+      ? rawHtml(safeHtml`<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${p.pestPurpose === '除草剤' ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30' : 'bg-sky-500/15 text-sky-700 border-sky-500/30'} border">${p.pestPurpose}</span>`)
+      : '';
     return safeHtml`
       <div class="p-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between flex-wrap gap-2">
         <div>
           <div class="flex items-center flex-wrap gap-1.5 mb-0.5">
+            ${purposeBadge}
             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${catMeta.cls}">${catMeta.label}</span>
             <span class="text-xs font-bold text-sky-600">[農薬・${specLabel}] ${p.regNo} (上限${p.maxUse}回)${ingLabel}</span>
           </div>
@@ -752,9 +777,222 @@ function renderResourcesTab() {
   }).join('');
 
   sList.innerHTML = fertCards + pestCards;
+  renderCustomMaterialCategoriesUi_();
   renderNurserySuppliesPanel_();
+  renderConsumablesPanel_();
   renderSeedlingManagementPanel_();
   applyResourceSubTabVisibility_();
+  applyMaterialsSubTabVisibility_();
+}
+
+// =========================================================================
+// 🏷️ 資材分類の自作管理（TSK-046）＆ 🧤 消耗資材管理（TSK-047）
+// =========================================================================
+function getMaterialCategories_() {
+  if (Array.isArray(materialCategories) && materialCategories.length > 0) return materialCategories;
+  return typeof DEFAULT_MATERIAL_CATEGORIES !== 'undefined' ? DEFAULT_MATERIAL_CATEGORIES : ['消耗資材（手袋・小物）'];
+}
+
+function renderCustomMaterialCategoriesUi_() {
+  const cats = getMaterialCategories_();
+  const chipWrap = document.getElementById('materialCatChipList');
+  if (chipWrap) {
+    chipWrap.innerHTML = cats.map(c => {
+      const isDefault = (typeof DEFAULT_MATERIAL_CATEGORIES !== 'undefined') && DEFAULT_MATERIAL_CATEGORIES.includes(c);
+      const delBtn = !isDefault
+        ? `<button type="button" data-action="deleteCustomMaterialCategory" data-arg="${escapeHtml(c)}" class="ml-1 px-1 rounded bg-red-500/15 hover:bg-red-500/30 text-red-600 font-bold" title="この分類を削除">✕</button>`
+        : '';
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[11px] font-semibold">${escapeHtml(c)}${delBtn}</span>`;
+    }).join('');
+  }
+
+  const customOnly = cats.filter(c => !(typeof DEFAULT_MATERIAL_CATEGORIES !== 'undefined' && DEFAULT_MATERIAL_CATEGORIES.includes(c)));
+  const fertSel = document.getElementById('quickFertCategory');
+  if (fertSel) {
+    const prev = fertSel.value || '初期';
+    const baseOpts = [
+      { v: '初期', l: '🌱 初期（基肥）' },
+      { v: '追肥', l: '🌾 追肥' },
+      { v: '土壌改良剤', l: '🪨 土壌改良剤' },
+      ...customOnly.map(c => ({ v: c, l: `🏷️ ${c}` }))
+    ];
+    fertSel.innerHTML = baseOpts.map(o => `<option value="${escapeHtml(o.v)}">${escapeHtml(o.l)}</option>`).join('');
+    fertSel.value = baseOpts.some(o => o.v === prev) ? prev : '初期';
+  }
+  const pestSel = document.getElementById('quickPestPurpose');
+  if (pestSel) {
+    const prev = pestSel.value || '殺虫剤・カメムシ';
+    const baseOpts = [
+      { v: '殺虫剤・カメムシ', l: '🪲 殺虫剤／カメムシ' },
+      { v: '殺菌剤', l: '🦠 殺菌剤' },
+      { v: '除草剤', l: '🌿 除草剤（別枠）' },
+      ...customOnly.map(c => ({ v: c, l: `🏷️ ${c}` }))
+    ];
+    pestSel.innerHTML = baseOpts.map(o => `<option value="${escapeHtml(o.v)}">${escapeHtml(o.l)}</option>`).join('');
+    pestSel.value = baseOpts.some(o => o.v === prev) ? prev : '殺虫剤・カメムシ';
+  }
+}
+
+function addCustomMaterialCategory() {
+  const input = document.getElementById('newMaterialCatInput');
+  const raw = (input?.value || '').trim();
+  if (!raw) {
+    showToast('⚠️ 入力確認', '追加する資材分類名を入力してください（例: 葉面散布剤、結束資材、作業着）。');
+    return;
+  }
+  const cats = getMaterialCategories_();
+  if (cats.includes(raw)) {
+    showToast('⚠️ 重複エラー', `資材分類「${raw}」はすでに登録されています。`);
+    return;
+  }
+  materialCategories = [...cats, raw];
+  if (input) input.value = '';
+  commitStateChange_();
+  showToast(`✅ 資材分類「${raw}」を追加しました`, '肥料・農薬・消耗資材の分類プルダウンからすぐに選択できます。');
+}
+
+function deleteCustomMaterialCategory(catName) {
+  if (!catName) return;
+  materialCategories = getMaterialCategories_().filter(c => c !== catName);
+  commitStateChange_();
+  showToast(`🗑️ 資材分類「${catName}」を削除しました`, '登録済み資材のデータはそのまま保持されます。');
+}
+
+function setPestPurposeFilter(purpose) {
+  UiState.pestPurposeFilter = purpose || 'all';
+  renderResourcesTab();
+}
+
+function addConsumableMaster() {
+  const nameEl = document.getElementById('consumableNameInput');
+  const name = (nameEl?.value || '').trim();
+  const category = document.getElementById('consumableCatSelect')?.value || '消耗資材（手袋・小物）';
+  const unit = (document.getElementById('consumableUnitInput')?.value || '').trim() || '双';
+  const stock = Math.max(0, Math.round((Number(document.getElementById('consumableStockInput')?.value || 0)) * 10) / 10);
+  const unitPriceYen = Math.max(0, Math.round(Number(document.getElementById('consumablePriceInput')?.value || 0)));
+  const purchaseDateRaw = (document.getElementById('consumableDateInput')?.value || '').trim();
+  const purchaseDate = purchaseDateRaw ? dateKey_(purchaseDateRaw.replace(/-/g, '/')) : dateKey_(getTodayIsoDate());
+  const memo = (document.getElementById('consumableMemoInput')?.value || '').trim();
+
+  if (!name) {
+    showToast('⚠️ 入力確認', '消耗資材名を入力してください（例: 作業用手袋、防除用マスク、PPロープ）。');
+    return;
+  }
+  if (!Array.isArray(consumables)) consumables = [];
+  consumables.unshift({
+    id: generateUniqueId_('CS'),
+    name,
+    category,
+    unit,
+    stock,
+    unitPriceYen,
+    purchaseDate,
+    memo
+  });
+  if (nameEl) nameEl.value = '';
+  if (document.getElementById('consumableMemoInput')) document.getElementById('consumableMemoInput').value = '';
+  commitStateChange_();
+  showToast(`🧤 消耗資材「${name} (${stock}${unit})」を登録しました`, 'タブ1の日誌入力からも使用数を記録・在庫引落できます。');
+}
+
+function adjustConsumableStock(itemId, delta) {
+  if (!Array.isArray(consumables)) return;
+  const item = consumables.find(c => c.id === itemId);
+  if (!item) return;
+  item.stock = Math.max(0, Math.round((Number(item.stock || 0) + Number(delta || 0)) * 10) / 10);
+  commitStateChange_();
+  showToast(`🧤 ${item.name} の在庫を更新しました`, `現在庫: ${item.stock}${item.unit || '個'}`);
+}
+
+function deleteConsumableMaster(itemId) {
+  if (!Array.isArray(consumables)) return;
+  const item = consumables.find(c => c.id === itemId);
+  if (!item) return;
+  consumables = consumables.filter(c => c.id !== itemId);
+  commitStateChange_();
+  showToast(`🗑️ 消耗資材「${item.name}」を削除しました`, '');
+}
+
+function renderConsumablesPanel_() {
+  const host = document.getElementById('consumablesManagementPanel');
+  if (!host) return;
+  const list = Array.isArray(consumables) ? consumables : [];
+  const cats = getMaterialCategories_();
+  const todayIso = getTodayIsoDate();
+  const totalAssetYen = list.reduce((s, c) => s + Math.round((Number(c.stock) || 0) * (Number(c.unitPriceYen) || 0)), 0);
+
+  const cardsHtml = list.length > 0
+    ? list.map(c => safeHtml`
+        <div class="p-3 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between flex-wrap gap-2 text-xs">
+          <div>
+            <div class="flex items-center flex-wrap gap-1.5">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">${c.category || '消耗資材'}</span>
+              <span class="font-extrabold text-sm text-[var(--foreground)]">🧤 ${c.name}</span>
+            </div>
+            <div class="text-[11px] text-[var(--muted-foreground)] mt-0.5">
+              単価 ¥${Number(c.unitPriceYen || 0).toLocaleString()}/${c.unit || '個'}${c.purchaseDate ? ` ／ 購入日:${c.purchaseDate}` : ''}${c.memo ? ` ／ ${c.memo}` : ''}
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="font-extrabold text-sm text-emerald-600 mr-1">残 ${c.stock} ${c.unit || '個'}</span>
+            <button type="button" data-action="adjustConsumableStock" data-arg="${c.id}" data-arg2="-1" class="px-2 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-bold">-1</button>
+            <button type="button" data-action="adjustConsumableStock" data-arg="${c.id}" data-arg2="1" class="px-2 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-bold">+1</button>
+            <button type="button" data-action="adjustConsumableStock" data-arg="${c.id}" data-arg2="5" class="px-2 py-1 rounded-lg bg-emerald-600 text-white font-bold">+5</button>
+            <button type="button" data-action="deleteConsumableMaster" data-arg="${c.id}" class="px-2 py-1 rounded-lg border border-red-500/30 bg-red-500/10 text-red-600 font-bold">🗑️</button>
+          </div>
+        </div>
+      `).join('')
+    : '<div class="text-xs text-[var(--muted-foreground)] text-center py-2">まだ消耗資材（手袋・マスク・結束紐など）は登録されていません。下のフォームから追加できます。</div>';
+
+  host.innerHTML = safeHtml`
+    <div class="flex items-center justify-between flex-wrap gap-2 mb-2.5">
+      <div>
+        <h3 class="text-base font-bold text-[var(--foreground)]">🧤 消耗資材管理（手袋・マスク・結束資材・小物等）</h3>
+        <p class="text-[11px] text-[var(--muted-foreground)]">農薬・肥料以外の細かな資材を登録・在庫管理し、タブ1の日誌登録時に使用数を引き落とせます。</p>
+      </div>
+      <span class="px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-bold">登録 ${list.length}品目 ／ 在庫評価 ¥${totalAssetYen.toLocaleString()}</span>
+    </div>
+
+    <div class="p-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-xs space-y-2.5 mb-3">
+      <div class="font-bold text-[var(--foreground)]">➕ 消耗資材（手袋・小物等）を新規登録</div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <div class="col-span-2 sm:col-span-1">
+          <label class="block font-bold mb-1">資材名 *</label>
+          <input type="text" id="consumableNameInput" placeholder="例: 作業用手袋 / 防除マスク" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] font-bold">
+        </div>
+        <div>
+          <label class="block font-bold mb-1">分類</label>
+          <select id="consumableCatSelect" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] font-semibold">
+            ${rawHtml(cats.map(c => `<option value="${escapeHtml(c)}"${c.includes('消耗') ? ' selected' : ''}>${escapeHtml(c)}</option>`).join(''))}
+          </select>
+        </div>
+        <div>
+          <label class="block font-bold mb-1">単位</label>
+          <input type="text" id="consumableUnitInput" value="双" placeholder="双 / 個 / 箱 / 巻" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        </div>
+        <div>
+          <label class="block font-bold mb-1">数量・在庫</label>
+          <input type="number" step="1" min="0" id="consumableStockInput" value="10" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] font-bold">
+        </div>
+        <div>
+          <label class="block font-bold mb-1">単価 (円)</label>
+          <input type="number" step="10" min="0" id="consumablePriceInput" value="300" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        </div>
+        <div>
+          <label class="block font-bold mb-1">購入日</label>
+          <input type="date" id="consumableDateInput" value="${todayIso}" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        </div>
+        <div class="col-span-2 sm:col-span-3">
+          <input type="text" id="consumableMemoInput" placeholder="備考（メーカー・サイズ・購入店など・任意）" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+        </div>
+      </div>
+      <button type="button" data-action="addConsumableMaster" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition">
+        ＋ 消耗資材を登録する
+      </button>
+    </div>
+
+    <div class="space-y-2 max-h-64 overflow-y-auto pr-1">${rawHtml(cardsHtml)}</div>
+  `;
 }
 
 // =========================================================================
@@ -904,23 +1142,18 @@ function renderNurserySuppliesPanel_() {
 
 function applyResourceSubTabVisibility_() {
   const cur = UiState.resourceSubTab || 'all';
-  const showLeft = ['all', 'machines', 'fuel', 'repair'].includes(cur);
-  const showRight = ['all', 'materials', 'seedling'].includes(cur);
   const toggle = (id, visible) => {
     const el = document.getElementById(id);
     if (!el) return;
     if (visible) el.classList.remove('hidden');
     else el.classList.add('hidden');
   };
-  toggle('resColLeft', showLeft);
-  toggle('resColRight', showRight);
+  toggle('resColLeft', true);
   toggle('resMachineSection', cur === 'all' || cur === 'machines');
   toggle('fuelManagementPanel', cur === 'all' || cur === 'fuel');
   toggle('repairHistoryPanel', cur === 'all' || cur === 'repair');
-  toggle('resMaterialsSection', cur === 'all' || cur === 'materials');
-  toggle('seedlingManagementPanel', cur === 'all' || cur === 'seedling');
 
-  ['all', 'machines', 'fuel', 'repair', 'materials', 'seedling'].forEach(k => {
+  ['all', 'machines', 'fuel', 'repair'].forEach(k => {
     const btn = document.getElementById('resSubBtn-' + k);
     if (!btn) return;
     btn.className = k === cur
@@ -930,8 +1163,36 @@ function applyResourceSubTabVisibility_() {
 }
 
 function switchResourceSubTab(subTab) {
-  UiState.resourceSubTab = ['all', 'machines', 'fuel', 'repair', 'materials', 'seedling'].includes(subTab) ? subTab : 'all';
+  UiState.resourceSubTab = ['all', 'machines', 'fuel', 'repair'].includes(subTab) ? subTab : 'all';
   applyResourceSubTabVisibility_();
+}
+
+function applyMaterialsSubTabVisibility_() {
+  const cur = UiState.materialsSubTab || 'all';
+  const toggle = (id, visible) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (visible) el.classList.remove('hidden');
+    else el.classList.add('hidden');
+  };
+  toggle('resColRight', true);
+  toggle('resMaterialsSection', cur === 'all' || cur === 'materials');
+  toggle('nurserySuppliesPanel', cur === 'all' || cur === 'nursery');
+  toggle('consumablesManagementPanel', cur === 'all' || cur === 'consumables');
+  toggle('seedlingManagementPanel', cur === 'all' || cur === 'seedling');
+
+  ['all', 'materials', 'nursery', 'consumables', 'seedling'].forEach(k => {
+    const btn = document.getElementById('matSubBtn-' + k);
+    if (!btn) return;
+    btn.className = k === cur
+      ? 'px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white'
+      : 'px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80';
+  });
+}
+
+function switchMaterialsSubTab(subTab) {
+  UiState.materialsSubTab = ['all', 'materials', 'nursery', 'consumables', 'seedling'].includes(subTab) ? subTab : 'all';
+  applyMaterialsSubTabVisibility_();
 }
 
 
@@ -1261,8 +1522,9 @@ function addNewFertilizerMaster(source) {
   }
 
   // 圃場ID(F01...)とのプレフィックス衝突を避けるため新規肥料は FT01... で採番
+  const fertCategory = document.getElementById(isQuick ? 'quickFertCategory' : 'newFertCategory')?.value || '初期';
   const newId = generateNextId('FT', Object.keys(fertilizers));
-  fertilizers[newId] = { id: newId, name, unitKg, n, p, k, stock, minStock: 10, priceYen };
+  fertilizers[newId] = { id: newId, name, fertCategory, unitKg, n, p, k, stock, minStock: 10, priceYen };
   if (nameEl) nameEl.value = '';
   if (isQuick) toggleQuickAddPanel('quickFertForm', false);
   commitStateChange_();
@@ -1310,9 +1572,11 @@ function addNewPesticideMaster(source) {
   }
 
   const newId = generateNextId('P', Object.keys(pesticides));
+  const pestPurpose = document.getElementById(isQuick ? 'quickPestPurpose' : 'newPestPurpose')?.value || '殺虫剤・カメムシ';
   const newPest = {
     id: newId,
     name,
+    pestPurpose,
     regNo,
     activeIngredient,
     formulation,
@@ -1609,5 +1873,12 @@ registerActionHandlers({
   deleteNurserySupplyPurchase: (el) => deleteNurserySupplyPurchase(el.dataset.arg, el.dataset.arg2),
   openMachineEditModal: (el) => openMachineEditModal(el.dataset.arg),
   closeMachineEditModal: () => closeMachineEditModal(),
-  saveEditedMachineMaster: () => saveEditedMachineMaster()
+  saveEditedMachineMaster: () => saveEditedMachineMaster(),
+  switchMaterialsSubTab: (el) => switchMaterialsSubTab(el.dataset.arg),
+  addCustomMaterialCategory: () => addCustomMaterialCategory(),
+  deleteCustomMaterialCategory: (el) => deleteCustomMaterialCategory(el.dataset.arg),
+  setPestPurposeFilter: (el) => setPestPurposeFilter(el.dataset.arg),
+  addConsumableMaster: () => addConsumableMaster(),
+  adjustConsumableStock: (el) => adjustConsumableStock(el.dataset.arg, Number(el.dataset.arg2)),
+  deleteConsumableMaster: (el) => deleteConsumableMaster(el.dataset.arg)
 });

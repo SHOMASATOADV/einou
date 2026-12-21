@@ -11,7 +11,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
 }
 
-const ALL_MAIN_TABS_ = ['input', 'gis', 'resource', 'report', 'settings'];
+const ALL_MAIN_TABS_ = ['input', 'gis', 'resource', 'materials', 'report', 'settings'];
 
 function renderTabView_(tabName) {
   if (tabName === 'input') {
@@ -24,7 +24,7 @@ function renderTabView_(tabName) {
   } else if (tabName === 'gis') {
     renderGisHeatmap();
     inspectField(currentInspectedFieldId);
-  } else if (tabName === 'resource') {
+  } else if (tabName === 'resource' || tabName === 'materials') {
     renderResourcesTab();
     if (typeof renderFamicSyncStatus === 'function') renderFamicSyncStatus();
   } else if (tabName === 'report') {
@@ -155,7 +155,12 @@ function parseOptionalBool_(v) {
 
 registerActionHandlers({
   switchMainTab: (el) => switchMainTab(el.dataset.arg),
-  switchMainTabAndPanel: (el) => { switchMainTab(el.dataset.arg); toggleQuickAddPanel(el.dataset.arg2, true); },
+  switchMainTabAndPanel: (el) => {
+    const pId = el.dataset.arg2;
+    const tab = (el.dataset.arg === 'resource' && (pId === 'quickFertForm' || pId === 'quickPestForm')) ? 'materials' : el.dataset.arg;
+    switchMainTab(tab);
+    toggleQuickAddPanel(pId, true);
+  },
   toggleUserManualModal: (el) => toggleUserManualModal(parseOptionalBool_(el.dataset.arg)),
   toggleOfflineMode: () => toggleOfflineMode(),
   syncWithGasBackend: () => syncWithGasBackend(),
@@ -318,16 +323,15 @@ function switchMainTab(tabName) {
   ALL_MAIN_TABS_.forEach(t => {
     const sec = document.getElementById('tab-' + t);
     const btn = document.getElementById('tabBtn-' + t);
+    if (!sec || !btn) return;
     if (t === tabName) {
       sec.classList.remove('hidden');
       if (t === 'gis' || t === 'resource' || t === 'settings') sec.classList.add('grid');
-      btn.className = (t === 'settings' ? 'col-span-2 sm:col-span-1 ' : '') +
-        'flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl font-bold text-xs md:text-sm border transition bg-emerald-600 text-white border-emerald-600 shadow-sm';
+      btn.className = 'flex items-center justify-center gap-1.5 py-3 px-2.5 rounded-xl font-bold text-xs md:text-sm border transition bg-emerald-600 text-white border-emerald-600 shadow-sm';
     } else {
       sec.classList.add('hidden');
       sec.classList.remove('grid');
-      btn.className = (t === 'settings' ? 'col-span-2 sm:col-span-1 ' : '') +
-        'flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl font-bold text-xs md:text-sm border transition bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]';
+      btn.className = 'flex items-center justify-center gap-1.5 py-3 px-2.5 rounded-xl font-bold text-xs md:text-sm border transition bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]';
     }
   });
   if (UiState.dirtyTabs && UiState.dirtyTabs.has(tabName)) {

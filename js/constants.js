@@ -12,6 +12,7 @@ const DEFAULT_WORK_CATEGORIES = [
   { id: '農薬散布', label: '農薬散布', icon: '🛡️', locked: true },
   { id: '除草', label: '除草', icon: '🌿', locked: true },
   { id: '収穫', label: '収穫・刈取', icon: '🌾', locked: true },
+  { id: '乾燥調整', label: '乾燥調整', icon: '🌬️', locked: true },
   { id: 'その他', label: 'その他', icon: '📌', locked: true }
 ];
 
@@ -47,6 +48,16 @@ const DEFAULT_MACHINE_CATEGORIES = [
   'その他'
 ];
 
+const DEFAULT_MATERIAL_CATEGORIES = [
+  '肥料（初期）',
+  '肥料（追肥）',
+  '肥料（土壌改良剤）',
+  '農薬（殺虫剤・カメムシ）',
+  '農薬（殺菌剤）',
+  '除草剤（別枠）',
+  '消耗資材（手袋・小物）'
+];
+
 const DEFAULT_WORKERS = [];
 
 // 初期デフォルトデータ定義（空の初期状態）
@@ -60,6 +71,7 @@ const DEFAULT_STATE = {
   machines: {},
   workCategories: DEFAULT_WORK_CATEGORIES.map(c => ({ ...c })),
   machineCategories: [...DEFAULT_MACHINE_CATEGORIES],
+  materialCategories: [...DEFAULT_MATERIAL_CATEGORIES],
   workers: [...DEFAULT_WORKERS],
   costSettings: {
     hourlyWageYen: 1500,
@@ -76,6 +88,7 @@ const DEFAULT_STATE = {
     seedPaddy: { name: '種籾', stockKg: 0, purchasedKg: 0, totalCostYen: 0, purchaseLogs: [] },
     bedSoil: { name: '培土', stockKg: 0, purchasedKg: 0, totalCostYen: 0, purchaseLogs: [] }
   },
+  consumables: [],
   deletedLogIds: [],
   farmProfile: {
     farmName: '',

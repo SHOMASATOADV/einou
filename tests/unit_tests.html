@@ -1309,6 +1309,83 @@
         assert(doc.getElementById('clearExportDirBtn').classList.contains('hidden'), 'clear button hidden after reset');
       });
 
+      test('TSK-044: drying & processing category, drying date & 0-field submission', () => {
+        const doc = w.document;
+        assert(w.workCategories.some(c => c.id === '乾燥調整'), '乾燥調整 exists in workCategories');
+        w.selectedFieldIds = [];
+        w.selectWorkCat('乾燥調整');
+        assert(!doc.getElementById('dryingPanel').classList.contains('hidden'), 'dryingPanel visible');
+        doc.getElementById('dryingDateInput').value = '2026-09-25';
+        doc.getElementById('dryingVarietyInput').value = 'コシヒカリ (BL)';
+        doc.getElementById('dryingMoistureInput').value = '14.5';
+        doc.getElementById('dryingBagsInput').value = '120';
+        const prev = w.computeDryingPreview_();
+        assertEqual(prev.totalKg, 3600, '120 bags = 3600kg');
+
+        const beforeLen = w.workLogs.length;
+        w.submitUnifiedWorkLog();
+        assertEqual(w.workLogs.length, beforeLen + 1, 'drying log submitted with 0 fields');
+        const saved = w.workLogs[0];
+        assertEqual(saved.type, 'drying', 'saved type is drying');
+        assertEqual(saved.dryingDate, '2026/09/25', 'saved dryingDate is 2026/09/25');
+        assertEqual(saved.dryingBags, 120, 'saved dryingBags is 120');
+        assert(saved.materialSummary.includes('乾燥調整日: 2026/09/25'), 'summary includes dryingDate');
+      });
+
+      test('TSK-046 & TSK-047: separate materials tab, custom categories, granule rate & consumables sync', () => {
+        const doc = w.document;
+        // 1. 農機具タブと資材タブの完全分離
+        w.switchMainTab('materials');
+        assert(!doc.getElementById('tab-materials').classList.contains('hidden'), 'tab-materials visible');
+        assert(doc.getElementById('tab-resource').classList.contains('hidden'), 'tab-resource hidden when materials tab active');
+
+        // 2. 自作資材分類の追加・削除
+        doc.getElementById('newMaterialCatInput').value = '葉面散布剤';
+        w.addCustomMaterialCategory();
+        assert(w.materialCategories.includes('葉面散布剤'), 'custom material category added');
+        w.deleteCustomMaterialCategory('葉面散布剤');
+        assert(!w.materialCategories.includes('葉面散布剤'), 'custom material category deleted');
+
+        // 3. 粒剤散布基準(kg/10a)選択テスト
+        w.pesticides.P_GR = {
+          id: 'P_GR', name: 'テスト粒剤', pestPurpose: '除草剤', regNo: '第99999号',
+          activeIngredient: 'テスト成分', formulation: 'granule', unitSizeKg: 3, stockKg: 30,
+          stock: 10, maxUse: 2, phiDays: 14, priceYen: 2000, riceCategory: 'general'
+        };
+        w.switchMainTab('input');
+        w.renderSelectOptions();
+        doc.getElementById('pesticideSelect').value = 'P_GR';
+        doc.getElementById('granuleRateSelect').value = '3.0';
+        w.selectWorkCat('除草');
+        assertEqual(w.getSelectedGranuleRateKgPer10a_(1.0), 3.0, 'granule rate 3.0 kg/10a selected');
+        assert(!doc.getElementById('granuleRatePanel').classList.contains('hidden'), 'granuleRatePanel visible for granule pesticide');
+        delete w.pesticides.P_GR;
+
+        // 4. 消耗資材（手袋等）の登録・日誌使用時在庫引落・取消ロールバック
+        w.renderResourcesTab();
+        doc.getElementById('consumableNameInput').value = '作業用手袋';
+        doc.getElementById('consumableUnitInput').value = '双';
+        doc.getElementById('consumableStockInput').value = '10';
+        doc.getElementById('consumablePriceInput').value = '250';
+        w.addConsumableMaster();
+        const glove = w.consumables.find(c => c.name === '作業用手袋');
+        assert(Boolean(glove), 'consumable 手袋 registered');
+        assertEqual(glove.stock, 10, 'initial stock is 10');
+
+        w.renderSelectOptions();
+        w.selectedFieldIds = [];
+        w.selectWorkCat('その他');
+        doc.getElementById('workConsumableSelect').value = glove.id;
+        doc.getElementById('workConsumableQtyInput').value = '2';
+        w.submitUnifiedWorkLog();
+        const cLog = w.workLogs[0];
+        assertEqual(glove.stock, 8, 'glove stock deducted to 8 after work log');
+        assert(cLog.materialSummary.includes('作業用手袋 2双'), 'log summary includes consumable usage');
+        w.removeWorkLog_(cLog.id);
+        assertEqual(glove.stock, 10, 'glove stock rolled back to 10 on log removal');
+        w.deleteConsumableMaster(glove.id);
+      });
+
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
       document.getElementById('summary').className = failed === 0 ? 'pass' : 'fail';
       document.getElementById('results').textContent = results.join('\n');

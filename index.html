@@ -72,22 +72,25 @@
     <div class="text-xs text-[var(--muted-foreground)] px-3.5 py-2.5">🌦️ 気象データ取得中...</div>
   </div>
 
-  <!-- メインナビゲーションタブ（5タブ） -->
-  <nav class="no-print grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mb-5">
-    <button data-action="switchMainTab" data-arg="input" id="tabBtn-input" class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl font-bold text-xs md:text-sm border transition bg-emerald-600 text-white border-emerald-600 shadow-sm">
+  <!-- メインナビゲーションタブ（6タブ：農機具と資材を完全分離 TSK-046） -->
+  <nav class="no-print grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mb-5">
+    <button data-action="switchMainTab" data-arg="input" id="tabBtn-input" class="flex items-center justify-center gap-1.5 py-3 px-2.5 rounded-xl font-bold text-xs md:text-sm border transition bg-emerald-600 text-white border-emerald-600 shadow-sm">
       <span>📱 1. 現場一括入力</span>
     </button>
-    <button data-action="switchMainTab" data-arg="gis" id="tabBtn-gis" class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl font-bold text-xs md:text-sm border transition bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]">
+    <button data-action="switchMainTab" data-arg="gis" id="tabBtn-gis" class="flex items-center justify-center gap-1.5 py-3 px-2.5 rounded-xl font-bold text-xs md:text-sm border transition bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]">
       <span>🗺️ 2. GIS進捗・カルテ</span>
     </button>
-    <button data-action="switchMainTab" data-arg="resource" id="tabBtn-resource" class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl font-bold text-xs md:text-sm border transition bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]">
-      <span>🚜 3. 機械・資材在庫</span>
+    <button data-action="switchMainTab" data-arg="resource" id="tabBtn-resource" class="flex items-center justify-center gap-1.5 py-3 px-2.5 rounded-xl font-bold text-xs md:text-sm border transition bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]">
+      <span>🚜 3. 農機具・燃料</span>
     </button>
-    <button data-action="switchMainTab" data-arg="report" id="tabBtn-report" class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl font-bold text-xs md:text-sm border transition bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]">
-      <span>🖨️ 4. JA・行政 A4帳票</span>
+    <button data-action="switchMainTab" data-arg="materials" id="tabBtn-materials" class="flex items-center justify-center gap-1.5 py-3 px-2.5 rounded-xl font-bold text-xs md:text-sm border transition bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]">
+      <span>📦 4. 資材・消耗品</span>
     </button>
-    <button data-action="switchMainTab" data-arg="settings" id="tabBtn-settings" class="col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl font-bold text-xs md:text-sm border transition bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]">
-      <span>🔄 5. 他社データ移行・設定</span>
+    <button data-action="switchMainTab" data-arg="report" id="tabBtn-report" class="flex items-center justify-center gap-1.5 py-3 px-2.5 rounded-xl font-bold text-xs md:text-sm border transition bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]">
+      <span>🖨️ 5. A4帳票・分析</span>
+    </button>
+    <button data-action="switchMainTab" data-arg="settings" id="tabBtn-settings" class="flex items-center justify-center gap-1.5 py-3 px-2.5 rounded-xl font-bold text-xs md:text-sm border transition bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]">
+      <span>🔄 6. データ移行・設定</span>
     </button>
   </nav>
 
@@ -515,7 +518,32 @@
                 <option value="1000_100">1000倍（ブーム 100L/10a）</option>
                 <option value="8_0.8">8倍（ドローン 0.8L/10a）</option>
                 <option value="500_100">500倍（動力噴霧 100L/10a）</option>
+                <option value="2000_100">2000倍（希釈散布 100L/10a）</option>
               </select>
+            </div>
+          </div>
+
+          <!-- TSK-047: 粒剤使用時の希釈倍率・散布基準選択（粒剤選択時に自動表示） -->
+          <div id="granuleRatePanel" class="hidden mb-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/40 space-y-2">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <span class="text-xs font-bold text-amber-800 dark:text-amber-300">🌾 粒剤 散布基準・希釈倍率相当の選択</span>
+              <span id="calcGranuleNeededLabel" class="text-xs font-extrabold text-amber-700 dark:text-amber-300">必要粒剤量: 0.0 kg</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div class="sm:col-span-2">
+                <select id="granuleRateSelect" data-change="recalculatePreview" class="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+                  <option value="1.0">標準 1.0kg/10a（1kg粒剤・標準倍率）</option>
+                  <option value="3.0">3.0kg/10a（3kg粒剤・1袋/10a）</option>
+                  <option value="4.0">4.0kg/10a（厚まき・多め散布）</option>
+                  <option value="0.5">0.5kg/10a（豆つぶ・2倍希釈相当）</option>
+                  <option value="0.25">0.25kg/10a（少量・4倍希釈相当）</option>
+                  <option value="custom">任意入力（右欄にkg/10aを指定）</option>
+                </select>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <input type="number" step="0.1" min="0.1" id="granuleCustomRateInput" value="1.0" data-input="recalculatePreview" data-change="recalculatePreview" class="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]" title="粒剤10aあたり散布量(kg)">
+                <span class="text-xs font-bold text-[var(--muted-foreground)] shrink-0">kg/10a</span>
+              </div>
             </div>
           </div>
 
@@ -761,31 +789,71 @@
           </div>
         </div>
 
+        <!-- 乾燥調整パネル（TSK-044：乾燥調整日・水分・仕上がり袋数） -->
+        <div id="dryingPanel" class="hidden space-y-3 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="text-xs font-bold text-amber-800 dark:text-amber-300">🌬️ 乾燥調整記録（乾燥調整日・仕上がり水分・玄米袋数）</div>
+            <span class="text-xs font-extrabold text-amber-700 dark:text-amber-300">仕上がり玄米: <span id="calcDryingTotalKg">0</span> kg</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">📅 乾燥調整日 *</label>
+              <input type="date" id="dryingDateInput" data-change="recalculatePreview" class="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">🌾 品種名</label>
+              <input type="text" id="dryingVarietyInput" placeholder="例: コシヒカリ (BL)" data-input="recalculatePreview" class="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">💧 仕上げ水分 (%)</label>
+              <input type="number" step="0.1" min="10" max="25" id="dryingMoistureInput" value="14.8" data-input="recalculatePreview" data-change="recalculatePreview" class="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-sm font-bold text-[var(--foreground)]">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">🛍️ 仕上がり袋数 (30kg袋)</label>
+              <input type="number" step="1" min="0" id="dryingBagsInput" value="0" data-input="recalculatePreview" data-change="recalculatePreview" class="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-sm font-bold text-[var(--foreground)]">
+            </div>
+          </div>
+        </div>
+
         <!-- 資材なし表示 -->
         <div id="noMaterialPanel" class="hidden p-3 rounded-xl bg-[var(--secondary)] text-xs text-[var(--muted-foreground)]">
           💡 この作業種別では農薬・肥料の消費はありません（作業時間・圃場ステータス・機械稼働時間のみ自動記録されます）。
         </div>
       </div>
 
-      <!-- STEP 4: 営農日誌メモ・生育観察・引き継ぎ事項 -->
-      <div class="mb-5 bg-[var(--background)] border border-[var(--border)] rounded-2xl p-4">
-        <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
-          <div class="flex items-center gap-2">
-            <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">4</span>
-            <h3 class="text-sm font-bold text-[var(--foreground)]">📔 営農日誌メモ・生育観察・引き継ぎ記録（任意）</h3>
-          </div>
-          <div class="flex flex-wrap items-center gap-1">
-            <button type="button" data-action="openLargeDiaryModal" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 transition shadow-sm">📝 別枠で大きく書く</button>
-            <button type="button" id="memoVoiceBtn" data-action="toggleMemoDictation" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold hover:bg-rose-700 transition shadow-sm">🎤 音声でメモ</button>
-            <button type="button" data-action="appendDiaryQuickTag" data-arg="生育良好・葉色適期" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋生育良好</button>
-            <button type="button" data-action="appendDiaryQuickTag" data-arg="水口・止水確認済" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋水管理確認</button>
-            <button type="button" data-action="appendDiaryQuickTag" data-arg="畦畔・水尻異常なし" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋畦畔異常なし</button>
-            <button type="button" data-action="appendDiaryQuickTag" data-arg="雑草・ヒエ部分発生あり" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋雑草注意</button>
-            <button type="button" data-action="appendDiaryQuickTag" data-arg="【引き継ぎ】" class="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-700 text-[11px] font-bold hover:opacity-80">＋引き継ぎ</button>
+      <!-- STEP 4: 営農日誌メモ・生育観察・引き継ぎ事項 ＆ 消耗資材使用記録（TSK-047） -->
+      <div class="mb-5 bg-[var(--background)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+        <!-- 消耗資材（手袋・小物等）使用記録（任意） -->
+        <div class="p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-bold text-[var(--muted-foreground)] shrink-0">🧤 使用した消耗資材（手袋等・任意）:</span>
+          <select id="workConsumableSelect" data-change="recalculatePreview" class="flex-1 min-w-[160px] h-9 px-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+            <option value="NONE">なし（消耗資材の消費なし）</option>
+          </select>
+          <div class="flex items-center gap-1 shrink-0">
+            <input type="number" step="1" min="0" id="workConsumableQtyInput" value="1" data-input="recalculatePreview" data-change="recalculatePreview" class="w-16 h-9 px-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-center text-xs font-bold text-[var(--foreground)]">
+            <span id="workConsumableUnitLabel" class="text-[11px] font-bold text-[var(--muted-foreground)]">個</span>
           </div>
         </div>
-        <div id="memoVoiceLiveText" class="text-[11px] font-bold text-rose-600 mb-1 empty:hidden"></div>
-        <textarea id="workDiaryMemoInput" rows="2" data-input="recalculatePreview" placeholder="作業の気づき、稲の生育状況・草丈・葉色、水管理、次回作業者への引き継ぎメモなどを自由に記入できます..." class="w-full p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--foreground)]"></textarea>
+
+        <div>
+          <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">4</span>
+              <h3 class="text-sm font-bold text-[var(--foreground)]">📔 営農日誌メモ・生育観察・引き継ぎ記録（任意）</h3>
+            </div>
+            <div class="flex flex-wrap items-center gap-1">
+              <button type="button" data-action="openLargeDiaryModal" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 transition shadow-sm">📝 別枠で大きく書く</button>
+              <button type="button" id="memoVoiceBtn" data-action="toggleMemoDictation" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold hover:bg-rose-700 transition shadow-sm">🎤 音声でメモ</button>
+              <button type="button" data-action="appendDiaryQuickTag" data-arg="生育良好・葉色適期" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋生育良好</button>
+              <button type="button" data-action="appendDiaryQuickTag" data-arg="水口・止水確認済" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋水管理確認</button>
+              <button type="button" data-action="appendDiaryQuickTag" data-arg="畦畔・水尻異常なし" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋畦畔異常なし</button>
+              <button type="button" data-action="appendDiaryQuickTag" data-arg="雑草・ヒエ部分発生あり" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋雑草注意</button>
+              <button type="button" data-action="appendDiaryQuickTag" data-arg="【引き継ぎ】" class="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-700 text-[11px] font-bold hover:opacity-80">＋引き継ぎ</button>
+            </div>
+          </div>
+          <div id="memoVoiceLiveText" class="text-[11px] font-bold text-rose-600 mb-1 empty:hidden"></div>
+          <textarea id="workDiaryMemoInput" rows="2" data-input="recalculatePreview" placeholder="作業の気づき、稲の生育状況・草丈・葉色、水管理、次回作業者への引き継ぎメモなどを自由に記入できます..." class="w-full p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--foreground)]"></textarea>
+        </div>
       </div>
 
       <!-- 修正モード表示バー -->
@@ -1096,17 +1164,15 @@
   </section>
 
   <!-- ========================================================================= -->
-  <!-- TAB 3: 機械アワーメーター・点検アラート ＆ 資材在庫連動                   -->
+  <!-- TAB 3: 農機具アワーメーター・点検修理・燃料管理（TSK-046 農機専用タブ）      -->
   <!-- ========================================================================= -->
-  <section id="tab-resource" class="hidden grid-cols-1 lg:grid-cols-2 gap-6">
-    <!-- サブタブ切替バー（スマホでの縦長スクロール軽減） -->
-    <div class="lg:col-span-2 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-2.5 shadow-sm flex items-center gap-1.5 flex-wrap">
+  <section id="tab-resource" class="hidden grid-cols-1 gap-6">
+    <!-- サブタブ切替バー（農機具専用） -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-2.5 shadow-sm flex items-center gap-1.5 flex-wrap">
       <button type="button" data-action="switchResourceSubTab" data-arg="all" id="resSubBtn-all" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">📋 すべて表示</button>
-      <button type="button" data-action="switchResourceSubTab" data-arg="machines" id="resSubBtn-machines" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">🚜 機械・部品</button>
+      <button type="button" data-action="switchResourceSubTab" data-arg="machines" id="resSubBtn-machines" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">🚜 農機具・部品</button>
       <button type="button" data-action="switchResourceSubTab" data-arg="fuel" id="resSubBtn-fuel" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">⛽ 燃料管理</button>
-      <button type="button" data-action="switchResourceSubTab" data-arg="repair" id="resSubBtn-repair" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">🛠️ 修理・スパン</button>
-      <button type="button" data-action="switchResourceSubTab" data-arg="materials" id="resSubBtn-materials" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">📦 肥料・農薬</button>
-      <button type="button" data-action="switchResourceSubTab" data-arg="seedling" id="resSubBtn-seedling" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">🌱 苗生産委託</button>
+      <button type="button" data-action="switchResourceSubTab" data-arg="repair" id="resSubBtn-repair" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">🛠️ 点検修理・スパン</button>
     </div>
 
     <div id="resColLeft" class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
@@ -1192,22 +1258,52 @@
       <!-- 🛠️ 修理・部品交換履歴 ＆ 修理スパン分析パネル -->
       <div id="repairHistoryPanel" class="mt-5 pt-5 border-t border-[var(--border)]"></div>
     </div>
+  </section>
+
+  <!-- ========================================================================= -->
+  <!-- TAB 4: 資材在庫管理（農薬・除草剤・肥料・種籾培土・消耗資材・苗委託/受託） -->
+  <!-- ========================================================================= -->
+  <section id="tab-materials" class="hidden space-y-5">
+    <!-- サブタブ切替バー（資材専用 TSK-046 / TSK-047） -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-2.5 shadow-sm flex items-center gap-1.5 flex-wrap">
+      <button type="button" data-action="switchMaterialsSubTab" data-arg="all" id="matSubBtn-all" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">📋 すべて表示</button>
+      <button type="button" data-action="switchMaterialsSubTab" data-arg="materials" id="matSubBtn-materials" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">📦 農薬・肥料・除草剤</button>
+      <button type="button" data-action="switchMaterialsSubTab" data-arg="nursery" id="matSubBtn-nursery" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">🌾 種籾・培土</button>
+      <button type="button" data-action="switchMaterialsSubTab" data-arg="consumables" id="matSubBtn-consumables" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">🧤 消耗資材（手袋等）</button>
+      <button type="button" data-action="switchMaterialsSubTab" data-arg="seedling" id="matSubBtn-seedling" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">🌱 苗委託・受託</button>
+    </div>
 
     <div id="resColRight" class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
       <div id="resMaterialsSection">
       <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
         <div>
-          <h2 class="text-lg font-bold text-[var(--foreground)]">📦 肥料・農薬 在庫リアルタイム管理（入庫・新規追加対応）</h2>
-          <p class="text-xs text-[var(--muted-foreground)]">日誌で施用記録をつけると自動引落されます。「＋肥料追加」「＋農薬追加」で新銘柄も登録できます。</p>
+          <h2 class="text-lg font-bold text-[var(--foreground)]">📦 農薬・除草剤・肥料 在庫＆分類管理（TSK-046）</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">農薬（殺虫剤/カメムシ・殺菌剤・除草剤別枠）や肥料（初期・追肥・土壌改良剤）、自作分類を一元管理します。</p>
         </div>
-        <div class="flex items-center gap-1.5">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button type="button" data-action="toggleQuickAddPanel" data-arg="customMaterialCategoryPanel" class="px-2.5 py-1.5 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] text-xs font-bold hover:opacity-80 transition">
+            🏷️ 資材分類を自作
+          </button>
           <button type="button" data-action="toggleQuickAddPanel" data-arg="quickFertForm" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">
             ＋ 肥料を追加
           </button>
           <button type="button" data-action="toggleQuickAddPanel" data-arg="quickPestForm" class="px-2.5 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-bold hover:bg-sky-700 transition">
-            ＋ 農薬を追加
+            ＋ 農薬・除草剤を追加
           </button>
         </div>
+      </div>
+
+      <!-- 資材分類の自作管理パネル（TSK-046） -->
+      <div id="customMaterialCategoryPanel" class="hidden mb-4 p-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-xs space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-[var(--foreground)]">🏷️ 資材分類を自分で作成・管理（肥料・農薬・消耗品共通）</span>
+          <button type="button" data-action="toggleQuickAddPanel" data-arg="customMaterialCategoryPanel" data-arg2="false" class="text-[var(--muted-foreground)] font-bold">✕ 閉じる</button>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <input type="text" id="newMaterialCatInput" placeholder="例: 葉面散布剤、箱施用剤、結束資材、作業着" class="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+          <button type="button" data-action="addCustomMaterialCategory" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shrink-0">＋ 分類を追加</button>
+        </div>
+        <div id="materialCatChipList" class="flex flex-wrap gap-1.5"></div>
       </div>
 
       <!-- クイック肥料追加フォーム（Tab 3内） -->
@@ -1217,9 +1313,17 @@
           <button type="button" data-action="toggleQuickAddPanel" data-arg="quickFertForm" data-arg2="false" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕ 閉じる</button>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-          <div class="col-span-2 sm:col-span-3">
+          <div class="col-span-2">
             <label class="block font-bold mb-1">肥料名称</label>
             <input type="text" id="quickFertName" placeholder="例: ケイカル（土壌改良材） / 有機化成888" class="w-full px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+          </div>
+          <div>
+            <label class="block font-bold mb-1">肥料分類</label>
+            <select id="quickFertCategory" class="w-full px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] font-semibold">
+              <option value="初期">🌱 初期（基肥）</option>
+              <option value="追肥">🌾 追肥</option>
+              <option value="土壌改良剤">🪨 土壌改良剤</option>
+            </select>
           </div>
           <div>
             <label class="block font-bold mb-1">チッソ N(%)</label>
@@ -1297,7 +1401,15 @@
             <label class="block font-bold mb-1">単価(円/本・袋)</label>
             <input type="number" step="100" id="quickPestPrice" value="3200" class="w-full px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)]">
           </div>
-          <div class="col-span-2 sm:col-span-3">
+          <div>
+            <label class="block font-bold mb-1">農薬分類（殺虫/殺菌/除草別枠）</label>
+            <select id="quickPestPurpose" class="w-full px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] font-semibold">
+              <option value="殺虫剤・カメムシ">🪲 殺虫剤／カメムシ</option>
+              <option value="殺菌剤">🦠 殺菌剤</option>
+              <option value="除草剤">🌿 除草剤（別枠）</option>
+            </select>
+          </div>
+          <div class="col-span-2">
             <label class="block font-bold mb-1">適用米カテゴリー（一般米用 / 限定米用）</label>
             <select id="quickPestRiceCategory" class="w-full px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] font-semibold">
               <option value="general">🌾 一般米用（慣行栽培）</option>
@@ -1330,11 +1442,15 @@
 
       <div id="pestCategoryFilterBar" class="mb-3 flex items-center justify-between flex-wrap gap-2"></div>
       <div id="materialStockList" class="space-y-3"></div>
-      <!-- 🌾 種籾・育苗培土 購入(kg)・在庫管理パネル -->
-      <div id="nurserySuppliesPanel" class="mt-5 pt-5 border-t border-[var(--border)]"></div>
       </div>
 
-      <!-- 🌱 苗生産委託管理パネル -->
+      <!-- 🌾 種籾・育苗培土 購入(kg)・在庫管理パネル -->
+      <div id="nurserySuppliesPanel" class="mt-5 pt-5 border-t border-[var(--border)]"></div>
+
+      <!-- 🧤 消耗資材管理パネル（手袋・マスク・資材小物 TSK-047） -->
+      <div id="consumablesManagementPanel" class="mt-5 pt-5 border-t border-[var(--border)]"></div>
+
+      <!-- 🌱 苗生産委託・受託管理パネル -->
       <div id="seedlingManagementPanel" class="mt-5 pt-5 border-t border-[var(--border)]"></div>
     </div>
   </section>

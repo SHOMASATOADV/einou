@@ -331,6 +331,7 @@ async function exportFullBackupJson() {
     machines,
     workCategories,
     machineCategories,
+    materialCategories,
     workers,
     workLogs,
     workOrders,
@@ -338,6 +339,7 @@ async function exportFullBackupJson() {
     repairLogs,
     seedlingOrders,
     nurserySupplies: typeof ensureNurserySupplies_ === 'function' ? ensureNurserySupplies_(nurserySupplies) : nurserySupplies,
+    consumables: Array.isArray(consumables) ? consumables : [],
     costSettings,
     farmProfile,
     gasWebhookUrl

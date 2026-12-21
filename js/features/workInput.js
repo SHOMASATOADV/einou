@@ -70,6 +70,15 @@ function renderSelectOptions() {
   renderNurseryStageButtons_();
   renderNurseryOwnershipButtons_();
   renderWorkerSelectUi_();
+
+  const cSel = document.getElementById('workConsumableSelect');
+  if (cSel) {
+    const curC = cSel.value || 'NONE';
+    const cList = Array.isArray(consumables) ? consumables : [];
+    cSel.innerHTML = `<option value="NONE">なし（消耗資材の消費なし）</option>` +
+      cList.map(c => `<option value="${escapeHtml(c.id)}">🧤 ${escapeHtml(c.name)}（残 ${c.stock}${escapeHtml(c.unit || '個')} / ${escapeHtml(c.category || '消耗品')}）</option>`).join('');
+    cSel.value = cList.some(c => c.id === curC) ? curC : 'NONE';
+  }
 }
 
 function getWorkers_() {
@@ -360,8 +369,8 @@ function addCustomWorkCat() {
 
 function deleteCustomWorkCat(catId) {
   if (!catId) return;
-  if (catId === '日誌のみ' || catId === '育苗' || catId === '施肥' || catId === '農薬散布' || catId === '除草' || catId === '収穫' || catId === 'その他') {
-    showToast('🔒 削除できません', '「日誌のみ」「育苗」「施肥」「農薬散布」「除草」「収穫」「その他」は標準項目のため削除できません。');
+  if (catId === '日誌のみ' || catId === '育苗' || catId === '施肥' || catId === '農薬散布' || catId === '除草' || catId === '収穫' || catId === '乾燥調整' || catId === 'その他') {
+    showToast('🔒 削除できません', '「日誌のみ」「育苗」「施肥」「農薬散布」「除草」「収穫」「乾燥調整」「その他」は標準項目のため削除できません。');
     return;
   }
   const cats = getWorkCategories_();
@@ -659,6 +668,7 @@ function selectWorkCat(cat) {
   const herbSubBar = document.getElementById('herbSubTypeBar');
   const harvPanel = document.getElementById('harvestPanel');
   const nurseryPanel = document.getElementById('nurseryPanel');
+  const dryingPanel = document.getElementById('dryingPanel');
   const nonePanel = document.getElementById('noMaterialPanel');
   const secTitle = document.getElementById('materialSectionTitle');
 
@@ -666,6 +676,7 @@ function selectWorkCat(cat) {
   pestPanel.classList.add('hidden');
   if (harvPanel) harvPanel.classList.add('hidden');
   if (nurseryPanel) nurseryPanel.classList.add('hidden');
+  if (dryingPanel) dryingPanel.classList.add('hidden');
   nonePanel.classList.add('hidden');
 
   if (normalizedCat === '施肥') {
@@ -693,6 +704,14 @@ function selectWorkCat(cat) {
     renderNurseryStageButtons_();
     renderNurseryOwnershipButtons_();
     secTitle.textContent = '🌱 育苗工程（自前・委託・受託 ／ 催芽・積算温度120℃・種まき／圃場未選択でも記録可）';
+  } else if (normalizedCat === '乾燥調整') {
+    if (dryingPanel) dryingPanel.classList.remove('hidden');
+    const dryDateEl = document.getElementById('dryingDateInput');
+    if (dryDateEl && !dryDateEl.value) {
+      dryDateEl.value = document.getElementById('workDateInput')?.value || getTodayIsoDate();
+      dryDateEl.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    secTitle.textContent = '🌬️ 乾燥調整記録（乾燥調整日・仕上がり水分・玄米袋数／圃場未選択でも記録可）';
   } else if (normalizedCat === '日誌のみ') {
     nonePanel.classList.remove('hidden');
     secTitle.textContent = '📝 日誌のみモード（圃場・資材・機械なしでも、天候とメモだけでそのまま記録できます）';
@@ -889,6 +908,30 @@ function computeNurseryPreview_() {
   return { stage, ownership, ownershipLabel, partner, amountYen, soakStart, waterTemp, elapsedDays, accumTemp, targetTemp, pct, remainingTemp, remainingDays, variety, boxes, seedUsedKg, soilUsedKg, supplies };
 }
 
+function computeDryingPreview_() {
+  const workDate = document.getElementById('workDateInput')?.value || getTodayIsoDate();
+  const dryingDate = document.getElementById('dryingDateInput')?.value || workDate;
+  const variety = (document.getElementById('dryingVarietyInput')?.value || '').trim() || getFarmProfile_().defaultCrop || 'コシヒカリ (BL)';
+  const moisture = Number(document.getElementById('dryingMoistureInput')?.value || 14.8);
+  const bags = Math.max(0, Math.round(Number(document.getElementById('dryingBagsInput')?.value || 0)));
+  const totalKg = bags * 30;
+  const kgEl = document.getElementById('calcDryingTotalKg');
+  if (kgEl) kgEl.textContent = totalKg.toLocaleString('ja-JP');
+  return { dryingDate, variety, moisture, bags, totalKg };
+}
+
+function getSelectedGranuleRateKgPer10a_(fallbackRate) {
+  const sel = document.getElementById('granuleRateSelect');
+  const customEl = document.getElementById('granuleCustomRateInput');
+  if (!sel) return Math.max(0.1, Number(fallbackRate) || 1.0);
+  if (sel.value === 'custom') {
+    return Math.max(0.1, Number(customEl?.value) || Number(fallbackRate) || 1.0);
+  }
+  const v = Number(sel.value);
+  if (customEl && Number.isFinite(v) && v > 0) customEl.value = String(v);
+  return Number.isFinite(v) && v > 0 ? v : (Math.max(0.1, Number(fallbackRate) || 1.0));
+}
+
 function renderPesticideAlertBox_(selectedFields, selectedPests, safetyResult, weatherInfo) {
   const { weatherVal, rainfallVal, windDirVal, windSpeedVal } = weatherInfo;
   const weatherWarnings = [];
@@ -921,20 +964,32 @@ function renderPesticideAlertBox_(selectedFields, selectedPests, safetyResult, w
 function computePesticidePreview_(selectedFields, totalArea, weatherInfo) {
   const selectedPestIds = getSelectedPesticideIdsFromUi_();
   const selectedPests = selectedPestIds.map(id => pesticides[id]).filter(Boolean);
+  const hasGranule = selectedPests.some(p => isGranulePesticide_(p));
+  const granuleRateKgPer10a = getSelectedGranuleRateKgPer10a_(selectedPests.find(p => isGranulePesticide_(p))?.rateKgPer10a || 1.0);
+  const granulePanel = document.getElementById('granuleRatePanel');
+  if (granulePanel) granulePanel.classList.toggle('hidden', !hasGranule);
+  const granuleNeededKg = Math.round(((Math.max(0, totalArea) / 10) * granuleRateKgPer10a) * 10) / 10;
+  const gLbl = document.getElementById('calcGranuleNeededLabel');
+  if (gLbl) gLbl.textContent = `必要粒剤量: ${granuleNeededKg.toFixed(1)} kg（${granuleRateKgPer10a}kg/10a）`;
+
   const [dilRate, waterPer10a] = document.getElementById('dilutionSelect').value.split('_').map(Number);
   const totalWaterL = (totalArea / 10) * waterPer10a;
   const totalChemMl = (totalWaterL * 1000) / dilRate;
 
   document.getElementById('pestAreaDisplay').textContent = totalArea;
-  document.getElementById('calcWaterL').textContent = totalWaterL.toLocaleString('ja-JP', { maximumFractionDigits: 1 });
-  document.getElementById('calcChemMl').textContent = selectedPests.length > 1
-    ? `各 ${Math.round(totalChemMl).toLocaleString('ja-JP')} mL (${selectedPests.length}剤混用)`
-    : `${Math.round(totalChemMl).toLocaleString('ja-JP')} mL`;
+  document.getElementById('calcWaterL').textContent = hasGranule && selectedPests.every(p => isGranulePesticide_(p))
+    ? '粒剤（水不要）'
+    : totalWaterL.toLocaleString('ja-JP', { maximumFractionDigits: 1 });
+  document.getElementById('calcChemMl').textContent = hasGranule && selectedPests.every(p => isGranulePesticide_(p))
+    ? `${granuleNeededKg.toFixed(1)} kg (${granuleRateKgPer10a}kg/10a)`
+    : (selectedPests.length > 1
+      ? `各 ${Math.round(totalChemMl).toLocaleString('ja-JP')} mL (${selectedPests.length}剤混用)`
+      : `${Math.round(totalChemMl).toLocaleString('ja-JP')} mL`);
 
   const workDateStr = document.getElementById('workDateInput').value || getTodayIsoDate();
   const safetyResult = evaluatePesticideSafety_(selectedFields, selectedPestIds, workDateStr);
   renderPesticideAlertBox_(selectedFields, selectedPests, safetyResult, weatherInfo);
-  return { selectedPests, totalWaterL, totalChemMl };
+  return { selectedPests, totalWaterL, totalChemMl, hasGranule, granuleRateKgPer10a, granuleNeededKg };
 }
 
 const PESTICIDE_PREVIEW_HANDLER_ = {
@@ -951,7 +1006,8 @@ const PESTICIDE_PREVIEW_HANDLER_ = {
       : `[${currentPestSubType || 'カメムシ'}] `;
     return ctx.pestPreview.selectedPests.length > 0
       ? tag + ctx.pestPreview.selectedPests.map(p => {
-        const unitInfo = calcPesticideUnitQty(p, ctx.totalArea, ctx.pestPreview.totalChemMl);
+        const effPest = isGranulePesticide_(p) ? { ...p, rateKgPer10a: ctx.pestPreview.granuleRateKgPer10a } : p;
+        const unitInfo = calcPesticideUnitQty(effPest, ctx.totalArea, ctx.pestPreview.totalChemMl);
         if (unitInfo.isLiquid) {
           const curMl = Math.round(Number(p.stockMl) || 0);
           const nextMl = Math.max(0, curMl - unitInfo.neededMl);
@@ -959,9 +1015,9 @@ const PESTICIDE_PREVIEW_HANDLER_ = {
         }
         const curKg = Math.round((Number(p.stockKg) || 0) * 10) / 10;
         const nextKg = Math.max(0, Math.round((curKg - unitInfo.neededKg) * 10) / 10);
-        return `${p.name}: 残${curKg}kg → ${nextKg}kg (-${unitInfo.neededKg}kg)`;
+        return `${p.name} [${ctx.pestPreview.granuleRateKgPer10a}kg/10a]: 残${curKg}kg → ${nextKg}kg (-${unitInfo.neededKg}kg)`;
       }).join(' ／ ')
-      : '農薬・除草剤マスタ未登録（＋追加 または 資源タブから登録してください）';
+      : '農薬・除草剤マスタ未登録（＋追加 または 資材タブから登録してください）';
   }
 };
 
@@ -1034,6 +1090,15 @@ const PREVIEW_HANDLERS = {
       if (np.soilUsedKg > 0) mParts.push(`培土 ${np.soilUsedKg}kg`);
       return `${ownTag}[育苗管理] ${np.variety} ${np.boxes}箱${mParts.length > 0 ? ` ／ ${mParts.join('・')}` : ''}${np.accumTemp > 0 ? ` ／ 積算温度 ${np.accumTemp.toFixed(1)}℃` : ''}`;
     }
+  },
+  '乾燥調整': {
+    header: '乾燥調整',
+    formatCell: (_ratio, ctx) => `乾燥調整 (${ctx.dryingPreview.moisture}%)`,
+    stockSummary: (ctx) => {
+      const dp = ctx.dryingPreview;
+      const bagStr = dp.bags > 0 ? ` ／ 玄米 ${dp.bags}袋 (${dp.totalKg}kg)` : '';
+      return `乾燥調整日: ${dateKey_(dp.dryingDate)} ／ ${dp.variety} ／ 仕上げ水分 ${dp.moisture}%${bagStr}`;
+    }
   }
 };
 
@@ -1061,8 +1126,16 @@ function recalculatePreview() {
     fertPreview: computeFertilizerPreview_(totalArea),
     harvPreview: computeHarvestPreview_(totalArea),
     nurseryPreview: computeNurseryPreview_(),
+    dryingPreview: computeDryingPreview_(),
     pestPreview: computePesticidePreview_(selectedFields, totalArea, weatherInfo)
   };
+
+  const cSelEl = document.getElementById('workConsumableSelect');
+  const cUnitEl = document.getElementById('workConsumableUnitLabel');
+  if (cSelEl && cUnitEl) {
+    const cObj = (Array.isArray(consumables) ? consumables : []).find(c => c.id === cSelEl.value);
+    cUnitEl.textContent = cObj ? (cObj.unit || '個') : '個';
+  }
 
   const handler = PREVIEW_HANDLERS[currentWorkCat];
   document.getElementById('allocColHeader').textContent = handler ? handler.header : '更新ステータス';

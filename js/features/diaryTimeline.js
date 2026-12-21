@@ -44,6 +44,12 @@ function applyLogResourceEffects_(log, sign) {
       nurserySupplies.bedSoil.stockKg = Math.max(0, Math.round((nurserySupplies.bedSoil.stockKg - sign * soilUsed) * 10) / 10);
     }
   }
+  if (log.consumableId && Number(log.consumableQty) > 0 && Array.isArray(consumables)) {
+    const cObj = consumables.find(c => c.id === log.consumableId);
+    if (cObj) {
+      cObj.stock = Math.max(0, Math.round((Number(cObj.stock || 0) - sign * Number(log.consumableQty)) * 10) / 10);
+    }
+  }
 }
 
 function removeWorkLog_(logId) {
@@ -187,6 +193,19 @@ function editWorkLog(logId) {
     setN('nurseryBoxesInput', log.nurseryBoxes !== undefined ? log.nurseryBoxes : 150);
     setN('nurserySeedUsedKgInput', log.nurserySeedUsedKg !== undefined ? log.nurserySeedUsedKg : 0);
     setN('nurserySoilUsedKgInput', log.nurserySoilUsedKg !== undefined ? log.nurserySoilUsedKg : 0);
+  } else if (log.type === 'drying') {
+    const setD = (id, v) => { const el = document.getElementById(id); if (el) el.value = (v !== undefined && v !== null) ? v : ''; };
+    setD('dryingDateInput', log.dryingDate ? dateKey_(log.dryingDate).replace(/\//g, '-') : '');
+    setD('dryingVarietyInput', log.dryingVariety || '');
+    setD('dryingMoistureInput', log.dryingMoisture !== undefined ? log.dryingMoisture : 14.8);
+    setD('dryingBagsInput', log.dryingBags !== undefined ? log.dryingBags : 0);
+  }
+
+  if (document.getElementById('workConsumableSelect')) {
+    document.getElementById('workConsumableSelect').value = (log.consumableId && (consumables || []).some(c => c.id === log.consumableId)) ? log.consumableId : 'NONE';
+  }
+  if (document.getElementById('workConsumableQtyInput')) {
+    document.getElementById('workConsumableQtyInput').value = Number(log.consumableQty) > 0 ? log.consumableQty : 1;
   }
 
   selectWorkCat(log.cat);
@@ -225,6 +244,13 @@ function collectBaseWorkLog_(selectedFields, totalArea, editingBackup) {
     : currentDuration;
   const wasSyncedEdit = Boolean(editingBackup && editingBackup.log && editingBackup.log.synced);
 
+  const cId = document.getElementById('workConsumableSelect')?.value || 'NONE';
+  const cObj = cId !== 'NONE' && Array.isArray(consumables) ? consumables.find(c => c.id === cId) : null;
+  const cQty = cObj ? Math.max(0, Math.round((Number(document.getElementById('workConsumableQtyInput')?.value || 0)) * 10) / 10) : 0;
+  const consumablePayload = (cObj && cQty > 0)
+    ? { consumableId: cObj.id, consumableName: cObj.name, consumableQty: cQty, consumableUnit: cObj.unit || '個' }
+    : {};
+
   return {
     id: (editingBackup && editingBackup.log && editingBackup.log.id) ? editingBackup.log.id : generateUniqueId_('WL'),
     date: dateKey_(workDateRaw.replace(/-/g, '/')),
@@ -232,6 +258,7 @@ function collectBaseWorkLog_(selectedFields, totalArea, editingBackup) {
     worker: workerName,
     workers: workerList.length > 0 ? workerList : (workerName ? [workerName] : []),
     ...(workerHours ? { workerHours, totalWorkerHours } : {}),
+    ...consumablePayload,
     weather: document.getElementById('workWeatherSelect')?.value || '☀️ 晴れ',
     weatherDetail: (document.getElementById('workWeatherDetailInput')?.value || '').trim(),
     tempMinC: (document.getElementById('workTempMinInput')?.value ?? '').trim() !== '' ? Number(document.getElementById('workTempMinInput').value) : null,
@@ -288,7 +315,14 @@ function applyPesticidePayload_(newLog, totalArea) {
   const [dilRate, waterPer10a] = document.getElementById('dilutionSelect').value.split('_').map(Number);
   const totalWaterL = (totalArea / 10) * waterPer10a;
   const totalChemMl = (totalWaterL * 1000) / dilRate;
-  const primaryUnitInfo = calcPesticideUnitQty(selectedPests[0], totalArea, totalChemMl);
+  const hasGranule = selectedPests.some(p => isGranulePesticide_(p));
+  const granuleRateKgPer10a = hasGranule && typeof getSelectedGranuleRateKgPer10a_ === 'function'
+    ? getSelectedGranuleRateKgPer10a_(selectedPests.find(p => isGranulePesticide_(p))?.rateKgPer10a || 1.0)
+    : null;
+  const effPrimary = (granuleRateKgPer10a !== null && isGranulePesticide_(selectedPests[0]))
+    ? { ...selectedPests[0], rateKgPer10a: granuleRateKgPer10a }
+    : selectedPests[0];
+  const primaryUnitInfo = calcPesticideUnitQty(effPrimary, totalArea, totalChemMl);
 
   const stockDeductedByMap = {};
   const usedMlByMap = {};
@@ -296,7 +330,8 @@ function applyPesticidePayload_(newLog, totalArea) {
   const unitPriceByMap = {};
   const activeIngredientByMap = {};
   selectedPests.forEach(p => {
-    const uInfo = calcPesticideUnitQty(p, totalArea, totalChemMl);
+    const effP = (granuleRateKgPer10a !== null && isGranulePesticide_(p)) ? { ...p, rateKgPer10a: granuleRateKgPer10a } : p;
+    const uInfo = calcPesticideUnitQty(effP, totalArea, totalChemMl);
     if (uInfo.isLiquid) {
       const actualUsedMl = Math.min(Math.round(Number(p.stockMl) || 0), uInfo.neededMl);
       usedMlByMap[p.id] = actualUsedMl;
@@ -314,10 +349,14 @@ function applyPesticidePayload_(newLog, totalArea) {
   const isHerb = newLog.cat === '除草' || newLog.cat === '除草剤';
   const herbSubType = isHerb ? (currentHerbSubType || '初期') : undefined;
   const pestSubType = isHerb ? `除草・${herbSubType}` : (currentPestSubType || 'カメムシ');
+  const rateDetail = hasGranule && selectedPests.every(p => isGranulePesticide_(p))
+    ? `粒剤 ${granuleRateKgPer10a}kg/10a`
+    : `${dilRate}倍${selectedPests.length > 1 ? `・${selectedPests.length}剤混用` : ''} / 液量${totalWaterL}L${granuleRateKgPer10a !== null ? `・粒剤${granuleRateKgPer10a}kg/10a` : ''}`;
   Object.assign(newLog, {
     type: 'pesticide',
     pestSubType,
     ...(isHerb ? { herbSubType } : {}),
+    ...(granuleRateKgPer10a !== null ? { granuleRateKgPer10a } : {}),
     materialId: selectedPestIds.join(','),
     materialIds: selectedPestIds,
     inputQty: primaryUnitInfo.qty,
@@ -329,12 +368,16 @@ function applyPesticidePayload_(newLog, totalArea) {
     activeIngredientByMap,
     dilutionRate: dilRate,
     pestName: selectedPests.map(p => `${p.name} (${p.regNo})`).join(' ＋ '),
-    dilution: `${dilRate}倍${selectedPests.length > 1 ? ' (混用)' : ''}`,
+    dilution: hasGranule && selectedPests.every(p => isGranulePesticide_(p))
+      ? `粒剤 ${granuleRateKgPer10a}kg/10a`
+      : `${dilRate}倍${selectedPests.length > 1 ? ' (混用)' : ''}`,
     waterL: totalWaterL,
-    chemAmount: `${Math.round(totalChemMl).toLocaleString()} mL`,
+    chemAmount: hasGranule && selectedPests.every(p => isGranulePesticide_(p))
+      ? `${primaryUnitInfo.neededKg} kg`
+      : `${Math.round(totalChemMl).toLocaleString()} mL`,
     useCountLabel: selectedPests.map(p => `${p.activeIngredient || p.name}:上限${p.maxUse}回`).join(' / '),
     safetyOk: true,
-    materialSummary: `[${pestSubType}] ${summaryNames} (${dilRate}倍${selectedPests.length > 1 ? `・${selectedPests.length}剤混用` : ''} / 液量${totalWaterL}L)`
+    materialSummary: `[${pestSubType}] ${summaryNames} (${rateDetail})`
   });
 }
 
@@ -443,8 +486,30 @@ function applyNurseryPayload_(newLog) {
   });
 }
 
+function applyDryingPayload_(newLog) {
+  const dp = typeof computeDryingPreview_ === 'function' ? computeDryingPreview_() : {
+    dryingDate: newLog.date,
+    variety: '',
+    moisture: 14.8,
+    bags: 0,
+    totalKg: 0
+  };
+  const dKey = dateKey_(String(dp.dryingDate || newLog.date).replace(/-/g, '/'));
+  const bagStr = dp.bags > 0 ? ` ／ 玄米 ${dp.bags}袋 (${dp.totalKg}kg)` : '';
+  Object.assign(newLog, {
+    type: 'drying',
+    dryingDate: dKey,
+    dryingVariety: dp.variety,
+    dryingMoisture: dp.moisture,
+    dryingBags: dp.bags,
+    dryingTotalKg: dp.totalKg,
+    materialSummary: `🌬️ 乾燥調整日: ${dKey} ／ ${dp.variety} ／ 水分 ${dp.moisture}%${bagStr}`
+  });
+}
+
 const SUBMIT_PAYLOAD_BUILDERS = {
   '育苗': applyNurseryPayload_,
+  '乾燥調整': applyDryingPayload_,
   '施肥': applyFertilizerPayload_,
   '農薬散布': applyPesticidePayload_,
   '除草': applyPesticidePayload_,
@@ -482,6 +547,9 @@ function submitUnifiedWorkLog() {
     const newLog = collectBaseWorkLog_(selectedFields, totalArea, editingBackup);
     const builder = SUBMIT_PAYLOAD_BUILDERS[currentWorkCat];
     if (builder) builder(newLog, totalArea);
+    if (newLog.consumableId && newLog.consumableQty > 0) {
+      newLog.materialSummary = `${newLog.materialSummary} ／ 🧤${newLog.consumableName} ${newLog.consumableQty}${newLog.consumableUnit}`;
+    }
 
     applyLogResourceEffects_(newLog, +1);
     if (editingBackup) workLogs.splice(editingBackup.idx, 0, newLog);
@@ -491,6 +559,7 @@ function submitUnifiedWorkLog() {
     if (isEditing) cancelEditMode(true);
     UiState.workerHoursMap = {};
     if (document.getElementById('workDiaryMemoInput')) document.getElementById('workDiaryMemoInput').value = '';
+    if (document.getElementById('workConsumableSelect')) document.getElementById('workConsumableSelect').value = 'NONE';
     commitStateChange_();
 
     const targetDesc = selectedFields.length > 0

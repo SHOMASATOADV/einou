@@ -9,6 +9,7 @@ const AppState = {
   machines: {},
   workCategories: typeof DEFAULT_WORK_CATEGORIES !== 'undefined' ? DEFAULT_WORK_CATEGORIES.map(c => ({ ...c })) : [],
   machineCategories: typeof DEFAULT_MACHINE_CATEGORIES !== 'undefined' ? [...DEFAULT_MACHINE_CATEGORIES] : [],
+  materialCategories: typeof DEFAULT_MATERIAL_CATEGORIES !== 'undefined' ? [...DEFAULT_MATERIAL_CATEGORIES] : [],
   workers: typeof DEFAULT_WORKERS !== 'undefined' ? [...DEFAULT_WORKERS] : [],
   costSettings: { hourlyWageYen: 1500, ricePricePerTawaraYen: 18500, wasteRicePricePerKgYen: 50, limitedRiceMaxIngredientCount: 10 },
   workLogs: [],
@@ -20,6 +21,7 @@ const AppState = {
     seedPaddy: { name: '種籾', stockKg: 0, purchasedKg: 0, totalCostYen: 0, purchaseLogs: [] },
     bedSoil: { name: '培土', stockKg: 0, purchasedKg: 0, totalCostYen: 0, purchaseLogs: [] }
   },
+  consumables: [],
   deletedLogIds: [],
   farmProfile: {
     farmName: '',
@@ -108,10 +110,12 @@ const UiState = {
   dirtyTabs: new Set(),
   repairFilterMachineId: 'ALL',
   pestCategoryFilter: 'all',
+  pestPurposeFilter: 'all',
   inputPestCategoryFilter: 'all',
   fieldManagerFilter: 'all',
   seedlingStatusFilter: 'ALL',
   resourceSubTab: 'all',
+  materialsSubTab: 'all',
   exportDirHandle: null,
   fuelLogLimit: 12,
   repairLogLimit: 20
@@ -260,6 +264,7 @@ function getPersistPayload_() {
     machines,
     workCategories,
     machineCategories,
+    materialCategories,
     workers,
     costSettings,
     workLogs,
@@ -268,6 +273,7 @@ function getPersistPayload_() {
     repairLogs,
     seedlingOrders,
     nurserySupplies,
+    consumables,
     deletedLogIds,
     farmProfile,
     gasWebhookUrl,
@@ -498,15 +504,15 @@ function applyParsedState_(parsed) {
       }
       if (!id || seenCat.has(id)) return;
       seenCat.add(id);
-      const locked = id === '日誌のみ' || id === '育苗' || id === '施肥' || id === '農薬散布' || id === '除草' || id === '収穫' || id === 'その他';
+      const locked = id === '日誌のみ' || id === '育苗' || id === '施肥' || id === '農薬散布' || id === '除草' || id === '収穫' || id === '乾燥調整' || id === 'その他';
       cleaned.push({ id, label, icon: String(c.icon || '🛠️').trim(), ...(locked ? { locked: true } : {}) });
     });
-    // 必須コア7種（日誌のみ・育苗・施肥・農薬散布・除草・収穫・その他）を保証
+    // 必須コア8種（日誌のみ・育苗・施肥・農薬散布・除草・収穫・乾燥調整・その他）を保証
     if (!seenCat.has('日誌のみ')) {
       const diaryDef = (def.workCategories || []).find(x => x.id === '日誌のみ');
       if (diaryDef) cleaned.unshift({ ...diaryDef });
     }
-    ['育苗', '施肥', '農薬散布', '除草', '収穫', 'その他'].forEach(coreId => {
+    ['育苗', '施肥', '農薬散布', '除草', '収穫', '乾燥調整', 'その他'].forEach(coreId => {
       if (!seenCat.has(coreId)) {
         const coreDef = (def.workCategories || []).find(x => x.id === coreId);
         if (coreDef) {
@@ -538,6 +544,14 @@ function applyParsedState_(parsed) {
   } else {
     machineCategories = Array.isArray(def.machineCategories) ? [...def.machineCategories] : ['トラクター', 'コンバイン', '田植機', '草刈り機', '散布機', '米調整機', 'その他'];
   }
+  if (Array.isArray(parsed.materialCategories) && parsed.materialCategories.length > 0) {
+    const seenMC = new Set();
+    materialCategories = parsed.materialCategories
+      .map(s => String(s || '').trim())
+      .filter(s => { if (!s || seenMC.has(s)) return false; seenMC.add(s); return true; });
+  } else {
+    materialCategories = Array.isArray(def.materialCategories) ? [...def.materialCategories] : [];
+  }
   if (Array.isArray(parsed.workers)) {
     const seenW = new Set();
     const cleanedW = [];
@@ -557,6 +571,18 @@ function applyParsedState_(parsed) {
   repairLogs = Array.isArray(safeParsed.repairLogs) ? safeParsed.repairLogs : (def.repairLogs || []);
   seedlingOrders = Array.isArray(safeParsed.seedlingOrders) ? safeParsed.seedlingOrders : (def.seedlingOrders || []);
   nurserySupplies = ensureNurserySupplies_(parsed.nurserySupplies);
+  consumables = Array.isArray(parsed.consumables)
+    ? parsed.consumables.filter(c => c && typeof c === 'object' && c.id).map(c => ({
+        id: String(c.id),
+        name: String(c.name || ''),
+        category: String(c.category || '消耗資材（手袋・小物）'),
+        unit: String(c.unit || '個'),
+        stock: Math.max(0, Math.round((Number(c.stock) || 0) * 10) / 10),
+        unitPriceYen: Math.max(0, Math.round(Number(c.unitPriceYen) || 0)),
+        purchaseDate: String(c.purchaseDate || ''),
+        memo: String(c.memo || '')
+      }))
+    : [];
   deletedLogIds = Array.isArray(safeParsed.deletedLogIds) ? safeParsed.deletedLogIds : [];
   farmProfile = { ...(def.farmProfile || {}), ...(parsed.farmProfile || {}) };
   workLogs.forEach(l => {
