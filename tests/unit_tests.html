@@ -1386,6 +1386,28 @@
         w.deleteConsumableMaster(glove.id);
       });
 
+      test('TSK-048: 点検修理 rename, 肥料散布機/米調整機 sub-categories & その他 sub-tab', () => {
+        const doc = w.document;
+        const cats = w.getMachineCategories_();
+        ['肥料散布機', '米調整機（乾燥機）', '米調整機（色彩選別）', '米調整機（籾摺り機）', 'その他'].forEach(c => {
+          assert(cats.includes(c), `machineCategories includes ${c}`);
+        });
+        assert(doc.getElementById('resSubBtn-repair').textContent.includes('点検修理'), 'repair sub-tab labeled 点検修理');
+        assert(Boolean(doc.getElementById('resSubBtn-other')), 'other sub-tab button exists');
+
+        w.machines.M_OT = { id: 'M_OT', name: 'その他テスト機', cat: 'その他', currentHour: 10, nextMaint: 60, interval: 50, fuelType: '軽油' };
+        w.machines.M_SP = { id: 'M_SP', name: 'ブロードキャスタ', cat: '肥料散布機', currentHour: 10, nextMaint: 60, interval: 50, fuelType: '軽油' };
+        w.switchResourceSubTab('other');
+        const otherHtml = doc.getElementById('machineCardList').textContent;
+        assert(otherHtml.includes('その他テスト機') && !otherHtml.includes('ブロードキャスタ'), 'other sub-tab shows only その他 machines');
+        w.switchResourceSubTab('machines');
+        const mainHtml = doc.getElementById('machineCardList').textContent;
+        assert(mainHtml.includes('ブロードキャスタ') && !mainHtml.includes('その他テスト機'), 'machines sub-tab hides その他 machines');
+        w.switchResourceSubTab('all');
+        delete w.machines.M_OT;
+        delete w.machines.M_SP;
+      });
+
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
       document.getElementById('summary').className = failed === 0 ? 'pass' : 'fail';
       document.getElementById('results').textContent = results.join('\n');

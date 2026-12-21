@@ -539,10 +539,18 @@ function applyParsedState_(parsed) {
       seenM.add(s);
       cleanedM.push(s);
     });
+    ['肥料散布機', '米調整機（乾燥機）', '米調整機（色彩選別）', '米調整機（籾摺り機）'].forEach(extraCat => {
+      if (!seenM.has(extraCat)) {
+        seenM.add(extraCat);
+        const oIdx = cleanedM.indexOf('その他');
+        if (oIdx >= 0) cleanedM.splice(oIdx, 0, extraCat);
+        else cleanedM.push(extraCat);
+      }
+    });
     if (!seenM.has('その他')) cleanedM.push('その他');
     machineCategories = cleanedM;
   } else {
-    machineCategories = Array.isArray(def.machineCategories) ? [...def.machineCategories] : ['トラクター', 'コンバイン', '田植機', '草刈り機', '散布機', '米調整機', 'その他'];
+    machineCategories = Array.isArray(def.machineCategories) ? [...def.machineCategories] : ['トラクター', 'コンバイン', '田植機', '草刈り機', '散布機', '肥料散布機', '米調整機（乾燥機）', '米調整機（色彩選別）', '米調整機（籾摺り機）', 'その他'];
   }
   if (Array.isArray(parsed.materialCategories) && parsed.materialCategories.length > 0) {
     const seenMC = new Set();

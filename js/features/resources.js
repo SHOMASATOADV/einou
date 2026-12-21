@@ -468,10 +468,10 @@ function renderRepairHistoryPanel_() {
     : '<div class="text-xs text-[var(--muted-foreground)] text-center py-2">過去の修理・交換履歴はまだありません。</div>';
 
   host.innerHTML = safeHtml`
-    <div class="flex items-center justify-between flex-wrap gap-2 mb-2.5">
+      <div class="flex items-center justify-between flex-wrap gap-2 mb-2.5">
       <div>
-        <h3 class="text-base font-bold text-[var(--foreground)]">🛠️ 修理・部品交換履歴 ＆ 修理スパン分析</h3>
-        <p class="text-[11px] text-[var(--muted-foreground)]">修理・交換を記録すると機械アワー・消耗部品目安・平均修理スパンが自動連動します。</p>
+        <h3 class="text-base font-bold text-[var(--foreground)]">🛠️ 点検修理・部品交換履歴 ＆ 点検修理スパン分析</h3>
+        <p class="text-[11px] text-[var(--muted-foreground)]">点検修理・交換を記録すると機械アワー・消耗部品目安・平均点検修理スパンが自動連動します。</p>
       </div>
       <select id="repairFilterMachSelect" data-change="setRepairFilterMachine" class="px-2.5 py-1.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-bold">
         ${rawHtml(filterOpts)}
@@ -481,10 +481,10 @@ function renderRepairHistoryPanel_() {
     <div class="space-y-2 mb-3">${rawHtml(breakdownHtml)}</div>
 
     <div class="p-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-xs space-y-2.5 mb-3">
-      <div class="font-bold text-[var(--foreground)]">➕ 修理・部品交換を記録</div>
+      <div class="font-bold text-[var(--foreground)]">➕ 点検修理・部品交換を記録</div>
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
         <div>
-          <label class="block font-bold mb-1">修理日</label>
+          <label class="block font-bold mb-1">点検修理日</label>
           <input type="date" lang="ja-JP" id="repairDateInput" value="${todayIso}" class="w-full px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
         </div>
         <div class="col-span-2">
@@ -528,7 +528,7 @@ function renderRepairHistoryPanel_() {
       <div class="flex gap-2">
         <input type="text" id="repairMemoInput" placeholder="症状・交換内容メモ（例: ベルトひび割れ、プーリー異音）" class="flex-1 px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
         <button type="button" data-action="addRepairLogRecord" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0 transition">
-          ＋ 修理履歴を保存
+          ＋ 点検修理履歴を保存
         </button>
       </div>
     </div>
@@ -540,9 +540,15 @@ function renderRepairHistoryPanel_() {
 function renderResourcesTab() {
   renderMachineCategorySelects_();
   const mList = document.getElementById('machineCardList');
-  const machValues = Object.values(machines || {});
+  const curSubTab = UiState.resourceSubTab || 'all';
+  const allMachValues = Object.values(machines || {});
+  const machValues = curSubTab === 'other'
+    ? allMachValues.filter(m => (m.cat || 'その他') === 'その他')
+    : (curSubTab === 'machines' ? allMachValues.filter(m => (m.cat || '') !== 'その他') : allMachValues);
   if (machValues.length === 0) {
-    mList.innerHTML = '<div class="p-4 rounded-2xl bg-[var(--background)] border border-dashed border-[var(--border)] text-xs text-[var(--muted-foreground)] text-center">まだ機材が登録されていません。右上の「＋ 新規機材を追加」からトラクターや草刈り機を登録してください。</div>';
+    mList.innerHTML = curSubTab === 'other'
+      ? '<div class="p-4 rounded-2xl bg-[var(--background)] border border-dashed border-[var(--border)] text-xs text-[var(--muted-foreground)] text-center">分類「その他」に登録された農機具はまだありません。右上の「＋ 新規機材を追加」から分類「その他」を選んで登録できます。</div>'
+      : '<div class="p-4 rounded-2xl bg-[var(--background)] border border-dashed border-[var(--border)] text-xs text-[var(--muted-foreground)] text-center">まだ機材が登録されていません。右上の「＋ 新規機材を追加」からトラクターや草刈り機を登録してください。</div>';
   } else {
     const { fuelByMach, repairByMach } = buildMachineLogIndex_(fuelLogs, repairLogs);
     mList.innerHTML = machValues.map(m => {
@@ -562,8 +568,8 @@ function renderResourcesTab() {
 
       const repStats = calcRepairSpanStats_(m.id, repairByMach.get(m.id) || []);
       const repBadge = repStats.count > 0
-        ? `🛠️ 修理 ${repStats.count}件${repStats.avgDaysSpan !== null ? `（平均 ${repStats.avgDaysSpan}日${repStats.avgHoursSpan !== null ? ` / ${repStats.avgHoursSpan}h` : ''}ごと）` : `（最終: ${repStats.lastDate}）`}`
-        : '🛠️ 修理履歴なし';
+        ? `🛠️ 点検修理 ${repStats.count}件${repStats.avgDaysSpan !== null ? `（平均 ${repStats.avgDaysSpan}日${repStats.avgHoursSpan !== null ? ` / ${repStats.avgHoursSpan}h` : ''}ごと）` : `（最終: ${repStats.lastDate}）`}`
+        : '🛠️ 点検修理履歴なし';
 
       const partsHtml = (m.parts || []).map(p => {
         const usedH = Math.max(0, Math.round((Number(m.currentHour || 0) - Number(p.lastChangedH || 0)) * 10) / 10);
@@ -1149,11 +1155,18 @@ function applyResourceSubTabVisibility_() {
     else el.classList.add('hidden');
   };
   toggle('resColLeft', true);
-  toggle('resMachineSection', cur === 'all' || cur === 'machines');
+  toggle('resMachineSection', cur === 'all' || cur === 'machines' || cur === 'other');
   toggle('fuelManagementPanel', cur === 'all' || cur === 'fuel');
   toggle('repairHistoryPanel', cur === 'all' || cur === 'repair');
 
-  ['all', 'machines', 'fuel', 'repair'].forEach(k => {
+  const secTitle = document.querySelector('#resMachineSection h2');
+  if (secTitle) {
+    secTitle.textContent = cur === 'other'
+      ? '📦 その他の農機具・機材（別タブ管理）'
+      : '🚜 農機具アワーメーター・点検修理記録';
+  }
+
+  ['all', 'machines', 'fuel', 'repair', 'other'].forEach(k => {
     const btn = document.getElementById('resSubBtn-' + k);
     if (!btn) return;
     btn.className = k === cur
@@ -1163,8 +1176,8 @@ function applyResourceSubTabVisibility_() {
 }
 
 function switchResourceSubTab(subTab) {
-  UiState.resourceSubTab = ['all', 'machines', 'fuel', 'repair'].includes(subTab) ? subTab : 'all';
-  applyResourceSubTabVisibility_();
+  UiState.resourceSubTab = ['all', 'machines', 'fuel', 'repair', 'other'].includes(subTab) ? subTab : 'all';
+  renderResourcesTab();
 }
 
 function applyMaterialsSubTabVisibility_() {
