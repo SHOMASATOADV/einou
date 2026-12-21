@@ -213,6 +213,9 @@
       test('calcFieldProfitability computes revenue, cost, profit and rank', () => {
         wEval(w, `
           workLogs = [];
+          fuelLogs = [];
+          repairLogs = [];
+          seedlingOrders = [];
           costSettings = { hourlyWageYen: 1500, ricePricePerTawaraYen: 20000, wasteRicePricePerKgYen: 50 };
         `);
         const prof = w.calcFieldProfitability({ id: 'F99', area: 10, harvestKg: 540, wasteRiceKg: 0, nPer10a: 0, baseline: { nPer10a: 0, pestCount: {} } });
@@ -1406,6 +1409,94 @@
         w.switchResourceSubTab('all');
         delete w.machines.M_OT;
         delete w.machines.M_SP;
+      });
+
+      await asyncTest('TSK-051/052/053: entrusted contract & aggregation, detailed CSV & year comparison Excel, wareki calendar & cloud DB sync', async () => {
+        const doc = w.document;
+        // 1. TSK-051: 受託圃場での自動受託切替・10a単価自動計算・受託金額集計
+        wEval(w, `
+          fieldsData = [
+            { id: 'FE1', name: '山田様 受託田', lot: '10-1', area: 30, group: 'honba', ownership: 'entrusted', ownerName: '山田太郎', crop: 'コシヒカリ', harvest: '2026/09/20', alerts: [] }
+          ];
+          workLogs = [];
+          selectedFieldIds = ['FE1'];
+        `);
+        w.selectWorkCat('耕起');
+        const cTypeEl = doc.getElementById('workContractTypeSelect');
+        cTypeEl.dataset.userTouched = '0';
+        cTypeEl.value = 'none';
+        doc.getElementById('workContractPartnerInput').value = '';
+        w.recalculatePreview();
+        assertEqual(cTypeEl.value, 'entrusted', 'entrusted field auto-selected contractType=entrusted');
+        assertEqual(doc.getElementById('workContractPartnerInput').value, '山田太郎', 'partner auto-filled from ownerName');
+        doc.getElementById('workContractUnitPriceInput').value = '15000';
+        w.recalcWorkContractAmountFromUnit();
+        assertEqual(doc.getElementById('workContractAmountInput').value, '45000', '30a * 15000/10a = 45000 yen');
+        w.submitUnifiedWorkLog();
+        assertEqual(w.workLogs[0].contractType, 'entrusted', 'saved workLog contractType=entrusted');
+        assertEqual(w.workLogs[0].contractAmountYen, 45000, 'saved workLog contractAmountYen=45000');
+
+        const entSum = w.aggregateEntrustedSummary_(w.workLogs, w.fieldsData);
+        assertEqual(entSum.entrustedTotalYen, 45000, 'entrustedTotalYen aggregated to 45000');
+        assertEqual(entSum.entrustedAreaA, 30, 'entrustedAreaA aggregated to 30a');
+        w.renderEntrustedSummarySection_();
+        assert(doc.getElementById('entrustedSummarySection').textContent.includes('45,000'), 'entrusted summary rendered');
+
+        // 2. TSK-052: 資材金額・消耗資材・受託集計を含む詳細CSV ＆ 前年アーカイブ比較Excel生成
+        const detailCsv = w.buildDetailedExportCsvText_();
+        assert(detailCsv.includes('資材単価(円)') && detailCsv.includes('資材金額(円)') && detailCsv.includes('受託/委託金額(円)'), 'detailed CSV includes material cost & contract columns');
+        assert(detailCsv.includes('【資材・消耗品マスタ単価＆在庫金額一覧】'), 'detailed CSV includes material master valuation section');
+        assert(detailCsv.includes('【受託・委託 金額集計】'), 'detailed CSV includes entrusted contract summary');
+
+        wEval(w, `
+          currentFiscalYear = 2026;
+          fiscalArchives = {
+            '2025': {
+              workLogs: [{ id: 'OLD1', date: '2025/05/01', cat: '耕起', duration: 5.0, totalArea: 30 }],
+              fuelLogs: [{ id: 'OF1', costYen: 12000 }],
+              repairLogs: [],
+              fieldsData: []
+            }
+          };
+        `);
+        const comp = w.buildYearComparisonSummary_(2026, 2025);
+        assertEqual(comp.hasPrevArchive, true, 'detected 2025 fiscalArchive');
+        const fuelMetric = comp.metrics.find(m => m.key === 'fuelCostYen');
+        assertEqual(fuelMetric.prevVal, 12000, '2025 fuelCostYen=12000');
+        const xlsHtml = w.buildYearComparisonExcelHtml_(comp);
+        assert(xlsHtml.includes('2025年 vs 2026年') && xlsHtml.includes('作業分類別 労働時間比較'), 'Excel comparison HTML generated');
+
+        // 3. TSK-053: 和暦変換＆日曜始まりカレンダー ＆ クラウドDB保存/復元モック
+        assertEqual(w.toWarekiYearLabel_(2026), '令和8年', '2026 -> 令和8年');
+        assertEqual(w.toWarekiYearLabel_(2019), '令和元年', '2019 -> 令和元年');
+        assert(w.toWarekiDateLabel_('2026-12-22').startsWith('令和8年12月22日'), 'wareki full date label formatted');
+
+        const origFetch = w.fetch;
+        let savedCloudSnap = null;
+        w.fetch = async (url, init) => {
+          const body = JSON.parse(init.body);
+          if (body.action === 'cloudSave') {
+            savedCloudSnap = body.snapshot;
+            return { ok: true, json: async () => ({ status: 'ok', savedAt: '2026-12-22T03:00:00.000Z', bytes: 1024, chunks: 1 }) };
+          }
+          if (body.action === 'cloudLoad') {
+            return { ok: true, json: async () => ({ status: 'ok', found: true, savedAt: '2026-12-22T03:05:00.000Z', snapshot: savedCloudSnap }) };
+          }
+          return { ok: true, json: async () => ({ status: 'ok' }) };
+        };
+        try {
+          wEval(w, `isOfflineMode = false; gasWebhookUrl = 'https://mock.gas.local/exec'; gasSyncToken = 'tok123';`);
+          doc.getElementById('gasWebhookUrl').value = 'https://mock.gas.local/exec';
+          w.setCloudStorageMode('cloud');
+          assertEqual(wEval(w, 'AppState.cloudStorageMode'), 'cloud', 'cloudStorageMode switched to cloud');
+          const sv = await w.saveStateToCloudDb({ silent: true });
+          assert(sv.ok && savedCloudSnap && !savedCloudSnap.gasSyncToken, 'cloudSave succeeded without leaking gasSyncToken');
+          const ld = await w.loadStateFromCloudDb({ silent: true });
+          assert(ld.ok && ld.restored, 'cloudLoad restored snapshot');
+          w.setCloudStorageMode('local');
+        } finally {
+          w.fetch = origFetch;
+        }
       });
 
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;

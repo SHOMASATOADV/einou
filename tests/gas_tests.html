@@ -256,6 +256,30 @@
       assertEqual(limRes.status, 'error', 'rejects > 500 logs per sync');
     });
 
+    test('GAS: TSK-053 cloudSave & cloudLoad chunked full snapshot persistence', () => {
+      resetMockDb('secret-token-123456');
+      const snap = {
+        schemaVersion: 2,
+        currentFiscalYear: 2026,
+        fieldsData: [{ id: 'F01', name: 'クラウド検証田', area: 35 }],
+        workLogs: [{ id: 'WL-C1', date: '2026/12/22', cat: '耕起', duration: 2 }],
+        gasSyncToken: 'should-be-stripped'
+      };
+      const saveRes = JSON.parse(doPost({
+        postData: { contents: JSON.stringify({ action: 'cloudSave', token: 'secret-token-123456', snapshot: snap }) }
+      }).getContent());
+      assertEqual(saveRes.status, 'ok', 'cloudSave returned ok');
+      assert(saveRes.chunks >= 1, 'saved in >=1 chunk');
+
+      const loadRes = JSON.parse(doPost({
+        postData: { contents: JSON.stringify({ action: 'cloudLoad', token: 'secret-token-123456' }) }
+      }).getContent());
+      assertEqual(loadRes.status, 'ok', 'cloudLoad returned ok');
+      assertEqual(loadRes.found, true, 'cloudLoad found snapshot');
+      assertEqual(loadRes.snapshot.fieldsData[0].name, 'クラウド検証田', 'restored field name matches');
+      assertEqual(loadRes.snapshot.gasSyncToken, undefined, 'gasSyncToken was stripped before cloud persistence');
+    });
+
     document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
     document.getElementById('summary').className = failed === 0 ? 'pass' : 'fail';
     document.getElementById('results').textContent = results.join('\n');

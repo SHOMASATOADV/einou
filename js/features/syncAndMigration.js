@@ -414,3 +414,189 @@ async function resetToDefaultData() {
   initApp();
   showToast('🔄 初期サンプルデータにリセットしました', 'すべてのマスタ・履歴が初期状態に戻りました（IndexedDBも初期化済）。');
 }
+
+// =========================================================================
+// ☁️ TSK-053: クラウドDB（GAS APP_CLOUD_DB）主保存先モード・自動同期
+// =========================================================================
+let _cloudAutoSaveTimer = null;
+let _cloudSavePromise = null;
+
+function updateCloudStorageUi_() {
+  const isCloud = AppState.cloudStorageMode === 'cloud';
+  const localBtn = document.getElementById('storageModeBtn-local');
+  const cloudBtn = document.getElementById('storageModeBtn-cloud');
+  if (localBtn) {
+    localBtn.className = !isCloud
+      ? 'py-2 px-3 rounded-xl bg-emerald-600 text-white font-bold text-xs shadow-sm transition'
+      : 'py-2 px-3 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-bold text-xs transition';
+  }
+  if (cloudBtn) {
+    cloudBtn.className = isCloud
+      ? 'py-2 px-3 rounded-xl bg-sky-600 text-white font-bold text-xs shadow-sm transition'
+      : 'py-2 px-3 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-bold text-xs transition';
+  }
+  const badge = document.getElementById('cloudStorageStatusBadge');
+  if (badge) {
+    const lastStr = AppState.lastCloudSavedAt
+      ? `（最終クラウド保存: ${String(AppState.lastCloudSavedAt).replace('T', ' ').slice(0, 16)}）`
+      : '（クラウド未保存）';
+    if (isCloud) {
+      badge.textContent = gasWebhookUrl
+        ? `☁️ 主保存先：クラウドDB自動同期ON ${lastStr} ※オフライン時は端末キャッシュへ自動退避`
+        : '⚠️ クラウドDBモードONですが、上のGASウェブアプリURLが未設定です（設定後に自動同期されます）';
+      badge.className = gasWebhookUrl
+        ? 'mb-3 px-3 py-2 rounded-xl bg-sky-500/15 border border-sky-500/40 text-sky-700 dark:text-sky-300 text-xs font-bold'
+        : 'mb-3 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-bold';
+    } else {
+      badge.textContent = `💾 主保存先：端末ローカル（IndexedDB）${AppState.lastCloudSavedAt ? ` ${lastStr}` : ''}`;
+      badge.className = 'mb-3 px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] text-xs font-semibold';
+    }
+  }
+}
+
+function setCloudStorageMode(mode) {
+  const next = mode === 'cloud' ? 'cloud' : 'local';
+  AppState.cloudStorageMode = next;
+  saveStateToStorage();
+  updateCloudStorageUi_();
+  if (next === 'cloud') {
+    if (!gasWebhookUrl) {
+      showToast('☁️ クラウドDBモードを有効にしました', '上の「GAS ウェブアプリ URL」と「同期用トークン」を設定すると自動保存が開始されます。');
+    } else {
+      showToast('☁️ クラウドDB自動同期モードに切替えました', '変更のたびにクラウドDBへ自動保存されます（オフライン時も端末キャッシュで安全に動作）。');
+      saveStateToCloudDb({ silent: true });
+    }
+  } else {
+    showToast('💾 端末ローカル保存モードへ切替えました', '必要に応じて手動でクラウド保存・復元を利用できます。');
+  }
+}
+
+function scheduleCloudAutoSave_() {
+  if (AppState.cloudStorageMode !== 'cloud' || isOfflineMode || !gasWebhookUrl) return;
+  if (_cloudAutoSaveTimer) clearTimeout(_cloudAutoSaveTimer);
+  _cloudAutoSaveTimer = setTimeout(() => {
+    _cloudAutoSaveTimer = null;
+    saveStateToCloudDb({ silent: true });
+  }, 2500);
+}
+
+async function saveStateToCloudDb(opts = {}) {
+  const silent = Boolean(opts && opts.silent);
+  if (isOfflineMode) {
+    if (!silent) showToast('📡 オフラインモード中です', 'オンライン復帰後にクラウドDBへ自動保存されます。');
+    return { ok: false, reason: 'offline' };
+  }
+  saveGasUrl();
+  if (!gasWebhookUrl) {
+    if (!silent) showToast('⚙️ GASウェブアプリURLが未設定です', 'URLと同期トークンを入力してからクラウド保存を実行してください。');
+    return { ok: false, reason: 'no-url' };
+  }
+  if (_cloudSavePromise) return _cloudSavePromise;
+  _cloudSavePromise = (async () => {
+    try {
+      const snap = getPersistPayload_();
+      delete snap.gasSyncToken;
+      const res = await fetch(gasWebhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'cloudSave',
+          token: gasSyncToken || '',
+          snapshot: snap
+        })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!data || data.status !== 'ok') {
+        throw new Error((data && data.message) || 'クラウド保存に失敗しました');
+      }
+      AppState.lastCloudSavedAt = data.savedAt || new Date().toISOString();
+      try {
+        const p = getPersistPayload_();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+      } catch (_) {}
+      updateCloudStorageUi_();
+      if (!silent) {
+        showToast(
+          '☁️ 全データをクラウドDBへ保存しました',
+          `他端末からも「⬇️ クラウドDBから全データ復元」でそのまま引き継げます（${Math.round((Number(data.bytes) || 0) / 1024)}KB）。`
+        );
+      }
+      return { ok: true, savedAt: AppState.lastCloudSavedAt };
+    } catch (err) {
+      if (!silent) {
+        showToast('⚠️ クラウドDB保存エラー', `${err.message || err}（データは端末内に安全に保持されています）`);
+      }
+      return { ok: false, error: String(err && err.message ? err.message : err) };
+    } finally {
+      _cloudSavePromise = null;
+    }
+  })();
+  return _cloudSavePromise;
+}
+
+async function loadStateFromCloudDb(opts = {}) {
+  const silent = Boolean(opts && opts.silent);
+  const onlyIfNewer = Boolean(opts && opts.onlyIfNewer);
+  if (isOfflineMode) {
+    if (!silent) showToast('📡 オフラインモード中です', 'オンライン復帰後にクラウドDBから復元してください。');
+    return { ok: false, reason: 'offline' };
+  }
+  if (!silent) saveGasUrl();
+  if (!gasWebhookUrl) {
+    if (!silent) showToast('⚙️ GASウェブアプリURLが未設定です', 'URLと同期トークンを入力してからクラウド復元を実行してください。');
+    return { ok: false, reason: 'no-url' };
+  }
+  try {
+    const res = await fetch(gasWebhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'cloudLoad',
+        token: gasSyncToken || ''
+      })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data || data.status !== 'ok') {
+      throw new Error((data && data.message) || 'クラウド読込に失敗しました');
+    }
+    if (!data.found || !data.snapshot) {
+      if (!silent) showToast('☁️ クラウドDBに保存データがありません', '先に「☁️ 全データをクラウドDBへ保存」を実行してください。');
+      return { ok: false, reason: 'empty' };
+    }
+    if (onlyIfNewer && AppState.lastCloudSavedAt && data.savedAt && String(data.savedAt) <= String(AppState.lastCloudSavedAt)) {
+      return { ok: true, skipped: true };
+    }
+    const keepUrl = gasWebhookUrl;
+    const keepToken = gasSyncToken;
+    const keepMode = AppState.cloudStorageMode;
+    applyParsedState_(data.snapshot);
+    gasWebhookUrl = keepUrl;
+    gasSyncToken = keepToken;
+    AppState.cloudStorageMode = keepMode;
+    AppState.lastCloudSavedAt = data.savedAt || new Date().toISOString();
+    ensureFieldBaselines();
+    recalculateFieldStats();
+    // クラウド復元時は自動再保存ループを避けてローカル永続化のみ行う
+    const prevMode = AppState.cloudStorageMode;
+    AppState.cloudStorageMode = 'local';
+    saveStateToStorage();
+    AppState.cloudStorageMode = prevMode;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(getPersistPayload_())); } catch (_) {}
+    refreshAllViews();
+    updateCloudStorageUi_();
+    if (!silent) {
+      showToast(
+        '☁️ クラウドDBから全データを復元しました！',
+        `圃場 ${fieldsData.length}筆 ／ 作業日誌 ${workLogs.length}件を最新化しました。`
+      );
+    }
+    return { ok: true, restored: true };
+  } catch (err) {
+    if (!silent) {
+      showToast('⚠️ クラウドDB復元エラー', String(err && err.message ? err.message : err));
+    }
+    return { ok: false, error: String(err && err.message ? err.message : err) };
+  }
+}

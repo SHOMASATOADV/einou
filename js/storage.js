@@ -31,7 +31,9 @@ const AppState = {
     defaultLng: 139.0364
   },
   gasWebhookUrl: '',
-  gasSyncToken: ''
+  gasSyncToken: '',
+  cloudStorageMode: 'local',
+  lastCloudSavedAt: ''
 };
 
 function getFarmProfile_() {
@@ -278,6 +280,8 @@ function getPersistPayload_() {
     farmProfile,
     gasWebhookUrl,
     gasSyncToken,
+    cloudStorageMode: AppState.cloudStorageMode || 'local',
+    lastCloudSavedAt: AppState.lastCloudSavedAt || '',
     _savedAt: new Date().toISOString()
   };
 }
@@ -602,6 +606,8 @@ function applyParsedState_(parsed) {
   gasWebhookUrl = parsed.gasWebhookUrl || '';
   // トークンは localStorage からの読込時のみ復元（JSONバックアップには含まれないため既存値を維持）
   if (typeof parsed.gasSyncToken === 'string') gasSyncToken = parsed.gasSyncToken;
+  AppState.cloudStorageMode = parsed.cloudStorageMode === 'cloud' ? 'cloud' : 'local';
+  AppState.lastCloudSavedAt = typeof parsed.lastCloudSavedAt === 'string' ? parsed.lastCloudSavedAt : '';
 }
 
 function loadStateFromStorage() {
@@ -697,6 +703,9 @@ function saveStateToStorage() {
 
   if (typeof updateSyncBadge === 'function') updateSyncBadge();
   if (typeof updateStorageInfoBadge === 'function') updateStorageInfoBadge();
+  if (AppState.cloudStorageMode === 'cloud' && typeof scheduleCloudAutoSave_ === 'function') {
+    scheduleCloudAutoSave_();
+  }
 }
 
 async function clearStorageAsync() {

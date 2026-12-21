@@ -22,6 +22,27 @@
     return iso ? iso.replace(/-/g, '/') : '';
   }
 
+  function toWarekiYearLabel_(year) {
+    const y = Number(year);
+    if (!Number.isFinite(y)) return '';
+    if (y >= 2019) return `令和${y === 2019 ? '元' : (y - 2018)}年`;
+    if (y >= 1989) return `平成${y === 1989 ? '元' : (y - 1988)}年`;
+    if (y >= 1926) return `昭和${y === 1926 ? '元' : (y - 1925)}年`;
+    return `${y}年`;
+  }
+
+  function toWarekiDateLabel_(val) {
+    const iso = toIsoDate_(val);
+    if (!iso) return '';
+    const y = Number(iso.slice(0, 4));
+    const m = Number(iso.slice(5, 7));
+    const d = Number(iso.slice(8, 10));
+    const dt = new Date(y, m - 1, d);
+    const w = ['日', '月', '火', '水', '木', '金', '土'][dt.getDay()] || '';
+    const era = (y === 2019 && m < 5) ? '平成31年' : toWarekiYearLabel_(y);
+    return `${era}${m}月${d}日(${w})`;
+  }
+
   function getNativeValue_(el) {
     return nativeValueDesc && nativeValueDesc.get ? nativeValueDesc.get.call(el) : el.value;
   }
@@ -82,9 +103,21 @@
     const header = document.createElement('div');
     header.className = 'jp-dp-header';
 
+    const prevYearBtn = document.createElement('button');
+    prevYearBtn.type = 'button';
+    prevYearBtn.className = 'jp-dp-nav-btn';
+    prevYearBtn.title = '前年';
+    prevYearBtn.textContent = '«';
+    prevYearBtn.addEventListener('click', () => {
+      if (!activeState) return;
+      activeState.viewYear -= 1;
+      renderPopup_();
+    });
+
     const prevBtn = document.createElement('button');
     prevBtn.type = 'button';
     prevBtn.className = 'jp-dp-nav-btn';
+    prevBtn.title = '前月';
     prevBtn.textContent = '◀';
     prevBtn.addEventListener('click', () => {
       if (!activeState) return;
@@ -95,11 +128,13 @@
 
     const title = document.createElement('div');
     title.className = 'jp-dp-title';
-    title.textContent = `${viewYear}年 ${viewMonth + 1}月`;
+    const warekiY = (viewYear === 2019 && viewMonth < 4) ? '平成31年' : toWarekiYearLabel_(viewYear);
+    title.textContent = `${viewYear}年(${warekiY}) ${viewMonth + 1}月`;
 
     const nextBtn = document.createElement('button');
     nextBtn.type = 'button';
     nextBtn.className = 'jp-dp-nav-btn';
+    nextBtn.title = '翌月';
     nextBtn.textContent = '▶';
     nextBtn.addEventListener('click', () => {
       if (!activeState) return;
@@ -108,9 +143,22 @@
       renderPopup_();
     });
 
+    const nextYearBtn = document.createElement('button');
+    nextYearBtn.type = 'button';
+    nextYearBtn.className = 'jp-dp-nav-btn';
+    nextYearBtn.title = '翌年';
+    nextYearBtn.textContent = '»';
+    nextYearBtn.addEventListener('click', () => {
+      if (!activeState) return;
+      activeState.viewYear += 1;
+      renderPopup_();
+    });
+
+    header.appendChild(prevYearBtn);
     header.appendChild(prevBtn);
     header.appendChild(title);
     header.appendChild(nextBtn);
+    header.appendChild(nextYearBtn);
     pop.appendChild(header);
 
     const grid = document.createElement('div');
@@ -145,6 +193,11 @@
       grid.appendChild(btn);
     }
     pop.appendChild(grid);
+
+    const warekiHint = document.createElement('div');
+    warekiHint.className = 'text-[10px] font-bold text-emerald-700 dark:text-emerald-300 text-center pt-1.5';
+    warekiHint.textContent = selectedIso ? `和暦: ${toWarekiDateLabel_(selectedIso)}` : `今日: ${toWarekiDateLabel_(todayIso)}`;
+    pop.appendChild(warekiHint);
 
     const footer = document.createElement('div');
     footer.className = 'jp-dp-footer';
@@ -289,4 +342,6 @@
   }
 
   window.initJpDatePickers_ = initJpDatePickers_;
+  window.toWarekiYearLabel_ = toWarekiYearLabel_;
+  window.toWarekiDateLabel_ = toWarekiDateLabel_;
 })();

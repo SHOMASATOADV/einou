@@ -142,8 +142,13 @@ function initApp() {
         refreshAllViews();
       }
       updateStorageInfoBadge();
+      if (typeof updateCloudStorageUi_ === 'function') updateCloudStorageUi_();
+      if (AppState.cloudStorageMode === 'cloud' && !isOfflineMode && gasWebhookUrl && typeof loadStateFromCloudDb === 'function') {
+        loadStateFromCloudDb({ silent: true, onlyIfNewer: true }).catch(() => {});
+      }
     }).catch(() => {});
   }
+  if (typeof updateCloudStorageUi_ === 'function') updateCloudStorageUi_();
 }
 
 let _delegatedEventsBound = false;
@@ -165,6 +170,9 @@ registerActionHandlers({
   toggleOfflineMode: () => toggleOfflineMode(),
   syncWithGasBackend: () => syncWithGasBackend(),
   syncFromGasBackend: () => syncFromGasBackend(),
+  setCloudStorageMode: (el) => setCloudStorageMode(el.dataset.arg),
+  saveStateToCloudDb: () => saveStateToCloudDb(),
+  loadStateFromCloudDb: () => loadStateFromCloudDb(),
   setTodayWorkDate: () => setTodayWorkDate(),
   applyPreset: (el) => applyPreset(el.dataset.arg),
   selectFieldGroup: (el) => selectFieldGroup(el.dataset.arg),
@@ -241,6 +249,9 @@ registerActionHandlers({
   renderReportsTab: () => renderReportsTab(),
   updateCostSettingsFromUi: () => updateCostSettingsFromUi(),
   exportCsvData: () => exportCsvData(),
+  exportYearComparisonExcel: () => exportYearComparisonExcel(),
+  onWorkContractTypeChange: () => onWorkContractTypeChange(),
+  recalcWorkContractAmountFromUnit: () => recalcWorkContractAmountFromUnit(),
   printPage: () => window.print(),
   loadMigrationSample: (el) => loadMigrationSample(el.dataset.arg),
   parseAndPreviewMigrationText: () => parseAndPreviewMigrationText(),

@@ -738,6 +738,17 @@ function doPost(e) {
     if (payload.action === 'tasteOcr') {
       return jsonResponse_(handleTasteOcrProxy_(payload));
     }
+    if (payload.action === 'cloudSave') {
+      lock.waitLock(30000);
+      try {
+        return jsonResponse_(handleCloudStateSave_(payload));
+      } finally {
+        lock.releaseLock();
+      }
+    }
+    if (payload.action === 'cloudLoad') {
+      return jsonResponse_(handleCloudStateLoad_());
+    }
 
     if (Array.isArray(payload.logs) && payload.logs.length > MAX_LOGS_PER_SYNC) {
       return jsonResponse_({ status: 'error', message: `1回の同期ログ件数が上限（${MAX_LOGS_PER_SYNC}件）を超えています。` });
@@ -1339,4 +1350,70 @@ function styleHeaderRow_(sheet, colCount, bgColor) {
   const range = sheet.getRange(1, 1, 1, colCount);
   range.setBackground(bgColor).setFontColor('#ffffff').setFontWeight('bold');
   sheet.setFrozenRows(1);
+}
+
+/**
+ * TSK-053: アプリ全状態スナップショットをクラウドDBシート（APP_CLOUD_DB）へチャンク分割保存
+ */
+function handleCloudStateSave_(payload) {
+  const snapshot = payload && payload.snapshot;
+  if (!snapshot || typeof snapshot !== 'object') {
+    return { status: 'error', message: 'snapshot データが指定されていません。' };
+  }
+  const safeSnap = Object.assign({}, snapshot);
+  delete safeSnap.gasSyncToken;
+  const jsonStr = JSON.stringify(safeSnap);
+  const MAX_TOTAL_CHARS = 900000;
+  if (jsonStr.length > MAX_TOTAL_CHARS) {
+    return { status: 'error', message: `クラウド保存サイズ上限（${MAX_TOTAL_CHARS}文字）を超えています。` };
+  }
+  const CHUNK_SIZE = 45000;
+  const chunks = [];
+  for (let i = 0; i < jsonStr.length; i += CHUNK_SIZE) {
+    chunks.push(jsonStr.slice(i, i + CHUNK_SIZE));
+  }
+  const savedAt = new Date().toISOString();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = getOrCreateSheet_(ss, 'APP_CLOUD_DB');
+  sheet.clear();
+  const rows = [
+    ['key', 'saved_at', 'chunk_index', 'total_chunks', 'payload_chunk']
+  ];
+  chunks.forEach((chunk, idx) => {
+    rows.push(['latest_state', savedAt, idx, chunks.length, chunk]);
+  });
+  sheet.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+  styleHeaderRow_(sheet, rows[0].length, '#0f766e');
+  return {
+    status: 'ok',
+    savedAt: savedAt,
+    chunks: chunks.length,
+    bytes: jsonStr.length
+  };
+}
+
+/**
+ * TSK-053: クラウドDBシート（APP_CLOUD_DB）から最新の全状態スナップショットを復元
+ */
+function handleCloudStateLoad_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName('APP_CLOUD_DB');
+  if (!sheet || sheet.getLastRow() <= 1) {
+    return { status: 'ok', found: false, savedAt: '', snapshot: null };
+  }
+  const rows = sheet.getDataRange().getValues().slice(1);
+  const matched = rows
+    .filter(r => String(r[0] || '') === 'latest_state')
+    .sort((a, b) => Number(a[2] || 0) - Number(b[2] || 0));
+  if (matched.length === 0) {
+    return { status: 'ok', found: false, savedAt: '', snapshot: null };
+  }
+  const savedAt = String(matched[0][1] || '');
+  const combined = matched.map(r => String(r[4] || '')).join('');
+  try {
+    const parsed = JSON.parse(combined);
+    return { status: 'ok', found: true, savedAt: savedAt, snapshot: parsed };
+  } catch (e) {
+    return { status: 'error', message: 'クラウドDBのJSON復元に失敗しました: ' + e.message };
+  }
 }

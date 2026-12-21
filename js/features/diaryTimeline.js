@@ -208,6 +208,22 @@ function editWorkLog(logId) {
     document.getElementById('workConsumableQtyInput').value = Number(log.consumableQty) > 0 ? log.consumableQty : 1;
   }
 
+  // TSK-051: 受託・委託 区分＆金額の復元
+  const cTypeEl = document.getElementById('workContractTypeSelect');
+  if (cTypeEl) {
+    cTypeEl.value = (log.contractType === 'entrusted' || log.contractType === 'outsource') ? log.contractType : 'none';
+    cTypeEl.dataset.userTouched = '1';
+  }
+  if (document.getElementById('workContractPartnerInput')) {
+    document.getElementById('workContractPartnerInput').value = log.contractPartner || '';
+  }
+  if (document.getElementById('workContractUnitPriceInput')) {
+    document.getElementById('workContractUnitPriceInput').value = Number(log.contractUnitPricePer10a) > 0 ? log.contractUnitPricePer10a : '';
+  }
+  if (document.getElementById('workContractAmountInput')) {
+    document.getElementById('workContractAmountInput').value = Number(log.contractAmountYen) > 0 ? log.contractAmountYen : '';
+  }
+
   selectWorkCat(log.cat);
   renderInputFieldGrid();
   recalculatePreview();
@@ -248,7 +264,20 @@ function collectBaseWorkLog_(selectedFields, totalArea, editingBackup) {
   const cObj = cId !== 'NONE' && Array.isArray(consumables) ? consumables.find(c => c.id === cId) : null;
   const cQty = cObj ? Math.max(0, Math.round((Number(document.getElementById('workConsumableQtyInput')?.value || 0)) * 10) / 10) : 0;
   const consumablePayload = (cObj && cQty > 0)
-    ? { consumableId: cObj.id, consumableName: cObj.name, consumableQty: cQty, consumableUnit: cObj.unit || '個' }
+    ? { consumableId: cObj.id, consumableName: cObj.name, consumableQty: cQty, consumableUnit: cObj.unit || '個', consumableUnitPriceYen: Number(cObj.unitPriceYen) || 0, consumableCostYen: Math.round((Number(cObj.unitPriceYen) || 0) * cQty) }
+    : {};
+
+  // TSK-051: 受託・委託 区分＆金額の収集
+  const rawCType = document.getElementById('workContractTypeSelect')?.value || 'none';
+  const contractType = (rawCType === 'entrusted' || rawCType === 'outsource') ? rawCType : 'none';
+  const contractPartner = (document.getElementById('workContractPartnerInput')?.value || '').trim();
+  const contractUnitPricePer10a = Math.max(0, Math.round(Number(document.getElementById('workContractUnitPriceInput')?.value) || 0));
+  const rawContractAmt = Math.max(0, Math.round(Number(document.getElementById('workContractAmountInput')?.value) || 0));
+  const contractAmountYen = rawContractAmt > 0
+    ? rawContractAmt
+    : (contractUnitPricePer10a > 0 && totalArea > 0 ? Math.round(contractUnitPricePer10a * (totalArea / 10)) : 0);
+  const contractPayload = contractType !== 'none'
+    ? { contractType, contractPartner, contractUnitPricePer10a, contractAmountYen }
     : {};
 
   return {
@@ -259,6 +288,7 @@ function collectBaseWorkLog_(selectedFields, totalArea, editingBackup) {
     workers: workerList.length > 0 ? workerList : (workerName ? [workerName] : []),
     ...(workerHours ? { workerHours, totalWorkerHours } : {}),
     ...consumablePayload,
+    ...contractPayload,
     weather: document.getElementById('workWeatherSelect')?.value || '☀️ 晴れ',
     weatherDetail: (document.getElementById('workWeatherDetailInput')?.value || '').trim(),
     tempMinC: (document.getElementById('workTempMinInput')?.value ?? '').trim() !== '' ? Number(document.getElementById('workTempMinInput').value) : null,

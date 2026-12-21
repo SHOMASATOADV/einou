@@ -1206,5 +1206,64 @@ function recalculatePreview() {
   document.getElementById('previewStockSummary').textContent = handler
     ? handler.stockSummary(ctx)
     : '資材消費なし（在庫変動なし）';
+  syncWorkContractUiFromFields_(selectedFields, totalArea);
+}
+
+// TSK-051: 受託・委託 区分＆金額入力UIの連動制御
+function syncWorkContractUiFromFields_(selectedFields, totalArea) {
+  const typeEl = document.getElementById('workContractTypeSelect');
+  const rowEl = document.getElementById('workContractFieldsRow');
+  const hintEl = document.getElementById('workContractAutoHint');
+  const partnerEl = document.getElementById('workContractPartnerInput');
+  const partnerLbl = document.getElementById('workContractPartnerLabel');
+  const amtLbl = document.getElementById('workContractAmountLabel');
+  if (!typeEl || !rowEl) return;
+
+  const entrustedFields = (selectedFields || []).filter(f => f && f.ownership === 'entrusted');
+  if (entrustedFields.length > 0 && typeEl.dataset.userTouched !== '1' && typeEl.value === 'none') {
+    typeEl.value = 'entrusted';
+  }
+  const cType = typeEl.value || 'none';
+  rowEl.classList.toggle('hidden', cType === 'none');
+
+  if (partnerLbl) {
+    partnerLbl.textContent = cType === 'outsource' ? '📤 委託先（作業依頼先）' : '🤝 委託者（受託元・地主名）';
+  }
+  if (amtLbl) {
+    amtLbl.textContent = cType === 'outsource' ? '💴 委託費 合計 (円)' : '💴 受託金額 合計 (円)';
+  }
+  if (partnerEl && cType === 'entrusted' && !partnerEl.value.trim() && entrustedFields.length > 0) {
+    const owners = Array.from(new Set(entrustedFields.map(f => String(f.ownerName || '').trim()).filter(Boolean)));
+    if (owners.length > 0) partnerEl.value = owners.join('・');
+  }
+  if (hintEl) {
+    if (entrustedFields.length > 0) {
+      const eArea = entrustedFields.reduce((s, f) => s + (Number(f.area) || 0), 0);
+      hintEl.textContent = `選択中の受託圃場: ${entrustedFields.length}筆 (${eArea}a)`;
+    } else if (totalArea > 0 && cType !== 'none') {
+      hintEl.textContent = `対象合計面積: ${totalArea}a (${(totalArea / 10).toFixed(1)}反)`;
+    } else {
+      hintEl.textContent = '';
+    }
+  }
+}
+
+function onWorkContractTypeChange() {
+  const typeEl = document.getElementById('workContractTypeSelect');
+  if (typeEl) typeEl.dataset.userTouched = '1';
+  recalculatePreview();
+}
+
+function recalcWorkContractAmountFromUnit() {
+  const unitEl = document.getElementById('workContractUnitPriceInput');
+  const amtEl = document.getElementById('workContractAmountInput');
+  if (!unitEl || !amtEl) return;
+  const unitYen = Math.max(0, Number(unitEl.value) || 0);
+  const selectedFields = fieldsData.filter(f => selectedFieldIds.includes(f.id));
+  const totalArea = selectedFields.reduce((s, f) => s + (Number(f.area) || 0), 0);
+  if (unitYen > 0 && totalArea > 0) {
+    amtEl.value = String(Math.round(unitYen * (totalArea / 10)));
+  }
+  recalculatePreview();
 }
 
