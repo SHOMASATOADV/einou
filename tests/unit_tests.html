@@ -1499,6 +1499,22 @@
         }
       });
 
+      test('UI Simplification: sticky header contains main tabs and header menu toggles cleanly', () => {
+        const doc = w.document;
+        const header = doc.getElementById('appStickyHeader');
+        assert(Boolean(header), 'appStickyHeader exists');
+        assert(header.contains(doc.getElementById('tabBtn-input')), 'main tabs are inside sticky header');
+        assert(header.contains(doc.getElementById('tabBtn-settings')), 'all 6 main tabs are inside sticky header');
+        const pop = doc.getElementById('headerMenuPopover');
+        assert(pop && pop.classList.contains('hidden'), 'header menu closed by default');
+        w.toggleHeaderMenu(true);
+        assert(!pop.classList.contains('hidden'), 'header menu opens');
+        w.switchMainTab('gis');
+        assert(pop.classList.contains('hidden'), 'switching tab auto-closes header menu');
+        assert(doc.getElementById('tabBtn-gis').classList.contains('is-active'), 'active tab gets is-active class');
+        w.switchMainTab('input');
+      });
+
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;
       document.getElementById('summary').className = failed === 0 ? 'pass' : 'fail';
       document.getElementById('results').textContent = results.join('\n');

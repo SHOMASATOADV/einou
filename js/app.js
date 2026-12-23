@@ -167,6 +167,7 @@ registerActionHandlers({
     toggleQuickAddPanel(pId, true);
   },
   toggleUserManualModal: (el) => toggleUserManualModal(parseOptionalBool_(el.dataset.arg)),
+  toggleHeaderMenu: () => toggleHeaderMenu(),
   toggleOfflineMode: () => toggleOfflineMode(),
   syncWithGasBackend: () => syncWithGasBackend(),
   syncFromGasBackend: () => syncFromGasBackend(),
@@ -325,12 +326,41 @@ function setupDelegatedEvents_() {
   });
 
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') ModalManager.closeAll();
+    if (ev.key === 'Escape') {
+      ModalManager.closeAll();
+      closeHeaderMenu_();
+    }
   });
+
+  document.addEventListener('click', (ev) => {
+    const pop = document.getElementById('headerMenuPopover');
+    const btn = document.getElementById('headerMenuBtn');
+    if (!pop || pop.classList.contains('hidden')) return;
+    if (btn && btn.contains(ev.target)) return;
+    if (pop.contains(ev.target)) {
+      if (ev.target.closest('button')) closeHeaderMenu_();
+      return;
+    }
+    closeHeaderMenu_();
+  });
+}
+
+function toggleHeaderMenu(forceOpen) {
+  const pop = document.getElementById('headerMenuPopover');
+  const btn = document.getElementById('headerMenuBtn');
+  if (!pop) return;
+  const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : pop.classList.contains('hidden');
+  pop.classList.toggle('hidden', !shouldOpen);
+  if (btn) btn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+}
+
+function closeHeaderMenu_() {
+  toggleHeaderMenu(false);
 }
 
 function switchMainTab(tabName) {
   UiState.activeMainTab = tabName;
+  closeHeaderMenu_();
   ALL_MAIN_TABS_.forEach(t => {
     const sec = document.getElementById('tab-' + t);
     const btn = document.getElementById('tabBtn-' + t);
@@ -338,11 +368,11 @@ function switchMainTab(tabName) {
     if (t === tabName) {
       sec.classList.remove('hidden');
       if (t === 'gis' || t === 'resource' || t === 'settings') sec.classList.add('grid');
-      btn.className = 'flex items-center justify-center gap-1.5 py-3 px-2.5 rounded-xl font-bold text-xs md:text-sm border transition bg-emerald-600 text-white border-emerald-600 shadow-sm';
+      btn.className = 'app-main-tab-btn is-active';
     } else {
       sec.classList.add('hidden');
       sec.classList.remove('grid');
-      btn.className = 'flex items-center justify-center gap-1.5 py-3 px-2.5 rounded-xl font-bold text-xs md:text-sm border transition bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]';
+      btn.className = 'app-main-tab-btn';
     }
   });
   if (UiState.dirtyTabs && UiState.dirtyTabs.has(tabName)) {
@@ -369,13 +399,13 @@ function updateSyncBadge() {
   const text = document.getElementById('syncText');
   if (!badge || !dot || !text) return;
   if (isOfflineMode) {
-    badge.className = 'flex items-center gap-2 px-3 py-2 rounded-xl border border-amber-500/40 bg-amber-500/15 text-amber-600 text-xs font-semibold';
-    dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500';
-    text.textContent = `圏外動作中（端末保存済 / 未同期 ${unsyncedCount}件）`;
+    badge.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 text-amber-600 text-[11px] font-bold transition hover:opacity-85';
+    dot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0';
+    text.textContent = unsyncedCount > 0 ? `圏外・未送信 ${unsyncedCount}` : '圏外・保存済';
   } else {
-    badge.className = 'flex items-center gap-2 px-3 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 text-xs font-semibold';
-    dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse';
-    text.textContent = unsyncedCount > 0 ? `端末保存済（クラウド未送信 ${unsyncedCount}件）` : '端末保存済・全件同期済';
+    badge.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 text-[11px] font-bold transition hover:opacity-85';
+    dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0';
+    text.textContent = unsyncedCount > 0 ? `未同期 ${unsyncedCount}件` : '同期済';
   }
 }
 
@@ -435,8 +465,8 @@ function applyOutdoorModeFromStorage_() {
   if (btn) {
     btn.textContent = enabled ? '☀️ 屋外モードON' : '☀️ 屋外高視認';
     btn.className = enabled
-      ? 'px-3 py-2 rounded-xl border-2 border-black bg-amber-400 text-black text-xs font-extrabold transition shadow-sm'
-      : 'px-3 py-2 rounded-xl border border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-500/25 text-xs font-bold transition shadow-sm';
+      ? 'header-menu-item border-2 border-black bg-amber-400 text-black font-extrabold'
+      : 'header-menu-item border border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300 font-bold';
   }
 }
 
@@ -465,8 +495,8 @@ function applyFontSizeFromStorage_() {
   if (cycleBtn) {
     cycleBtn.textContent = `🔤 文字：${FONT_SIZE_LABELS_[mode]}`;
     cycleBtn.className = mode === 'normal'
-      ? 'px-3 py-2 rounded-xl border border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 text-xs font-bold transition shadow-sm'
-      : 'px-3 py-2 rounded-xl border-2 border-indigo-600 bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-extrabold transition shadow-sm';
+      ? 'header-menu-item border border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 font-bold'
+      : 'header-menu-item border-2 border-indigo-600 bg-indigo-600 text-white font-extrabold';
   }
 
   ['normal', 'large', 'xlarge'].forEach((k) => {

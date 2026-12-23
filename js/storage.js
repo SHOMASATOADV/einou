@@ -90,7 +90,7 @@ const UiState = {
   pendingMigrationItems: [],
   pendingMigrationMode: 'fields',
   // RF-18: 分散していた window._* 状態を UiState へ一元管理
-  aiAdvisorOpen: true,
+  aiAdvisorOpen: false,
   aiGeneratedTasks: [],
   lastSyncedFieldSig: null,
   paretoMetricMode: 'hours',
