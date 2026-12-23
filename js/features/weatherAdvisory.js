@@ -520,35 +520,49 @@ function renderWeatherHeaderWidget() {
     ? `<option value="custom" selected>📌 ${escapeHtml(savedLoc.label || '指定地点')}</option>`
     : '';
 
+  const alertBadges = [];
+  if (heat.level !== 'ok') {
+    alertBadges.push(safeHtml`<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeTone(heat.level)}">${heat.badge}</span>`);
+  }
+  if (pest.blast.level !== 'ok') {
+    alertBadges.push(safeHtml`<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeTone(pest.blast.level)}">${pest.blast.badge}</span>`);
+  }
+
   host.innerHTML = safeHtml`
-    <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
-      <div class="flex flex-wrap items-center gap-2 text-xs">
-        <select id="weatherLocationSelect" data-change="changeWeatherLocation" title="天気予報の対象地域を選択" class="px-2 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[11px] font-bold text-[var(--foreground)] max-w-[165px]">
-          ${rawHtml(customOpt)}
-          <option value="auto"${rawHtml(curCoord.key === 'auto' ? ' selected' : '')}>📍 登録圃場エリア(自動)</option>
-          ${rawHtml(fieldOpts ? `<optgroup label="登録圃場ごと">${fieldOpts}</optgroup>` : '')}
-          <optgroup label="日本の主要地域">${rawHtml(presetOpts)}</optgroup>
-        </select>
-        <button type="button" data-action="useCurrentGpsWeatherLocation" title="現在地（GPS）の天気を取得" class="px-2 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-bold hover:opacity-80 transition">
-          📍現在地
-        </button>
-        <span class="font-extrabold text-[var(--foreground)]">${wmo.icon} ${wmo.label} ${Number(cur.temperature_2m || 0).toFixed(1)}℃</span>
-        <span class="text-[var(--muted-foreground)]">湿度 ${Math.round(Number(cur.relative_humidity_2m || 0))}% ／ 💨 ${pest.drone.windDir} ${pest.drone.windSpeed}m/s</span>
-        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${badgeTone(pest.drone.level)}">${pest.drone.badge}</span>
-        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${badgeTone(heat.level)}">${heat.badge}</span>
-        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${badgeTone(pest.blast.level)}">${pest.blast.badge}</span>
+    <div class="flex items-center justify-between gap-2 px-3 py-1.5 text-xs">
+      <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+        <span class="font-extrabold text-[var(--foreground)] whitespace-nowrap">${wmo.icon} ${Number(cur.temperature_2m || 0).toFixed(1)}℃</span>
+        <span class="text-[11px] text-[var(--muted-foreground)] whitespace-nowrap">💨${pest.drone.windSpeed}m/s</span>
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeTone(pest.drone.level)} whitespace-nowrap">${pest.drone.badge}</span>
+        ${rawHtml(alertBadges.join(''))}
       </div>
-      <div class="flex items-center gap-1.5">
-        <button type="button" data-action="refreshWeatherAdvisory" class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-bold hover:opacity-80 transition">
-          🔄 更新
-        </button>
-        <button type="button" data-action="toggleWeatherDetailDrawer" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-[11px] font-bold hover:bg-sky-700 transition">
-          ${UiState.weatherDrawerOpen ? '▲ 週間予報・AI予察を閉じる' : '▼ 7日間予報・AI予察を見る'}
-        </button>
-      </div>
+      <button type="button" data-action="toggleWeatherDetailDrawer" class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] text-[11px] font-bold hover:opacity-85 transition shrink-0">
+        ${UiState.weatherDrawerOpen ? '▲ 閉じる' : '▼ 予報・地域'}
+      </button>
     </div>
     ${rawHtml(UiState.weatherDrawerOpen ? safeHtml`
-      <div class="border-t border-[var(--border)] px-4 py-3 space-y-3 bg-[var(--secondary)]/40">
+      <div class="border-t border-[var(--border)] px-3.5 py-3 space-y-3 bg-[var(--secondary)]/40">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select id="weatherLocationSelect" data-change="changeWeatherLocation" title="天気予報の対象地域を選択" class="px-2 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[11px] font-bold text-[var(--foreground)] max-w-[165px]">
+              ${rawHtml(customOpt)}
+              <option value="auto"${rawHtml(curCoord.key === 'auto' ? ' selected' : '')}>📍 登録圃場エリア(自動)</option>
+              ${rawHtml(fieldOpts ? `<optgroup label="登録圃場ごと">${fieldOpts}</optgroup>` : '')}
+              <optgroup label="日本の主要地域">${rawHtml(presetOpts)}</optgroup>
+            </select>
+            <button type="button" data-action="useCurrentGpsWeatherLocation" title="現在地（GPS）の天気を取得" class="px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] text-[11px] font-bold hover:opacity-80 transition">
+              📍現在地
+            </button>
+            <button type="button" data-action="refreshWeatherAdvisory" class="px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] text-[11px] font-bold hover:opacity-80 transition">
+              🔄 更新
+            </button>
+            <span class="text-[11px] text-[var(--muted-foreground)]">湿度 ${Math.round(Number(cur.relative_humidity_2m || 0))}% ／ ${pest.drone.windDir}</span>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeTone(heat.level)}">${heat.badge}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeTone(pest.blast.level)}">${pest.blast.badge}</span>
+          </div>
+        </div>
         <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--muted-foreground)]">
           <span>📍 対象エリア: ${data.coord?.label || '登録圃場'} (${data.coord?.lat}, ${data.coord?.lng})</span>
           <div class="flex items-center gap-1.5 flex-wrap">

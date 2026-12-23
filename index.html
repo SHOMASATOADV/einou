@@ -142,65 +142,62 @@
         <div id="quickWorkerChipList" class="flex flex-wrap gap-1.5"></div>
       </div>
 
-      <!-- STEP 0: 「前回と同じ」ワンタップ呼び出しバー ＆ 音声一括入力 -->
-      <div class="mb-5">
-        <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
-          <label class="block text-xs font-bold text-[var(--muted-foreground)]">
-            ⚡ ワンタップ履歴呼び出し ＆ 音声コマンド一括セット
-          </label>
-          <button type="button" data-action="openVoiceInputModal" data-voice-indicator="true" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5">
-            <span>🎤 話して一括セット（例：本場1号から3号まで草刈り2時間）</span>
-          </button>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <button data-action="applyPreset" data-arg="fertilizer" class="text-left p-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 transition">
-            <div class="text-xs font-bold text-emerald-600">🌱 基肥・元肥散布</div>
-            <div class="text-xs text-[var(--muted-foreground)] truncate">くみあいオール14 / ブロードキャスタ</div>
-          </button>
-          <button data-action="applyPreset" data-arg="pesticide" class="text-left p-2.5 rounded-xl border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 transition">
-            <div class="text-xs font-bold text-sky-600">🚁 ドローン農薬散布</div>
-            <div class="text-xs text-[var(--muted-foreground)] truncate">アミスター8倍 / DJI T30</div>
-          </button>
-          <button data-action="applyPreset" data-arg="tillage" class="text-left p-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 transition">
-            <div class="text-xs font-bold text-amber-600">🚜 耕起（昨日の続き）</div>
-            <div class="text-xs text-[var(--muted-foreground)] truncate">直近の耕起履歴から呼び出し</div>
-          </button>
-        </div>
+      <!-- STEP 0: 「前回と同じ」コンパクト履歴チップ ＆ 音声一括入力 -->
+      <div class="mb-4 flex items-center flex-wrap gap-1.5">
+        <button type="button" data-action="openVoiceInputModal" data-voice-indicator="true" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition">
+          🎤 音声一括
+        </button>
+        <button type="button" data-action="applyPreset" data-arg="fertilizer" class="px-2.5 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition" title="前回の施肥履歴を呼び出し">
+          ⚡ 前回の施肥
+        </button>
+        <button type="button" data-action="applyPreset" data-arg="pesticide" class="px-2.5 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-xs font-bold transition" title="前回の農薬散布履歴を呼び出し">
+          ⚡ 前回の防除
+        </button>
+        <button type="button" data-action="applyPreset" data-arg="tillage" class="px-2.5 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold transition" title="前回の耕起履歴を呼び出し">
+          ⚡ 前回の耕起
+        </button>
       </div>
 
-      <!-- STEP 1: 対象圃場の複数選択（実GPS測位サジェスト ＋ 団地一括選択） -->
-      <div class="mb-5 bg-[var(--background)] border border-[var(--border)] rounded-2xl p-4">
-        <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+      <!-- STEP 1: 対象圃場の複数選択（よく使うボタンのみ表出し・補助ツールは折りたたみ） -->
+      <div class="mb-4 bg-[var(--background)] border border-[var(--border)] rounded-2xl p-3.5">
+        <div class="flex items-center justify-between flex-wrap gap-2 mb-2.5">
           <div class="flex items-center gap-2">
             <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">1</span>
-            <h3 class="text-sm font-bold text-[var(--foreground)]">対象圃場を選択（複数タップ可・飛び地一括対応）</h3>
+            <h3 class="text-sm font-bold text-[var(--foreground)]">対象圃場を選択</h3>
           </div>
           <div class="flex flex-wrap gap-1.5">
-            <button type="button" data-action="openFieldManagerModal" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-stone-950 hover:bg-amber-600 transition shadow-sm">
-              📋 圃場一覧・編集・追加
-            </button>
-            <button type="button" data-action="toggleInputGoogleMap" id="btnToggleInputMap" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 transition shadow-sm">
-              🗺️ 航空写真マップで選択
-            </button>
-            <button type="button" data-action="detectGpsNearestFields" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm">
-              🛰️ 実GPSで周辺選択
-            </button>
-            <button type="button" data-action="openPhotoGpsModal" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm">
-              📷 写真GPS判別
-            </button>
             <button type="button" data-action="selectFieldGroup" data-arg="own" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:opacity-80 transition">
               🏠 保有のみ
             </button>
             <button type="button" data-action="selectFieldGroup" data-arg="entrusted" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 hover:opacity-80 transition">
               🤝 受託のみ
             </button>
-            <button type="button" data-action="selectFieldGroup" data-arg="all" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 transition">
-              全選択
+            <button type="button" data-action="toggleInputGoogleMap" id="btnToggleInputMap" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 transition shadow-sm">
+              🗺️ マップ選択
             </button>
-            <button type="button" data-action="selectFieldGroup" data-arg="none" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 transition" title="圃場を選ばずに日誌のみ記録する場合">
-              選択解除(0筆)
+            <button type="button" data-action="toggleQuickAddPanel" data-arg="fieldExtraToolsBar" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-85 transition">
+              ⋯ ツール
             </button>
           </div>
+        </div>
+
+        <!-- 補助圃場ツール（デフォルト折りたたみ） -->
+        <div id="fieldExtraToolsBar" class="hidden mb-2.5 p-2 rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-wrap gap-1.5">
+          <button type="button" data-action="openFieldManagerModal" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-stone-950 hover:bg-amber-600 transition shadow-sm">
+            📋 圃場一覧・編集・追加
+          </button>
+          <button type="button" data-action="detectGpsNearestFields" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm">
+            🛰️ 実GPSで周辺選択
+          </button>
+          <button type="button" data-action="openPhotoGpsModal" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm">
+            📷 写真GPS判別
+          </button>
+          <button type="button" data-action="selectFieldGroup" data-arg="all" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 transition">
+            全選択
+          </button>
+          <button type="button" data-action="selectFieldGroup" data-arg="none" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 transition" title="圃場を選ばずに日誌のみ記録する場合">
+            選択解除(0筆)
+          </button>
         </div>
 
         <div id="gpsStatusBanner" class="hidden mb-2.5 px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-600 text-xs font-semibold"></div>
@@ -817,66 +814,74 @@
       </div>
 
       <!-- STEP 4: 営農日誌メモ・生育観察・引き継ぎ事項 ＆ 消耗資材使用記録（TSK-047） -->
-      <div class="mb-5 bg-[var(--background)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
-        <!-- 消耗資材（手袋・小物等）使用記録（任意） -->
-        <div class="p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-wrap items-center gap-2 text-xs">
-          <span class="font-bold text-[var(--muted-foreground)] shrink-0">🧤 使用した消耗資材（手袋等・任意）:</span>
-          <select id="workConsumableSelect" data-change="recalculatePreview" class="flex-1 min-w-[160px] h-9 px-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
-            <option value="NONE">なし（消耗資材の消費なし）</option>
-          </select>
-          <div class="flex items-center gap-1 shrink-0">
-            <input type="number" step="1" min="0" id="workConsumableQtyInput" value="1" data-input="recalculatePreview" data-change="recalculatePreview" class="w-16 h-9 px-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-center text-xs font-bold text-[var(--foreground)]">
-            <span id="workConsumableUnitLabel" class="text-[11px] font-bold text-[var(--muted-foreground)]">個</span>
+      <!-- STEP 4: 任意詳細アコーディオン（メモ・消耗資材・受託金額を折りたたみ整理） -->
+      <div class="mb-4 bg-[var(--background)] border border-[var(--border)] rounded-2xl overflow-hidden">
+        <button type="button" id="optionalWorkDetailsToggle" data-action="toggleQuickAddPanel" data-arg="optionalWorkDetailsBody" class="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[var(--secondary)]/60 transition">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-xs font-bold text-emerald-700 dark:text-emerald-300">＋ 詳細を追加（メモ・消耗資材・受託金額）</span>
+            <span id="optionalWorkDetailsBadge" class="text-[11px] font-semibold text-[var(--muted-foreground)] truncate">任意</span>
           </div>
-        </div>
+          <span class="text-xs font-bold text-[var(--muted-foreground)] shrink-0">▼ 開閉</span>
+        </button>
 
-        <!-- 受託・委託 区分＆金額入力（TSK-051） -->
-        <div id="workContractPanel" class="p-2.5 rounded-xl bg-indigo-500/5 border border-indigo-500/25 space-y-2 text-xs">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="font-bold text-indigo-700 dark:text-indigo-300">🤝 受託／委託 区分・金額（任意）</span>
-              <select id="workContractTypeSelect" data-change="onWorkContractTypeChange" class="h-8 px-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
-                <option value="none">🏠 自前作業（受託・委託なし）</option>
-                <option value="entrusted">🤝 受託（他者から請負・受託金額あり）</option>
-                <option value="outsource">📤 委託（他者へ作業依頼・委託費あり）</option>
-              </select>
-            </div>
-            <span id="workContractAutoHint" class="text-[11px] text-[var(--muted-foreground)]"></span>
-          </div>
-          <div id="workContractFieldsRow" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <div>
-              <label id="workContractPartnerLabel" class="block text-[11px] font-bold text-[var(--muted-foreground)] mb-1">相手先（委託者／依頼先）</label>
-              <input type="text" id="workContractPartnerInput" placeholder="例: 山田様 / JA作業受託" data-input="recalculatePreview" class="w-full h-9 px-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-[var(--muted-foreground)] mb-1">10aあたり単価 (円・任意)</label>
-              <input type="number" step="500" min="0" id="workContractUnitPriceInput" placeholder="例: 15000" data-input="recalcWorkContractAmountFromUnit" class="w-full h-9 px-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
-            </div>
-            <div>
-              <label id="workContractAmountLabel" class="block text-[11px] font-bold text-[var(--muted-foreground)] mb-1">💴 受託金額 合計 (円)</label>
-              <input type="number" step="500" min="0" id="workContractAmountInput" placeholder="例: 45000" data-input="recalculatePreview" class="w-full h-9 px-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-indigo-700 dark:text-indigo-300">
+        <div id="optionalWorkDetailsBody" class="hidden px-4 pb-4 pt-2 border-t border-[var(--border)] space-y-3">
+          <!-- 消耗資材（手袋・小物等）使用記録（任意） -->
+          <div class="p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-bold text-[var(--muted-foreground)] shrink-0">🧤 使用した消耗資材（手袋等・任意）:</span>
+            <select id="workConsumableSelect" data-change="recalculatePreview" class="flex-1 min-w-[160px] h-9 px-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+              <option value="NONE">なし（消耗資材の消費なし）</option>
+            </select>
+            <div class="flex items-center gap-1 shrink-0">
+              <input type="number" step="1" min="0" id="workConsumableQtyInput" value="1" data-input="recalculatePreview" data-change="recalculatePreview" class="w-16 h-9 px-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-center text-xs font-bold text-[var(--foreground)]">
+              <span id="workConsumableUnitLabel" class="text-[11px] font-bold text-[var(--muted-foreground)]">個</span>
             </div>
           </div>
-        </div>
 
-        <div>
-          <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
-            <div class="flex items-center gap-2">
-              <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">4</span>
-              <h3 class="text-sm font-bold text-[var(--foreground)]">📔 営農日誌メモ・生育観察・引き継ぎ記録（任意）</h3>
+          <!-- 受託・委託 区分＆金額入力（TSK-051） -->
+          <div id="workContractPanel" class="p-2.5 rounded-xl bg-indigo-500/5 border border-indigo-500/25 space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-indigo-700 dark:text-indigo-300">🤝 受託／委託 区分・金額（任意）</span>
+                <select id="workContractTypeSelect" data-change="onWorkContractTypeChange" class="h-8 px-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+                  <option value="none">🏠 自前作業（受託・委託なし）</option>
+                  <option value="entrusted">🤝 受託（他者から請負・受託金額あり）</option>
+                  <option value="outsource">📤 委託（他者へ作業依頼・委託費あり）</option>
+                </select>
+              </div>
+              <span id="workContractAutoHint" class="text-[11px] text-[var(--muted-foreground)]"></span>
             </div>
-            <div class="flex flex-wrap items-center gap-1">
-              <button type="button" data-action="openLargeDiaryModal" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 transition shadow-sm">📝 別枠で大きく書く</button>
-              <button type="button" id="memoVoiceBtn" data-action="toggleMemoDictation" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold hover:bg-rose-700 transition shadow-sm">🎤 音声でメモ</button>
-              <button type="button" data-action="appendDiaryQuickTag" data-arg="生育良好・葉色適期" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋生育良好</button>
-              <button type="button" data-action="appendDiaryQuickTag" data-arg="水口・止水確認済" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋水管理確認</button>
-              <button type="button" data-action="appendDiaryQuickTag" data-arg="畦畔・水尻異常なし" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋畦畔異常なし</button>
-              <button type="button" data-action="appendDiaryQuickTag" data-arg="雑草・ヒエ部分発生あり" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋雑草注意</button>
-              <button type="button" data-action="appendDiaryQuickTag" data-arg="【引き継ぎ】" class="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-700 text-[11px] font-bold hover:opacity-80">＋引き継ぎ</button>
+            <div id="workContractFieldsRow" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div>
+                <label id="workContractPartnerLabel" class="block text-[11px] font-bold text-[var(--muted-foreground)] mb-1">相手先（委託者／依頼先）</label>
+                <input type="text" id="workContractPartnerInput" placeholder="例: 山田様 / JA作業受託" data-input="recalculatePreview" class="w-full h-9 px-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-[var(--muted-foreground)] mb-1">10aあたり単価 (円・任意)</label>
+                <input type="number" step="500" min="0" id="workContractUnitPriceInput" placeholder="例: 15000" data-input="recalcWorkContractAmountFromUnit" class="w-full h-9 px-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)]">
+              </div>
+              <div>
+                <label id="workContractAmountLabel" class="block text-[11px] font-bold text-[var(--muted-foreground)] mb-1">💴 受託金額 合計 (円)</label>
+                <input type="number" step="500" min="0" id="workContractAmountInput" placeholder="例: 45000" data-input="recalculatePreview" class="w-full h-9 px-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-indigo-700 dark:text-indigo-300">
+              </div>
             </div>
           </div>
-          <div id="memoVoiceLiveText" class="text-[11px] font-bold text-rose-600 mb-1 empty:hidden"></div>
-          <textarea id="workDiaryMemoInput" rows="2" data-input="recalculatePreview" placeholder="作業の気づき、稲の生育状況・草丈・葉色、水管理、次回作業者への引き継ぎメモなどを自由に記入できます..." class="w-full p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--foreground)]"></textarea>
+
+          <div>
+            <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+              <h3 class="text-xs font-bold text-[var(--foreground)]">📔 営農日誌メモ・生育観察・引き継ぎ記録（任意）</h3>
+              <div class="flex flex-wrap items-center gap-1">
+                <button type="button" data-action="openLargeDiaryModal" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 transition shadow-sm">📝 別枠で大きく書く</button>
+                <button type="button" id="memoVoiceBtn" data-action="toggleMemoDictation" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold hover:bg-rose-700 transition shadow-sm">🎤 音声でメモ</button>
+                <button type="button" data-action="appendDiaryQuickTag" data-arg="生育良好・葉色適期" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋生育良好</button>
+                <button type="button" data-action="appendDiaryQuickTag" data-arg="水口・止水確認済" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋水管理確認</button>
+                <button type="button" data-action="appendDiaryQuickTag" data-arg="畦畔・水尻異常なし" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋畦畔異常なし</button>
+                <button type="button" data-action="appendDiaryQuickTag" data-arg="雑草・ヒエ部分発生あり" class="px-2 py-0.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold hover:opacity-80">＋雑草注意</button>
+                <button type="button" data-action="appendDiaryQuickTag" data-arg="【引き継ぎ】" class="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-700 text-[11px] font-bold hover:opacity-80">＋引き継ぎ</button>
+              </div>
+            </div>
+            <div id="memoVoiceLiveText" class="text-[11px] font-bold text-rose-600 mb-1 empty:hidden"></div>
+            <textarea id="workDiaryMemoInput" rows="2" data-input="recalculatePreview" placeholder="作業の気づき、稲の生育状況・草丈・葉色、水管理、次回作業者への引き継ぎメモなどを自由に記入できます..." class="w-full p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--foreground)]"></textarea>
+          </div>
         </div>
       </div>
 

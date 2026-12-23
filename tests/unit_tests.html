@@ -1513,6 +1513,17 @@
         assert(pop.classList.contains('hidden'), 'switching tab auto-closes header menu');
         assert(doc.getElementById('tabBtn-gis').classList.contains('is-active'), 'active tab gets is-active class');
         w.switchMainTab('input');
+
+        // Step 2 & 3: AIアドバイザー初期折りたたみ・圃場補助ツール・任意詳細アコーディオン開閉
+        const extraTools = doc.getElementById('fieldExtraToolsBar');
+        const optBody = doc.getElementById('optionalWorkDetailsBody');
+        assert(extraTools && extraTools.classList.contains('hidden'), 'fieldExtraToolsBar collapsed by default');
+        assert(optBody, 'optionalWorkDetailsBody exists');
+        w.toggleQuickAddPanel('fieldExtraToolsBar', true);
+        assert(!extraTools.classList.contains('hidden'), 'fieldExtraToolsBar expands on toggle');
+        w.toggleQuickAddPanel('fieldExtraToolsBar', false);
+        w.toggleQuickAddPanel('optionalWorkDetailsBody', false);
+        assert(optBody.classList.contains('hidden'), 'optionalWorkDetailsBody collapses cleanly');
       });
 
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;

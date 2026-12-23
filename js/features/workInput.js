@@ -1226,6 +1226,22 @@ function syncWorkContractUiFromFields_(selectedFields, totalArea) {
   const cType = typeEl.value || 'none';
   rowEl.classList.toggle('hidden', cType === 'none');
 
+  // 受託圃場選択時・メモ/消耗資材入力時に詳細アコーディオンの状態バッジを更新＆受託時は自動展開
+  const optBody = document.getElementById('optionalWorkDetailsBody');
+  if (optBody && entrustedFields.length > 0 && cType === 'entrusted') {
+    optBody.classList.remove('hidden');
+  }
+  const optBadge = document.getElementById('optionalWorkDetailsBadge');
+  if (optBadge) {
+    const flags = [];
+    if ((document.getElementById('workDiaryMemoInput')?.value || '').trim()) flags.push('メモあり');
+    const cSel = document.getElementById('workConsumableSelect')?.value || 'NONE';
+    if (cSel !== 'NONE') flags.push('消耗資材あり');
+    if (cType === 'entrusted') flags.push('🤝受託');
+    else if (cType === 'outsource') flags.push('📤委託');
+    optBadge.textContent = flags.length > 0 ? flags.join('・') : '任意';
+  }
+
   if (partnerLbl) {
     partnerLbl.textContent = cType === 'outsource' ? '📤 委託先（作業依頼先）' : '🤝 委託者（受託元・地主名）';
   }
