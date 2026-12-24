@@ -166,16 +166,16 @@ function renderMultiWorkerHoursUi_() {
   const hasOverride = Object.keys(UiState.workerHoursMap || {}).some(k => selList.includes(k));
   const inputsHtml = selList.map(w => {
     const hVal = Number(hrsMap[w] ?? currentDuration).toFixed(1);
-    return `<label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] font-semibold text-[11px] text-[var(--foreground)]">
-      <span>👤 ${escapeHtml(w)}</span>
-      <input type="number" step="0.5" min="0" max="24" value="${hVal}" data-input="setWorkerIndividualHours" data-change="setWorkerIndividualHours" data-arg="${escapeHtml(w)}" class="w-14 px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-center font-bold text-xs text-[var(--foreground)]">
+    return safeHtml`<label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] font-semibold text-[11px] text-[var(--foreground)]">
+      <span>👤 ${w}</span>
+      <input type="number" step="0.5" min="0" max="24" value="${hVal}" data-input="setWorkerIndividualHours" data-change="setWorkerIndividualHours" data-arg="${w}" class="w-14 px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-center font-bold text-xs text-[var(--foreground)]">
       <span class="text-[var(--muted-foreground)]">h</span>
     </label>`;
   }).join('');
   const resetBtn = hasOverride
     ? `<button type="button" data-action="resetWorkerIndividualHours" class="px-2 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-bold hover:opacity-80">↺ 全員同じ時間に戻す</button>`
     : '';
-  box.innerHTML = `<span class="font-bold text-[var(--muted-foreground)] shrink-0">⏱️ 個別作業時間:</span>${inputsHtml}<span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[11px] font-extrabold">延べ ${totalManHours.toFixed(1)}h</span>${resetBtn}`;
+  box.innerHTML = safeHtml`<span class="font-bold text-[var(--muted-foreground)] shrink-0">⏱️ 個別作業時間:</span>${rawHtml(inputsHtml)}<span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[11px] font-extrabold">延べ ${totalManHours.toFixed(1)}h</span>${rawHtml(resetBtn)}`;
 }
 
 function setWorkerIndividualHours(workerName, rawVal) {
@@ -221,13 +221,13 @@ function renderMultiWorkerChips_() {
   bar.classList.remove('hidden');
   const chips = list.map(w => {
     if (w === primary) {
-      return `<span class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[11px] shadow-sm">⭐ 主: ${escapeHtml(w)}</span>`;
+      return safeHtml`<span class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[11px] shadow-sm">⭐ 主: ${w}</span>`;
     }
     const isSel = extras.includes(w);
     const cls = isSel
       ? 'px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 border border-emerald-500 font-bold text-[11px] transition'
       : 'px-2.5 py-1 rounded-lg bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--border)] hover:border-emerald-500/50 font-semibold text-[11px] transition';
-    return `<button type="button" data-action="toggleExtraWorker" data-arg="${escapeHtml(w)}" class="${cls}">${isSel ? '☑️' : '＋'} ${escapeHtml(w)}</button>`;
+    return safeHtml`<button type="button" data-action="toggleExtraWorker" data-arg="${w}" class="${cls}">${isSel ? '☑️' : '＋'} ${w}</button>`;
   }).join('');
 
   const allSelected = extras.length >= list.length - (primary && list.includes(primary) ? 1 : 0);
@@ -323,7 +323,7 @@ function renderWorkCatUi_() {
       const cls = isAct
         ? 'work-cat-btn py-2.5 px-2 rounded-xl border text-xs font-bold transition bg-emerald-600 text-white border-emerald-600 shadow-sm'
         : 'work-cat-btn py-2.5 px-2 rounded-xl border text-xs font-bold transition bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]';
-      return `<button type="button" data-action="selectWorkCat" data-arg="${escapeHtml(c.id)}" data-cat="${escapeHtml(c.id)}" class="${cls}">${escapeHtml(c.icon || '🛠️')} ${escapeHtml(c.label || c.id)}</button>`;
+      return safeHtml`<button type="button" data-action="selectWorkCat" data-arg="${c.id}" data-cat="${c.id}" class="${cls}">${c.icon || '🛠️'} ${c.label || c.id}</button>`;
     }).join('');
   }
 
@@ -331,9 +331,9 @@ function renderWorkCatUi_() {
   if (chipWrap) {
     chipWrap.innerHTML = cats.map(c => {
       const delBtn = c.locked
-        ? `<span class="text-[10px] text-[var(--muted-foreground)] ml-1" title="専用計算と連動しているため固定">🔒</span>`
-        : `<button type="button" data-action="deleteCustomWorkCat" data-arg="${escapeHtml(c.id)}" class="ml-1 px-1.5 py-0.5 rounded bg-red-500/15 hover:bg-red-500/30 text-red-600 font-bold" title="この作業内容を削除">✕</button>`;
-      return `<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-semibold text-[var(--foreground)]">${escapeHtml(c.icon || '🛠️')} ${escapeHtml(c.label || c.id)}${delBtn}</span>`;
+        ? rawHtml('<span class="text-[10px] text-[var(--muted-foreground)] ml-1" title="専用計算と連動しているため固定">🔒</span>')
+        : rawHtml(safeHtml`<button type="button" data-action="deleteCustomWorkCat" data-arg="${c.id}" class="ml-1 px-1.5 py-0.5 rounded bg-red-500/15 hover:bg-red-500/30 text-red-600 font-bold" title="この作業内容を削除">✕</button>`);
+      return safeHtml`<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-semibold text-[var(--foreground)]">${c.icon || '🛠️'} ${c.label || c.id}${delBtn}</span>`;
     }).join('');
   }
 
@@ -341,7 +341,7 @@ function renderWorkCatUi_() {
   if (filterSel) {
     const prev = filterSel.value || 'ALL';
     filterSel.innerHTML = `<option value="ALL">すべての分類</option>` +
-      cats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.icon || '🛠️')} ${escapeHtml(c.label || c.id)}</option>`).join('');
+      cats.map(c => safeHtml`<option value="${c.id}">${c.icon || '🛠️'} ${c.label || c.id}</option>`).join('');
     filterSel.value = [...filterSel.options].some(o => o.value === prev) ? prev : 'ALL';
   }
 }

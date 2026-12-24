@@ -1524,6 +1524,19 @@
         w.toggleQuickAddPanel('fieldExtraToolsBar', false);
         w.toggleQuickAddPanel('optionalWorkDetailsBody', false);
         assert(optBody.classList.contains('hidden'), 'optionalWorkDetailsBody collapses cleanly');
+
+        // UI 1 & 2: 設定サブタブ切替・スマホ下部アクションバーのタブ連動・分離モジュール動作確認
+        w.switchMainTab('settings');
+        assert(doc.getElementById('mobileBottomActionBar').classList.contains('hidden'), 'mobileBottomActionBar hidden outside input tab');
+        w.switchSettingsSubTab('migration');
+        assert(!doc.querySelector('[data-settings-group="migration"]').classList.contains('hidden'), 'migration group visible on migration subtab');
+        assert(doc.getElementById('settingsColRight').classList.contains('hidden'), 'right column hidden on migration subtab');
+        w.switchSettingsSubTab('sync');
+        assert(!doc.getElementById('settingsColRight').classList.contains('hidden'), 'right column visible on sync subtab');
+        w.switchMainTab('input');
+        assert(!doc.getElementById('mobileBottomActionBar').classList.contains('hidden'), 'mobileBottomActionBar visible on input tab');
+        assertEqual(typeof w.openFieldManagerModal, 'function', 'fieldManager.js module loaded');
+        assertEqual(typeof w.exportYearComparisonExcel, 'function', 'exportEngine.js module loaded');
       });
 
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;

@@ -160,6 +160,7 @@ function parseOptionalBool_(v) {
 
 registerActionHandlers({
   switchMainTab: (el) => switchMainTab(el.dataset.arg),
+  switchSettingsSubTab: (el) => switchSettingsSubTab(el.dataset.arg),
   switchMainTabAndPanel: (el) => {
     const pId = el.dataset.arg2;
     const tab = (el.dataset.arg === 'resource' && (pId === 'quickFertForm' || pId === 'quickPestForm')) ? 'materials' : el.dataset.arg;
@@ -358,6 +359,36 @@ function closeHeaderMenu_() {
   toggleHeaderMenu(false);
 }
 
+function applySettingsSubTabVisibility_() {
+  const cur = UiState.settingsSubTab || 'sync';
+  const root = document.getElementById('tab-settings');
+  if (!root) return;
+  root.querySelectorAll('[data-settings-group]').forEach(el => {
+    const grp = el.getAttribute('data-settings-group');
+    const visible = cur === 'all' || grp === cur;
+    el.classList.toggle('hidden', !visible);
+  });
+  const colRight = document.getElementById('settingsColRight');
+  if (colRight) {
+    const rightVisible = cur !== 'migration';
+    colRight.classList.toggle('hidden', !rightVisible);
+    const fullSpan = cur === 'sync' || cur === 'display';
+    colRight.classList.toggle('lg:col-span-2', fullSpan);
+  }
+  ['sync', 'migration', 'masters', 'display', 'all'].forEach(k => {
+    const btn = document.getElementById('setSubBtn-' + k);
+    if (!btn) return;
+    btn.className = k === cur
+      ? 'px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white'
+      : 'px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80';
+  });
+}
+
+function switchSettingsSubTab(subTab) {
+  UiState.settingsSubTab = ['sync', 'migration', 'masters', 'display', 'all'].includes(subTab) ? subTab : 'sync';
+  applySettingsSubTabVisibility_();
+}
+
 function switchMainTab(tabName) {
   UiState.activeMainTab = tabName;
   closeHeaderMenu_();
@@ -375,6 +406,13 @@ function switchMainTab(tabName) {
       btn.className = 'app-main-tab-btn';
     }
   });
+  const bottomBar = document.getElementById('mobileBottomActionBar');
+  if (bottomBar) {
+    bottomBar.classList.toggle('hidden', tabName !== 'input');
+  }
+  if (tabName === 'settings') {
+    applySettingsSubTabVisibility_();
+  }
   if (UiState.dirtyTabs && UiState.dirtyTabs.has(tabName)) {
     UiState.dirtyTabs.delete(tabName);
     renderTabView_(tabName);

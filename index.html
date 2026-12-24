@@ -1778,8 +1778,17 @@
   <!-- ========================================================================= -->
   <section id="tab-settings" class="hidden grid-cols-1 lg:grid-cols-2 gap-6 items-start">
 
+    <!-- 設定サブタブナビ（目的の設定へ1タップ到達） -->
+    <div class="lg:col-span-2 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-2.5 flex flex-wrap items-center gap-1.5 shadow-sm">
+      <button type="button" id="setSubBtn-sync" data-action="switchSettingsSubTab" data-arg="sync" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">☁️ 同期・バックアップ</button>
+      <button type="button" id="setSubBtn-migration" data-action="switchSettingsSubTab" data-arg="migration" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80">🔄 データ移行</button>
+      <button type="button" id="setSubBtn-masters" data-action="switchSettingsSubTab" data-arg="masters" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80">🛠️ マスタ追加</button>
+      <button type="button" id="setSubBtn-display" data-action="switchSettingsSubTab" data-arg="display" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80">⚙️ 表示・年・作業者</button>
+      <button type="button" id="setSubBtn-all" data-action="switchSettingsSubTab" data-arg="all" class="px-3 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80">すべて表示</button>
+    </div>
+
     <!-- 上段全幅：他社営農アプリ・既存Excel・eMAFF筆ポリゴン スマートデータ移行ウィザード -->
-    <div class="lg:col-span-2 bg-[var(--card)] border-2 border-emerald-500/40 rounded-3xl p-5 md:p-6 shadow-md">
+    <div data-settings-group="migration" class="lg:col-span-2 bg-[var(--card)] border-2 border-emerald-500/40 rounded-3xl p-5 md:p-6 shadow-md">
       <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-3 mb-4 border-b border-[var(--border)]">
         <div>
           <div class="flex items-center gap-2">
@@ -1787,7 +1796,7 @@
             <h2 class="text-lg font-bold text-[var(--foreground)]">🔄 他社営農アプリ・既存Excel・eMAFF筆ポリゴン データ移行センター</h2>
           </div>
           <p class="text-xs text-[var(--muted-foreground)] mt-1">
-            アグリノート、クボタKSAS、既存の「らくらく営農日誌」Excel/CSV、農水省eMAFF農地ナビ（GeoJSON）のファイルを読み込むと、**列名の違いや面積単位（㎡・ha・反 → a）を自動判別・自動換算**して一括インポートします。
+            アグリノート、クボタKSAS、既存の「らくらく営農日誌」Excel/CSV、農水省eMAFF農地ナビ（GeoJSON）のファイルを読み込むと、<strong>列名の違いや面積単位（㎡・ha・反 → a）を自動判別・自動換算</strong>して一括インポートします。
           </p>
         </div>
       </div>
@@ -1855,7 +1864,7 @@
     </div>
     
     <!-- 左：新規圃場（Googleマップ位置連携）＆ 新規資材（肥料・農薬）の追加登録 -->
-    <div class="space-y-6">
+    <div id="settingsColLeft" data-settings-group="masters" class="space-y-6">
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
         <div class="flex items-center justify-between flex-wrap gap-2 mb-1">
           <h2 class="text-base font-bold text-[var(--foreground)]">➕ 新しい圃場（田んぼ）を追加登録（Googleマップ連携）</h2>
@@ -2015,8 +2024,8 @@
     </div>
 
     <!-- 右：新規機材追加 ＆ Googleスプレッドシート（GAS）連携設定 ＆ バックアップ管理 -->
-    <div class="space-y-6">
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
+    <div id="settingsColRight" class="space-y-6">
+      <div data-settings-group="masters" class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
         <h2 class="text-base font-bold text-[var(--foreground)] mb-1">🚜 新しい機材（農機具・ドローン等）を追加登録</h2>
         <p class="text-xs text-[var(--muted-foreground)] mb-3">登録した機材は現場入力の機械選択リストおよびアワーメーター点検管理・10a原価計算へ自動連動します。</p>
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
@@ -2074,7 +2083,7 @@
           ＋ 機材マスタへ追加保存
         </button>
       </div>
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
+      <div data-settings-group="sync" class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
         <div class="flex items-center justify-between mb-2">
           <h2 class="text-base font-bold text-[var(--foreground)]">☁️ Googleスプレッドシート（GAS）自動按分・帳票連携</h2>
           <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-600 text-xs font-bold">双方向連携</span>
@@ -2126,7 +2135,7 @@
         </div>
       </div>
 
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
+      <div data-settings-group="display" class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
         <div class="flex items-center justify-between mb-2">
           <h2 class="text-base font-bold text-[var(--foreground)]">📸 食味計・検査伝票 OCR読み取り設定</h2>
           <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 text-xs font-bold">無料ローカルOCR対応</span>
@@ -2161,7 +2170,7 @@
         </div>
       </div>
 
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
+      <div data-settings-group="display" class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
         <div class="flex items-center justify-between mb-1">
           <h2 class="text-base font-bold text-[var(--foreground)]">👤 作業者リスト管理（プルダウン登録）</h2>
           <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 text-[11px] font-bold">端末保存</span>
@@ -2176,7 +2185,7 @@
         <div id="settingsWorkerChipList" class="flex flex-wrap gap-1.5"></div>
       </div>
 
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
+      <div data-settings-group="display" class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
         <div class="flex items-center justify-between mb-1">
           <h2 class="text-base font-bold text-[var(--foreground)]">📅 年管理・翌年繰越（年ごとに完結）</h2>
           <span id="settingsFiscalYearBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 text-xs font-bold">2026年</span>
@@ -2192,7 +2201,7 @@
         <div id="fiscalArchiveList" class="flex flex-wrap gap-1.5 text-xs"></div>
       </div>
 
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
+      <div data-settings-group="display" class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
         <div class="flex items-center justify-between mb-1">
           <h2 class="text-base font-bold text-[var(--foreground)]">🔤 表示文字サイズ（フォントサイズ）設定</h2>
           <span class="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-600 text-[11px] font-bold">端末保存</span>
@@ -2213,7 +2222,7 @@
         </div>
       </div>
 
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
+      <div data-settings-group="sync" class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-5 shadow-sm">
         <div class="flex items-center justify-between mb-1">
           <h2 class="text-base font-bold text-[var(--foreground)]">💾 端末内データのバックアップ・大容量ストレージ状態</h2>
           <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 text-[11px] font-bold">IndexedDB拡張対応</span>
@@ -2625,23 +2634,19 @@
     </div>
   </div>
 
-  <!-- スマホ片手操作向け・下部固定クイックアクションバー (モバイル専用) -->
-  <nav class="no-print md:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--card)]/95 backdrop-blur border-t-2 border-[var(--border)] px-2 py-1.5 grid grid-cols-4 gap-1.5 shadow-2xl">
-    <button type="button" data-action="switchMainTab" data-arg="input" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold text-[var(--foreground)] hover:bg-[var(--secondary)]">
-      <span class="text-base leading-none">📱</span>
-      <span class="mt-0.5">入力</span>
+  <!-- スマホ片手操作向け・下部固定アクションバー (現場入力タブ表示中のみ表示・上部固定タブと重複しない設計) -->
+  <nav id="mobileBottomActionBar" class="no-print md:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--card)]/95 backdrop-blur border-t-2 border-[var(--border)] px-2.5 py-1.5 grid grid-cols-3 gap-2 shadow-2xl">
+    <button type="button" data-action="openVoiceInputModal" data-voice-indicator="true" class="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold bg-rose-600 text-white shadow-sm">
+      <span>🎤</span>
+      <span>音声入力</span>
     </button>
-    <button type="button" data-action="switchMainTab" data-arg="gis" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold text-[var(--foreground)] hover:bg-[var(--secondary)]">
-      <span class="text-base leading-none">🗺️</span>
-      <span class="mt-0.5">マップ</span>
+    <button type="button" data-action="openBarcodeScanModal" class="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm">
+      <span>📷</span>
+      <span>バーコード</span>
     </button>
-    <button type="button" data-action="openVoiceInputModal" data-voice-indicator="true" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold bg-rose-600 text-white shadow-sm">
-      <span class="text-base leading-none">🎤</span>
-      <span class="mt-0.5">音声入力</span>
-    </button>
-    <button type="button" data-action="quickSubmitFromBottomBar" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold bg-emerald-600 text-white shadow-sm">
-      <span class="text-base leading-none">✅</span>
-      <span class="mt-0.5">一括登録</span>
+    <button type="button" data-action="quickSubmitFromBottomBar" class="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm">
+      <span>✅</span>
+      <span>一括登録</span>
     </button>
   </nav>
 
@@ -2998,7 +3003,9 @@
   <script src="./js/features/photoGps.js"></script>
   <script src="./js/features/seedlingOps.js"></script>
   <script src="./js/features/resources.js"></script>
+  <script src="./js/features/fieldManager.js"></script>
   <script src="./js/features/reports.js"></script>
+  <script src="./js/features/exportEngine.js"></script>
   <script src="./js/features/regressionAnalytics.js"></script>
   <script src="./js/features/portfolioAnalytics.js"></script>
   <script src="./js/features/paretoAnalytics.js"></script>
