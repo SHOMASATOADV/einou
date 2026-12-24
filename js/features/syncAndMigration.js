@@ -480,6 +480,47 @@ function scheduleCloudAutoSave_() {
   }, 2500);
 }
 
+let _networkListenersBound = false;
+async function handleNetworkOnline_() {
+  if (isOfflineMode) {
+    isOfflineMode = false;
+    if (typeof updateSyncBadge === 'function') updateSyncBadge();
+  }
+  if (!gasWebhookUrl) return { ok: true, synced: false, reason: 'no-url' };
+
+  let cloudSynced = false;
+  if (AppState.cloudStorageMode === 'cloud') {
+    const res = await saveStateToCloudDb({ silent: true });
+    cloudSynced = Boolean(res && res.ok);
+  }
+  const unsyncedCount = (workLogs || []).filter(l => l && !l.synced).length;
+  if (unsyncedCount > 0) {
+    await syncWithGasBackend();
+    return { ok: true, synced: true, cloudSynced, unsyncedCount };
+  }
+  if (cloudSynced && typeof showToast === 'function') {
+    showToast('☁️ オンライン復帰・自動クラウド同期完了', 'オフライン中の変更をクラウドDBへ自動保存しました。');
+  }
+  return { ok: true, synced: cloudSynced, cloudSynced, unsyncedCount: 0 };
+}
+
+function handleNetworkOffline_() {
+  if (!isOfflineMode) {
+    isOfflineMode = true;
+    if (typeof updateSyncBadge === 'function') updateSyncBadge();
+    if (typeof showToast === 'function') {
+      showToast('📡 オフラインを検知しました', '入力データは端末内に自動保存され、オンライン復帰時に自動同期されます。');
+    }
+  }
+}
+
+function bindNetworkSyncListeners_() {
+  if (_networkListenersBound || typeof window === 'undefined') return;
+  _networkListenersBound = true;
+  window.addEventListener('online', () => { handleNetworkOnline_().catch(() => {}); });
+  window.addEventListener('offline', () => { handleNetworkOffline_(); });
+}
+
 async function saveStateToCloudDb(opts = {}) {
   const silent = Boolean(opts && opts.silent);
   if (isOfflineMode) {

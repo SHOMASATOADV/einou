@@ -68,14 +68,18 @@ function restoreWorkLog_(backup) {
   recalculateFieldStats();
 }
 
-function deleteWorkLog(logId) {
+async function deleteWorkLog(logId) {
   const log = workLogs.find(l => l.id === logId);
   if (!log) return;
   const wasSynced = Boolean(log.synced);
   const syncedNote = wasSynced
     ? '\n\n※この履歴はスプレッドシートへ同期済みです。次回の「スプレッドシート同期」実行時にクラウド側の該当行も自動で削除されます。'
     : '';
-  if (!confirm(`${log.date} 「${log.cat}」の作業履歴を取り消しますか？\n機械アワー・資材在庫・圃場の累計値も元に戻ります。${syncedNote}`)) return;
+  const ok = await appConfirm_(
+    `${log.date} 「${log.cat}」の作業履歴を取り消しますか？\n機械アワー・資材在庫・圃場の累計値も元に戻ります。${syncedNote}`,
+    { title: '⚠️ 作業履歴の取消確認', confirmLabel: '🗑️ 取り消す' }
+  );
+  if (!ok) return;
 
   removeWorkLog_(logId);
   if (wasSynced) {

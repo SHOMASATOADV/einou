@@ -48,10 +48,14 @@ function addNewFieldMaster() {
   showToast(`✅ 新規圃場「${name} (${area}a)」を追加しました`, `GPS座標 (${lat.toFixed(4)}, ${lng.toFixed(4)}) でGoogleマップ航空写真＆GISカルテに即時反映されました。`);
 }
 
-function deleteFieldMaster(fieldId) {
+async function deleteFieldMaster(fieldId) {
   const f = fieldsData.find(item => item.id === fieldId);
   if (!f) return;
-  if (!confirm(`圃場「${f.name} (${f.area}a)」をマスタから削除しますか？`)) return;
+  const ok = await appConfirm_(
+    `圃場「${f.name} (${f.area}a)」をマスタから削除しますか？`,
+    { title: '⚠️ 圃場削除の確認', confirmLabel: '🗑️ 削除する' }
+  );
+  if (!ok) return;
 
   fieldsData = fieldsData.filter(item => item.id !== fieldId);
   selectedFieldIds = selectedFieldIds.filter(id => id !== fieldId);
@@ -201,8 +205,8 @@ function toggleFieldOwnership(fieldId) {
   );
 }
 
-function deleteFieldFromManager(fieldId) {
-  deleteFieldMaster(fieldId);
+async function deleteFieldFromManager(fieldId) {
+  await deleteFieldMaster(fieldId);
   const editId = (document.getElementById('fmFieldIdInput')?.value || '').trim();
   if (editId === fieldId) resetFieldManagerForm();
 }

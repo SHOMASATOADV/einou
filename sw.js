@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rakuraku-einou-pwa-v64';
+const CACHE_NAME = 'rakuraku-einou-pwa-v65';
 // 航空写真タイル専用キャッシュ（上限件数を超えたら古い順に削除して肥大化を防ぐ）
 const TILE_CACHE_NAME = 'rakuraku-einou-tiles-v1';
 const TILE_CACHE_MAX_ENTRIES = 600;
@@ -40,6 +40,7 @@ const LOCAL_ASSETS = [
   './js/features/photoGps.js',
   './js/features/seedlingOps.js',
   './js/features/resources.js',
+  './js/features/materialOps.js',
   './js/features/fieldManager.js',
   './js/features/reports.js',
   './js/features/exportEngine.js',

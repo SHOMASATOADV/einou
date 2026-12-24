@@ -149,6 +149,7 @@ function initApp() {
     }).catch(() => {});
   }
   if (typeof updateCloudStorageUi_ === 'function') updateCloudStorageUi_();
+  if (typeof bindNetworkSyncListeners_ === 'function') bindNetworkSyncListeners_();
 }
 
 let _delegatedEventsBound = false;
@@ -169,6 +170,10 @@ registerActionHandlers({
   },
   toggleUserManualModal: (el) => toggleUserManualModal(parseOptionalBool_(el.dataset.arg)),
   toggleHeaderMenu: () => toggleHeaderMenu(),
+  resolveAppConfirm: (el, ev) => {
+    if (el.id === 'appConfirmModal' && ev && ev.target !== el) return;
+    resolveAppConfirm_(el.dataset.arg === 'true');
+  },
   toggleOfflineMode: () => toggleOfflineMode(),
   syncWithGasBackend: () => syncWithGasBackend(),
   syncFromGasBackend: () => syncFromGasBackend(),
@@ -457,7 +462,36 @@ async function updateStorageInfoBadge() {
 }
 
 
-const MODAL_IDS = ['tasteOcrModal', 'userManualModal', 'photoGpsModal', 'voiceInputModal', 'barcodeScanModal', 'largeDiaryModal', 'diaryListModal', 'fieldManagerModal', 'machineEditModal'];
+const MODAL_IDS = ['tasteOcrModal', 'userManualModal', 'photoGpsModal', 'voiceInputModal', 'barcodeScanModal', 'largeDiaryModal', 'diaryListModal', 'fieldManagerModal', 'machineEditModal', 'appConfirmModal'];
+let _appConfirmResolver = null;
+function appConfirm_(message, opts = {}) {
+  const modal = document.getElementById('appConfirmModal');
+  const titleEl = document.getElementById('appConfirmTitle');
+  const msgEl = document.getElementById('appConfirmMessage');
+  const okBtn = document.getElementById('appConfirmOkBtn');
+  if (!modal || !msgEl) {
+    return Promise.resolve(typeof window.confirm === 'function' ? window.confirm(message) : true);
+  }
+  if (_appConfirmResolver) {
+    const prev = _appConfirmResolver;
+    _appConfirmResolver = null;
+    prev(false);
+  }
+  if (titleEl) titleEl.textContent = opts.title || '⚠️ 確認';
+  msgEl.textContent = String(message || '');
+  if (okBtn) okBtn.textContent = opts.confirmLabel || '🗑️ 削除する';
+  ModalManager.open('appConfirmModal');
+  return new Promise((resolve) => {
+    _appConfirmResolver = resolve;
+  });
+}
+
+function resolveAppConfirm_(accepted) {
+  const resolver = _appConfirmResolver;
+  _appConfirmResolver = null;
+  ModalManager.close('appConfirmModal');
+  if (resolver) resolver(Boolean(accepted));
+}
 const ModalManager = {
   _lastFocusedEl: null,
   open(id) {
@@ -473,6 +507,11 @@ const ModalManager = {
   close(id) {
     const modal = document.getElementById(id);
     if (modal) modal.classList.add('hidden');
+    if (id === 'appConfirmModal' && _appConfirmResolver) {
+      const resolver = _appConfirmResolver;
+      _appConfirmResolver = null;
+      resolver(false);
+    }
     if (id === 'voiceInputModal' && typeof stopVoiceRecognition === 'function') {
       stopVoiceRecognition();
     }

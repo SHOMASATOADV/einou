@@ -1105,65 +1105,64 @@
         assert(doc.getElementById('diaryListModal').classList.contains('hidden'), 'diaryListModal closed');
       });
 
-      test('TSK-050: field list manager CRUD & own/entrusted grouping', () => {
+      await asyncTest('TSK-050: field list manager CRUD & own/entrusted grouping', async () => {
         const doc = w.document;
-        const origConfirm = w.confirm;
-        w.confirm = () => true;
-        try {
-          w.openFieldManagerModal();
-          assert(!doc.getElementById('fieldManagerModal').classList.contains('hidden'), 'fieldManagerModal opened');
+        w.openFieldManagerModal();
+        assert(!doc.getElementById('fieldManagerModal').classList.contains('hidden'), 'fieldManagerModal opened');
 
-          // 1. 自前圃場を新規追加
-          doc.getElementById('fmFieldNameInput').value = 'テスト自前田1号';
-          doc.getElementById('fmFieldOwnershipSelect').value = 'own';
-          doc.getElementById('fmFieldAreaInput').value = '25';
-          doc.getElementById('fmFieldCropInput').value = 'コシヒカリ (BL)';
-          w.saveFieldFromManager();
-          const ownField = w.fieldsData.find(f => f.name === 'テスト自前田1号');
-          assert(Boolean(ownField), 'own field created');
-          assertEqual(ownField.ownership, 'own', 'ownership is own');
-          assertEqual(ownField.area, 25, 'area is 25a');
+        // 1. 自前圃場を新規追加
+        doc.getElementById('fmFieldNameInput').value = 'テスト自前田1号';
+        doc.getElementById('fmFieldOwnershipSelect').value = 'own';
+        doc.getElementById('fmFieldAreaInput').value = '25';
+        doc.getElementById('fmFieldCropInput').value = 'コシヒカリ (BL)';
+        w.saveFieldFromManager();
+        const ownField = w.fieldsData.find(f => f.name === 'テスト自前田1号');
+        assert(Boolean(ownField), 'own field created');
+        assertEqual(ownField.ownership, 'own', 'ownership is own');
+        assertEqual(ownField.area, 25, 'area is 25a');
 
-          // 2. 受託圃場を新規追加
-          doc.getElementById('fmFieldNameInput').value = '山田様 受託田';
-          doc.getElementById('fmFieldOwnershipSelect').value = 'entrusted';
-          doc.getElementById('fmFieldAreaInput').value = '40';
-          doc.getElementById('fmFieldOwnerNameInput').value = '山田 太郎';
-          w.saveFieldFromManager();
-          const entField = w.fieldsData.find(f => f.name === '山田様 受託田');
-          assert(Boolean(entField), 'entrusted field created');
-          assertEqual(entField.ownership, 'entrusted', 'ownership is entrusted');
-          assertEqual(entField.ownerName, '山田 太郎', 'ownerName preserved');
+        // 2. 受託圃場を新規追加
+        doc.getElementById('fmFieldNameInput').value = '山田様 受託田';
+        doc.getElementById('fmFieldOwnershipSelect').value = 'entrusted';
+        doc.getElementById('fmFieldAreaInput').value = '40';
+        doc.getElementById('fmFieldOwnerNameInput').value = '山田 太郎';
+        w.saveFieldFromManager();
+        const entField = w.fieldsData.find(f => f.name === '山田様 受託田');
+        assert(Boolean(entField), 'entrusted field created');
+        assertEqual(entField.ownership, 'entrusted', 'ownership is entrusted');
+        assertEqual(entField.ownerName, '山田 太郎', 'ownerName preserved');
 
-          // 3. 編集モーダルで面積と名称を更新
-          w.editFieldInManager(entField.id);
-          assertEqual(doc.getElementById('fmFieldIdInput').value, entField.id, 'edit mode populated field id');
-          doc.getElementById('fmFieldAreaInput').value = '45';
-          w.saveFieldFromManager();
-          assertEqual(w.fieldsData.find(f => f.id === entField.id).area, 45, 'edited field area updated to 45a');
+        // 3. 編集モーダルで面積と名称を更新
+        w.editFieldInManager(entField.id);
+        assertEqual(doc.getElementById('fmFieldIdInput').value, entField.id, 'edit mode populated field id');
+        doc.getElementById('fmFieldAreaInput').value = '45';
+        w.saveFieldFromManager();
+        assertEqual(w.fieldsData.find(f => f.id === entField.id).area, 45, 'edited field area updated to 45a');
 
-          // 4. 自前／受託グループ一括選択
-          w.selectFieldGroup('entrusted');
-          assert(w.selectedFieldIds.includes(entField.id) && !w.selectedFieldIds.includes(ownField.id), 'selectFieldGroup entrusted selects only entrusted');
-          w.selectFieldGroup('own');
-          assert(w.selectedFieldIds.includes(ownField.id) && !w.selectedFieldIds.includes(entField.id), 'selectFieldGroup own selects only own');
+        // 4. 自前／受託グループ一括選択
+        w.selectFieldGroup('entrusted');
+        assert(w.selectedFieldIds.includes(entField.id) && !w.selectedFieldIds.includes(ownField.id), 'selectFieldGroup entrusted selects only entrusted');
+        w.selectFieldGroup('own');
+        assert(w.selectedFieldIds.includes(ownField.id) && !w.selectedFieldIds.includes(entField.id), 'selectFieldGroup own selects only own');
 
-          // 5. 自前⇄受託ワンタップ切替＆絞り込み
-          w.toggleFieldOwnership(ownField.id);
-          assertEqual(w.fieldsData.find(f => f.id === ownField.id).ownership, 'entrusted', 'toggled own to entrusted');
-          w.setFieldManagerFilter('entrusted');
-          assert(doc.getElementById('fieldManagerListBody').textContent.includes('テスト自前田1号'), 'entrusted filter shows toggled field');
-          w.setFieldManagerFilter('all');
+        // 5. 自前⇄受託ワンタップ切替＆絞り込み
+        w.toggleFieldOwnership(ownField.id);
+        assertEqual(w.fieldsData.find(f => f.id === ownField.id).ownership, 'entrusted', 'toggled own to entrusted');
+        w.setFieldManagerFilter('entrusted');
+        assert(doc.getElementById('fieldManagerListBody').textContent.includes('テスト自前田1号'), 'entrusted filter shows toggled field');
+        w.setFieldManagerFilter('all');
 
-          // 6. 削除
-          w.deleteFieldFromManager(ownField.id);
-          w.deleteFieldFromManager(entField.id);
-          assert(!w.fieldsData.some(f => f.id === ownField.id || f.id === entField.id), 'both test fields deleted cleanly');
-          w.closeFieldManagerModal();
-          assert(doc.getElementById('fieldManagerModal').classList.contains('hidden'), 'fieldManagerModal closed');
-        } finally {
-          w.confirm = origConfirm;
-        }
+        // 6. アプリ内確認モーダル経由で削除
+        const p1 = w.deleteFieldFromManager(ownField.id);
+        assert(!doc.getElementById('appConfirmModal').classList.contains('hidden'), 'appConfirmModal opened for field delete');
+        w.resolveAppConfirm_(true);
+        await p1;
+        const p2 = w.deleteFieldFromManager(entField.id);
+        w.resolveAppConfirm_(true);
+        await p2;
+        assert(!w.fieldsData.some(f => f.id === ownField.id || f.id === entField.id), 'both test fields deleted cleanly');
+        w.closeFieldManagerModal();
+        assert(doc.getElementById('fieldManagerModal').classList.contains('hidden'), 'fieldManagerModal closed');
       });
 
       test('TSK-045: その他 default category & work time summary tables (byCat/byWorker/byDate)', () => {
@@ -1537,6 +1536,9 @@
         assert(!doc.getElementById('mobileBottomActionBar').classList.contains('hidden'), 'mobileBottomActionBar visible on input tab');
         assertEqual(typeof w.openFieldManagerModal, 'function', 'fieldManager.js module loaded');
         assertEqual(typeof w.exportYearComparisonExcel, 'function', 'exportEngine.js module loaded');
+        assertEqual(typeof w.addConsumableMaster, 'function', 'materialOps.js module loaded');
+        assertEqual(typeof w.handleNetworkOnline_, 'function', 'online auto-sync handler loaded');
+        assertEqual(typeof w.appConfirm_, 'function', 'appConfirm_ modal helper loaded');
       });
 
       document.getElementById('summary').textContent = `TOTAL: ${passed + failed} | PASS: ${passed} | FAIL: ${failed}`;

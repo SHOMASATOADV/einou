@@ -1489,40 +1489,48 @@
   <!-- TAB 4: JA・行政・GAP提出用 A4完成帳票ワンクリック出力プレビュー            -->
   <!-- ========================================================================= -->
   <section id="tab-report" class="hidden space-y-5">
-    <div class="no-print bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-2">
-        <button data-action="switchReportType" data-arg="ja" id="repBtn-ja" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">
-          📄 1. JA提出用：生産履歴記帳簿（施肥・農薬散布）
-        </button>
-        <button data-action="switchReportType" data-arg="daily" id="repBtn-daily" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
-          📋 2. 行政・法人用：作業日報・面積按分表
-        </button>
-        <button data-action="switchReportType" data-arg="yield" id="repBtn-yield" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
-          📊 3. 経営・GAP用：圃場別「反収×NPK×労働時間」総括表
-        </button>
-        <button data-action="switchReportType" data-arg="worktime" id="repBtn-worktime" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
-          ⏱️ 4. 作業時間集計表（作業別・日付別・作業者別）
-        </button>
-        <button data-action="switchReportType" data-arg="regression" id="repBtn-regression" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
-          📈 5. AI施肥分析：チッソ×反収 二次曲線回帰
-        </button>
-        <button data-action="switchReportType" data-arg="portfolio" id="repBtn-portfolio" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
-          🎯 6. AI経営分析：4象限ポートフォリオ
-        </button>
-        <button data-action="switchReportType" data-arg="pareto" id="repBtn-pareto" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
-          📉 7. AI労務分析：パレート(ABC)＆繁忙期
-        </button>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <button data-action="exportCsvData" class="px-4 py-2 rounded-xl border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-bold hover:opacity-90">
-          📥 詳細CSV出力（資材金額含）
-        </button>
-        <button data-action="exportYearComparisonExcel" class="px-4 py-2 rounded-xl border border-indigo-500/40 bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-500/25">
-          📊 前年比較Excel出力
-        </button>
-        <button data-action="printPage" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shadow-sm">
-          🖨️ A4フォーマットで一発印刷 / PDF保存
-        </button>
+    <div class="no-print bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-extrabold text-[var(--muted-foreground)] mr-1">📄 提出・集計帳票:</span>
+            <button data-action="switchReportType" data-arg="ja" id="repBtn-ja" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white">
+              📄 JA生産履歴
+            </button>
+            <button data-action="switchReportType" data-arg="daily" id="repBtn-daily" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+              📋 作業日報
+            </button>
+            <button data-action="switchReportType" data-arg="yield" id="repBtn-yield" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+              📊 反収・採算・受託
+            </button>
+            <button data-action="switchReportType" data-arg="worktime" id="repBtn-worktime" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+              ⏱️ 作業時間集計
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-extrabold text-[var(--muted-foreground)] mr-1">🧠 AI経営分析:</span>
+            <button data-action="switchReportType" data-arg="regression" id="repBtn-regression" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+              📈 チッソ×反収回帰
+            </button>
+            <button data-action="switchReportType" data-arg="portfolio" id="repBtn-portfolio" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+              🎯 4象限ポートフォリオ
+            </button>
+            <button data-action="switchReportType" data-arg="pareto" id="repBtn-pareto" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+              📉 パレート(ABC)
+            </button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button data-action="exportCsvData" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-bold hover:opacity-90">
+            📥 詳細CSV出力
+          </button>
+          <button data-action="exportYearComparisonExcel" class="px-3.5 py-2 rounded-xl border border-indigo-500/40 bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-500/25">
+            📊 前年比較Excel
+          </button>
+          <button data-action="printPage" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shadow-sm">
+            🖨️ A4印刷 / PDF
+          </button>
+        </div>
       </div>
     </div>
 
@@ -2984,6 +2992,23 @@
     </div>
   </div>
 
+  <!-- アプリ内 共通確認モーダル（屋外高視認・特大文字サイズ対応） -->
+  <div id="appConfirmModal" role="dialog" aria-modal="true" class="hidden no-print fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" data-action="resolveAppConfirm" data-arg="false">
+    <div class="bg-[var(--card)] border-2 border-[var(--border)] rounded-3xl max-w-md w-full shadow-2xl overflow-hidden" data-stop="true">
+      <div class="px-5 py-3.5 border-b border-[var(--border)] bg-red-600 text-white flex items-center justify-between">
+        <h2 id="appConfirmTitle" class="text-sm md:text-base font-bold">⚠️ 削除の確認</h2>
+        <button type="button" data-action="resolveAppConfirm" data-arg="false" class="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-bold">✕</button>
+      </div>
+      <div class="p-5">
+        <p id="appConfirmMessage" class="text-xs md:text-sm text-[var(--foreground)] whitespace-pre-line leading-relaxed font-semibold"></p>
+      </div>
+      <div class="px-5 py-3.5 border-t border-[var(--border)] bg-[var(--secondary)] flex items-center justify-end gap-2">
+        <button type="button" id="appConfirmCancelBtn" data-action="resolveAppConfirm" data-arg="false" class="px-4 py-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] text-xs font-bold hover:opacity-85">キャンセル</button>
+        <button type="button" id="appConfirmOkBtn" data-action="resolveAppConfirm" data-arg="true" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-sm">🗑️ 削除する</button>
+      </div>
+    </div>
+  </div>
+
   <script src="./js/constants.js"></script>
   <script src="./js/utils.js"></script>
   <script src="./js/storage.js"></script>
@@ -3003,6 +3028,7 @@
   <script src="./js/features/photoGps.js"></script>
   <script src="./js/features/seedlingOps.js"></script>
   <script src="./js/features/resources.js"></script>
+  <script src="./js/features/materialOps.js"></script>
   <script src="./js/features/fieldManager.js"></script>
   <script src="./js/features/reports.js"></script>
   <script src="./js/features/exportEngine.js"></script>
